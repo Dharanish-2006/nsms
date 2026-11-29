@@ -20,8 +20,8 @@ import {
   hasEnergyMetrics,
   hasPowerQuality,
   periodOf,
+  powerRangeText,
   rangeText,
-  utilisationPct,
   verdictOf,
 } from "../lib/machine";
 import { kwToHp } from "../lib/motor";
@@ -67,7 +67,6 @@ export default function ProcessPage() {
   const hour = istHour(lastUpdate);
   const range = sum.key === sumKey ? sum.data : null;
   const rangeLabel = RANGES.find((r) => r.hours === windowHrs)?.short ?? "Last 24 hrs";
-  const utilisation = range ? utilisationPct(range.runKwh, range.kwh) : null;
   const energyMetrics = hasEnergyMetrics(m);
   const period = periodOf(m, periodId);
   const periodLabel = PERIODS.find((x) => x.id === periodId)?.label ?? "Today";
@@ -204,6 +203,7 @@ export default function ProcessPage() {
                   <div>
                     <span>Industrial Standard</span>
                     <strong>{rangeText(period)}</strong>
+                    {powerRangeText(m) && <small>Motor input {powerRangeText(m)}</small>}
                     {verdict && (
                       <em className={`verdict ${verdict.tone}`}>{verdict.label}</em>
                     )}
@@ -335,7 +335,7 @@ export default function ProcessPage() {
                 <strong style={{ fontSize: 17 }}>
                   Industrial Standard
                   <br />
-                  {range ? (utilisation === null ? na : `${utilisation} %`) : "…"}
+                  {rangeText(period)}
                 </strong>
               </div>
             </div>

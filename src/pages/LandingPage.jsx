@@ -58,7 +58,9 @@ export default function LandingPage() {
       </main>
 
       <footer className="landing-foot">
-        <span>&copy; {new Date().getFullYear()} {config.company.name} · ricemillmart.com</span>
+        <span>
+          &copy; {new Date().getFullYear()} {config.company.name} · ricemillmart.com
+        </span>
       </footer>
     </div>
   );

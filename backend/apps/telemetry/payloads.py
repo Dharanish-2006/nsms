@@ -27,6 +27,13 @@ def hourly_rows_today(machine_ids, now):
     return rows
 
 
+def _standard_kw(machine):
+    if not machine.rated_kw:
+        return None
+    low, high = metrics.expected_power_range(machine.rated_kw)
+    return [round(low, 2), round(high, 2)]
+
+
 def machine_payload(machine, state, hourly_rows, now):
     local_now = timezone.localtime(now)
     on = bool(state and state.on)
@@ -54,6 +61,7 @@ def machine_payload(machine, state, hourly_rows, now):
             "hourlyKwh": hourly_kwh, "hourOn": hour_on,
             "periods": metrics.periods_view(metrics.new_calc(), machine.rated_kw, now, machine.type != Machine.Type.SORTEX),
             "maxDemandKw": 0, "maxDemandSource": None, "instantLoad": 0,
+            "standardKw": _standard_kw(machine) if machine.type != Machine.Type.SORTEX else None,
             "lastRun": None, "readingCheck": None,
         }  # fmt: skip
 
@@ -115,6 +123,7 @@ def machine_payload(machine, state, hourly_rows, now):
         "maxDemandKw": round(peak, 2) if with_energy else 0,
         "maxDemandSource": peak_source if with_energy else None,
         "instantLoad": round(load_factor, 1),
+        "standardKw": _standard_kw(machine) if with_energy else None,
         "lastRun": last_run,
         "readingCheck": None if ok is None else ("OK" if ok else "CHECK"),
     }

@@ -12,8 +12,9 @@ import {
   hasPowerQuality,
   periodOf,
   plantPeriod,
+  powerRangeText,
   rangeText,
-  utilisationPct,
+  rangeValue,
   verdictOf,
 } from "../lib/machine";
 import loadfactor_img from "../assets/images/load-gauge.svg";
@@ -27,8 +28,6 @@ const actualKwh = (m) => Math.max(m.todayRunKwh ?? m.runKwh ?? 0, 0);
 function MachineCard({ m, now, onOpen }) {
   const status = statusOf(m, now);
   const on = status === "on";
-  const kwh = todayKwh(m);
-  const utilisation = utilisationPct(actualKwh(m), kwh);
   const pq = hasPowerQuality(m);
   const today = periodOf(m, "today");
   const verdict = today ? verdictOf(today.standard) : null;
@@ -102,12 +101,14 @@ function MachineCard({ m, now, onOpen }) {
                 INDUSTRIAL STANDARD
               </span>
               <strong>
-                {today
-                  ? rangeText(today)
-                  : utilisation === null
-                    ? "-- %"
-                    : `${utilisation} %`}
+                {today && rangeValue(today) ? rangeText(today) : "Set motor HP"}
               </strong>
+              {today && rangeValue(today) && (
+                <small className="usage-note">
+                  Actual {today.energyKwh.toFixed(2)} kWh
+                  {powerRangeText(m) ? ` · motor ${powerRangeText(m)}` : ""}
+                </small>
+              )}
               {verdict && <em className={`verdict ${verdict.tone}`}>{verdict.label}</em>}
             </div>
           </>
@@ -223,15 +224,15 @@ export default function DashboardPage() {
             <strong>
               {loading
                 ? "…"
-                : shown
-                  ? (utilisationPct(shown.actualKwh, shown.consumedKwh) ?? "--")
+                : plantStd && rangeValue(plantStd)
+                  ? rangeValue(plantStd)
                   : "--"}
             </strong>
-            <span>%</span>
+            <span>kWh</span>
           </div>
-          {plantStd && !loading && (
+          {plantStd && !loading && rangeValue(plantStd) && (
             <p className="usage-note">
-              Expected {rangeText(plantStd)}
+              Actual {plantStd.energyKwh.toFixed(2)} kWh
               {plantVerdict && (
                 <em className={`verdict ${plantVerdict.tone}`}>{plantVerdict.label}</em>
               )}

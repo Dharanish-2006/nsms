@@ -27,10 +27,20 @@ export const STANDARD_VERDICT = {
 };
 export const verdictOf = (standard) => STANDARD_VERDICT[standard] ?? null;
 
-export const rangeText = (p) =>
+// "44.76 – 55.95" : the expected energy for the running time so far.
+export const rangeValue = (p) =>
   p && p.expectedMinKwh != null && p.expectedMaxKwh != null
-    ? `${p.expectedMinKwh.toFixed(1)} – ${p.expectedMaxKwh.toFixed(1)} kWh`
-    : "N/A";
+    ? `${p.expectedMinKwh.toFixed(2)} – ${p.expectedMaxKwh.toFixed(2)}`
+    : null;
+export const rangeText = (p) => {
+  const v = rangeValue(p);
+  return v ? `${v} kWh` : "N/A";
+};
+// "7.46 – 9.33 kW" : the expected input power of the motor while it runs.
+export const powerRangeText = (m) =>
+  m.standardKw
+    ? `${m.standardKw[0].toFixed(2)} – ${m.standardKw[1].toFixed(2)} kW`
+    : null;
 
 // Sum the per-machine figures of one period for a plant-level view.
 export const plantPeriod = (machines, id) => {
