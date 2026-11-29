@@ -2,6 +2,7 @@ import { icons, images, machineImage } from "../assets";
 import { useEffect, useState } from "react";
 import { api } from "../api";
 import { useNavigate } from "react-router-dom";
+import { kwToHp } from "../lib/motor";
 import { statusOf } from "../lib/status";
 import { ConsumptionBars } from "../components/Charts";
 import { AssetIcon, StatusBadge } from "../components/Icon";
@@ -43,7 +44,10 @@ function MachineCard({ m, now, onOpen }) {
           <span className={on ? "machine-dot on" : "machine-dot"} />
         </div>
         <div>
-          <h3>{m.name}</h3>
+          <h3>
+            {m.name}
+            {m.ratedKw > 0 && <span className="hp-tag">{kwToHp(m.ratedKw)} HP</span>}
+          </h3>
           <StatusBadge status={status} />
         </div>
       </div>

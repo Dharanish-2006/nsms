@@ -2832,3 +2832,15 @@ h1 {
 .machine-stat .verdict {
   margin: 0;
 }
+
+.hp-tag {
+  margin-left: 10px;
+  padding: 2px 9px;
+  border-radius: 999px;
+  background: #e8f4ea;
+  color: #1f6b3a;
+  font-size: 13px;
+  font-weight: 700;
+  white-space: nowrap;
+  vertical-align: middle;
+}
