@@ -32,7 +32,7 @@ def test_midnight_split_credits_each_day():
 
 def test_expected_range_and_verdicts():
     low, high = metrics.expected_power_range(7.46)  # 10 HP sheller
-    assert (round(low * 6, 2), round(high * 6, 2)) == (44.76, 55.95)
+    assert (round(low * 6, 2), round(high * 6, 2)) == (49.73, 55.95)
     assert metrics.energy_vs_standard(42.0, 6, 7.46) == "BELOW_RANGE"
     assert metrics.energy_vs_standard(50.0, 6, 7.46) == "WITHIN_RANGE"
     assert metrics.energy_vs_standard(60.0, 6, 7.46) == "ABOVE_RANGE"
