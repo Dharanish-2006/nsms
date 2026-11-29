@@ -902,7 +902,7 @@ h1 {
 .machine-stats {
   min-height: 85px;
   display: grid;
-  grid-template-columns: 0.8fr 1.1fr 0.9fr 1.1fr 1.1fr 1.1fr;
+  grid-template-columns: 0.8fr 1.05fr 0.85fr 1.05fr 1.05fr 1.7fr;
   border-top: 1px solid #dce2d6;
   padding-top: 11px;
 }
@@ -2816,4 +2816,19 @@ h1 {
 }
 .form-grid:has(> :only-child) {
   grid-template-columns: 1fr;
+}
+
+.machine-stat.standard-stat strong {
+  font-size: 19px;
+}
+.machine-stat .usage-note {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 2px;
+  text-align: center;
+  white-space: nowrap;
+}
+.machine-stat .verdict {
+  margin: 0;
 }

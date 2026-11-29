@@ -95,7 +95,7 @@ function MachineCard({ m, now, onOpen }) {
               </span>
               <strong>{m.totalKwh > 0 ? `${fmt(m.totalKwh, 1)} kWh` : "-- kWh"}</strong>
             </div>
-            <div className="machine-stat">
+            <div className="machine-stat standard-stat">
               <span className="stat-title">
                 <b className="bolt">ϟ</b>
                 INDUSTRIAL STANDARD
@@ -105,8 +105,8 @@ function MachineCard({ m, now, onOpen }) {
               </strong>
               {today && rangeValue(today) && (
                 <small className="usage-note">
-                  Actual {today.energyKwh.toFixed(2)} kWh
-                  {powerRangeText(m) ? ` · motor ${powerRangeText(m)}` : ""}
+                  <span>Actual {today.energyKwh.toFixed(2)} kWh</span>
+                  {powerRangeText(m) && <span>Motor {powerRangeText(m)}</span>}
                 </small>
               )}
               {verdict && <em className={`verdict ${verdict.tone}`}>{verdict.label}</em>}
