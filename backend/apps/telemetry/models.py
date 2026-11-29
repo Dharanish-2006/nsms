@@ -35,6 +35,10 @@ class MachineState(models.Model):
     today_sec = models.FloatField(default=0)
     total_runtime_sec = models.FloatField(default=0)
 
+    # Working state of the smart-milling calculations (see metrics.py): ON/OFF streaks,
+    # running time and energy for today / week / month / total, peak demand, last run.
+    calc = models.JSONField(default=dict, blank=True)
+
 
 class Reading(models.Model):
     machine = models.ForeignKey(Machine, on_delete=models.CASCADE, related_name="readings")

@@ -11,7 +11,11 @@ from apps.plants.models import ConnectionPeriod, Gateway, GatewayAssignment, Mac
 
 
 @pytest.fixture(autouse=True)
-def _clean():
+def _clean(settings):
+    # Most tests push one reading and expect the state at once; the confirmation
+    # behaviour itself is covered in test_metrics.py with the production values.
+    settings.ON_CONFIRM_READINGS = 1
+    settings.OFF_CONFIRM_READINGS = 1
     cache.clear()
     sms.outbox.clear()
     yield

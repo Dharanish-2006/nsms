@@ -9,12 +9,21 @@ import runtime_icon from "../assets/images/runtime-icon.svg";
 import {
   downloadCsv,
   fmtDuration,
+  fmtRuntime,
   istDay,
   istHour,
   istStamp,
   istStamp12,
 } from "../lib/format";
-import { hasPowerQuality, utilisationPct } from "../lib/machine";
+import {
+  PERIODS,
+  hasEnergyMetrics,
+  hasPowerQuality,
+  periodOf,
+  rangeText,
+  utilisationPct,
+  verdictOf,
+} from "../lib/machine";
 import { kwToHp } from "../lib/motor";
 import { statusOf } from "../lib/status";
 
@@ -35,6 +44,7 @@ export default function ProcessPage() {
   const navigate = useNavigate();
   const { machines, plant, lastUpdate } = useData();
   const [windowHrs, setWindowHrs] = useState(24);
+  const [periodId, setPeriodId] = useState("today");
   const m = machines.find((x) => x.id === id);
   const [sum, setSum] = useState({ key: "", data: null });
   const sumKey = `${id}:${windowHrs}`;
@@ -58,6 +68,11 @@ export default function ProcessPage() {
   const range = sum.key === sumKey ? sum.data : null;
   const rangeLabel = RANGES.find((r) => r.hours === windowHrs)?.short ?? "Last 24 hrs";
   const utilisation = range ? utilisationPct(range.runKwh, range.kwh) : null;
+  const energyMetrics = hasEnergyMetrics(m);
+  const period = periodOf(m, periodId);
+  const periodLabel = PERIODS.find((x) => x.id === periodId)?.label ?? "Today";
+  const verdict = period ? verdictOf(period.standard) : null;
+  const run = m.lastRun;
   const download = () =>
     downloadCsv(`${m.id}-${istDay(lastUpdate).replace(" ", "-")}.csv`, [
       ["Machine", m.name],
@@ -67,7 +82,9 @@ export default function ProcessPage() {
       ["Measurement", "Value", "Unit"],
       ["Status", status.toUpperCase(), ""],
       ["Average current", on ? m.current.toFixed(2) : na, "A"],
-      ...(pq ? [["Power factor", m.pf > 0 && status !== "unknown" ? m.pf.toFixed(3) : na, ""]] : []),
+      ...(pq
+        ? [["Power factor", m.pf > 0 && status !== "unknown" ? m.pf.toFixed(3) : na, ""]]
+        : []),
       ["Active power", on ? m.kw.toFixed(2) : na, "kW"],
       ["Reactive power", on ? m.kvar.toFixed(2) : na, "kVAR"],
       ["Apparent power", on ? m.kva.toFixed(2) : na, "kVA"],
@@ -76,6 +93,23 @@ export default function ProcessPage() {
       ["Total apparent energy", m.totalKvah.toFixed(1), "kVAh"],
       ["Energy used (this run)", m.runKwh.toFixed(1), "kWh"],
       ["Total runtime", fmtDuration(m.totalRuntimeSec), ""],
+      ...(period
+        ? [
+            [],
+            [`Summary (${periodLabel})`, "Value", "Unit"],
+            ["Running time (D:HH:MM)", fmtRuntime(period.runSec), ""],
+            ...(energyMetrics
+              ? [
+                  ["Energy used", period.energyKwh.toFixed(2), "kWh"],
+                  ["Production output (load factor)", period.loadFactor.toFixed(1), "%"],
+                  ["Industrial standard range", rangeText(period), ""],
+                  ["Industrial standard result", verdict ? verdict.label : na, ""],
+                  ["Peak demand", m.maxDemandKw ? m.maxDemandKw.toFixed(2) : na, "kW"],
+                  ["Peak demand source", m.maxDemandSource ?? na, ""],
+                ]
+              : []),
+          ]
+        : []),
       [],
       ["Hour (IST)", "Energy (kWh)"],
       ...m.hourlyKwh
@@ -106,8 +140,8 @@ export default function ProcessPage() {
           <div>
             <h1>{m.name}</h1>
             <p>
-              {m.plant} · {m.ratedKw ? `${kwToHp(m.ratedKw)} HP` : "--"} ·
-              Updated {istStamp12(m.updatedAt)}
+              {m.plant} · {m.ratedKw ? `${kwToHp(m.ratedKw)} HP` : "--"} · Updated{" "}
+              {istStamp12(m.updatedAt)}
             </p>
             <Row k="Motor ON Time " v={m.runStart ? istStamp12(m.runStart) : na} />
             <Row
@@ -134,6 +168,97 @@ export default function ProcessPage() {
             </button>
           </div>
         </section>
+
+        <div className="period-tabs" role="tablist" aria-label="Summary period">
+          {PERIODS.map((x) => (
+            <button
+              key={x.id}
+              role="tab"
+              aria-selected={periodId === x.id}
+              className={periodId === x.id ? "selected" : ""}
+              onClick={() => setPeriodId(x.id)}
+            >
+              {x.label}
+            </button>
+          ))}
+        </div>
+
+        {period && (
+          <section className="info-card calc-panel" aria-label={`Summary ${periodLabel}`}>
+            <h2>Summary · {periodLabel}</h2>
+            <div className="calc-grid">
+              <div>
+                <span>Running time (D:HH:MM)</span>
+                <strong>{fmtRuntime(period.runSec)}</strong>
+              </div>
+              {energyMetrics && (
+                <>
+                  <div>
+                    <span>Energy used</span>
+                    <strong>{period.energyKwh.toFixed(2)} kWh</strong>
+                  </div>
+                  <div>
+                    <span>Production Output</span>
+                    <strong>{period.loadFactor.toFixed(1)} %</strong>
+                  </div>
+                  <div>
+                    <span>Industrial Standard</span>
+                    <strong>{rangeText(period)}</strong>
+                    {verdict && (
+                      <em className={`verdict ${verdict.tone}`}>{verdict.label}</em>
+                    )}
+                  </div>
+                  <div>
+                    <span>Peak demand</span>
+                    <strong>
+                      {m.maxDemandKw ? `${m.maxDemandKw.toFixed(2)} kW` : na}
+                    </strong>
+                    {m.maxDemandSource && <small>Source: {m.maxDemandSource}</small>}
+                  </div>
+                  <div>
+                    <span>Instant load</span>
+                    <strong>{on ? `${m.instantLoad.toFixed(1)} %` : "0 %"}</strong>
+                  </div>
+                </>
+              )}
+            </div>
+          </section>
+        )}
+
+        {run && (
+          <section className="info-card calc-panel" aria-label="Run details">
+            <h2>{on ? "Current run" : "Last run"}</h2>
+            <div className="calc-grid">
+              <div>
+                <span>Duration</span>
+                <strong>{fmtRuntime(on ? m.runSec : run.durationSec)}</strong>
+              </div>
+              {energyMetrics && (
+                <>
+                  <div>
+                    <span>Energy</span>
+                    <strong>{(on ? m.runKwh : run.energyKwh).toFixed(3)} kWh</strong>
+                  </div>
+                  <div>
+                    <span>Average PF</span>
+                    <strong>
+                      {(on ? m.avgPfRun : run.avgPf) != null
+                        ? (on ? m.avgPfRun : run.avgPf).toFixed(2)
+                        : na}
+                    </strong>
+                  </div>
+                </>
+              )}
+              {m.readingCheck && (
+                <div>
+                  <span>Reading check</span>
+                  <strong>{m.readingCheck === "OK" ? "OK" : "Check meter"}</strong>
+                  <small>kVA ≈ √(kW² + kVAr²)</small>
+                </div>
+              )}
+            </div>
+          </section>
+        )}
 
         <div className="analysis-grid">
           {pq && (
@@ -163,7 +288,9 @@ export default function ProcessPage() {
                 <img src={images.powerfactor} alt="" />
                 <div>
                   <span>Power factor</span>
-                  <strong>{m.pf > 0 && status !== "unknown" ? m.pf.toFixed(2) : na}</strong>
+                  <strong>
+                    {m.pf > 0 && status !== "unknown" ? m.pf.toFixed(2) : na}
+                  </strong>
                 </div>
               </div>
               <div className="data-list compact">
@@ -208,11 +335,7 @@ export default function ProcessPage() {
                 <strong style={{ fontSize: 17 }}>
                   Industrial Standard
                   <br />
-                  {range
-                    ? utilisation === null
-                      ? na
-                      : `${utilisation} %`
-                    : "…"}
+                  {range ? (utilisation === null ? na : `${utilisation} %`) : "…"}
                 </strong>
               </div>
             </div>

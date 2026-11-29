@@ -1,0 +1,369 @@
+"""Smart-milling calculations.
+
+A direct port of the formulas in "Smart Milling Calculations with Python Code"
+(read_voltage.py), applied to every reading the gateway sends instead of every
+30 seconds:
+
+  * ON / OFF from active power only, with confirmation and a hysteresis band
+  * running time for today, this week, this month and in total (split at midnight)
+  * energy for the same four periods, from the meter's kWh counter
+  * maximum demand: the meter's own value, else the highest 15-minute average
+  * load factor (shown as Production Output) and the instant load factor
+  * the industry-standard energy range and where the actual energy falls
+  * energy and average power factor of the present or last run
+  * a kW / kVAr / kVA agreement check
+
+All state lives in one JSON dict (`MachineState.calc`) so it survives restarts.
+Times inside the dict are epoch seconds; days, weeks and months follow the
+server's local time zone (IST).
+"""
+
+import math
+from datetime import datetime, timedelta
+
+from django.conf import settings
+from django.utils import timezone
+
+PERIODS = ("today", "week", "month", "total")
+HISTORY_LIMIT = 4000
+
+
+def _local(ts):
+    return datetime.fromtimestamp(ts, tz=timezone.get_current_timezone())
+
+
+def new_calc():
+    return {
+        "running": False,
+        "on_streak": 0,
+        "off_streak": 0,
+        "cand_on": None,
+        "cand_off": None,
+        "pending": 0.0,
+        "last_ts": None,
+        "run_start": None,
+        "run_energy": 0.0,
+        "pf_sum": 0.0,
+        "pf_n": 0,
+        "last_run_sec": None,
+        "last_run_energy": None,
+        "last_avg_pf": None,
+        "keys": {"today": None, "week": None, "month": None},
+        "runtime": dict.fromkeys(PERIODS, 0.0),
+        "energy": dict.fromkeys(PERIODS, 0.0),
+        "kwh_ref": None,
+        "kwh_ts": None,
+        "energy_ts": None,
+        "integrated": 0.0,
+        "last_off": None,
+        "history": [],
+        "demand_calc": 0.0,
+        "demand_meter": None,
+        "triangle_warned": False,
+    }
+
+
+def get_calc(state):
+    c = state.calc if isinstance(state.calc, dict) else {}
+    base = new_calc()
+    base.update(c)
+    for key in ("keys", "runtime", "energy"):
+        merged = dict(new_calc()[key])
+        merged.update(base.get(key) or {})
+        base[key] = merged
+    return base
+
+
+# ---------------------------------------------------------------- periods
+
+
+def period_keys(dt):
+    day = dt.date()
+    week_start = day - timedelta(days=(day.weekday() - settings.WEEK_START_DAY) % 7)
+    return {"today": day.isoformat(), "week": week_start.isoformat(), "month": day.strftime("%Y-%m")}
+
+
+def roll_periods(c, dt):
+    """Start a new day / week / month counter when the date changed. Total is never reset."""
+    for period, key in period_keys(dt).items():
+        if c["keys"].get(period) == key:
+            continue
+        c["runtime"][period] = 0.0
+        c["energy"][period] = 0.0
+        c["keys"][period] = key
+
+
+def add_running_time(c, start_ts, end_ts):
+    """Add the running interval to all four counters, splitting it at midnight."""
+    if end_ts <= start_ts:
+        return
+    cursor = _local(start_ts)
+    end = _local(end_ts)
+    guard = 0
+    while guard < 400:
+        guard += 1
+        roll_periods(c, cursor)
+        midnight = (cursor + timedelta(days=1)).replace(hour=0, minute=0, second=0, microsecond=0)
+        if end <= midnight:
+            seconds = (end - cursor).total_seconds()
+            for period in PERIODS:
+                c["runtime"][period] += seconds
+            break
+        seconds = (midnight - cursor).total_seconds()
+        for period in PERIODS:
+            c["runtime"][period] += seconds
+        cursor = midnight
+    roll_periods(c, end)
+
+
+def format_runtime(seconds):
+    """D:HH:MM (days : hours : minutes)."""
+    seconds = int(max(0, seconds or 0))
+    return f"{seconds // 86400}:{(seconds % 86400) // 3600:02d}:{(seconds % 3600) // 60:02d}"
+
+
+# ---------------------------------------------------------------- ON / OFF
+
+
+def run_on_off(c, kw, now, on_threshold, explicit=None):
+    """Update ON/OFF from active power. Returns the running seconds to credit for this reading.
+
+    ON  : kW above the threshold on ON_CONFIRM_READINGS readings in a row
+    OFF : kW below threshold x 0.8 on OFF_CONFIRM_READINGS readings in a row
+    In between (hysteresis band) nothing changes.
+    The ON time is the first reading above the threshold, the OFF time the first reading below.
+    `explicit` (a gateway that sends its own on/off) bypasses the confirmation.
+    """
+    off_threshold = on_threshold * settings.OFF_THRESHOLD_RATIO
+    previous = c["last_ts"]
+    elapsed = 0.0
+    if previous is not None:
+        gap = now - previous
+        if 0 < gap <= settings.MAX_ELAPSED_FOR_RUNTIME_SEC:
+            elapsed = gap
+    credited = 0.0
+
+    if explicit is not None:
+        if explicit and not c["running"]:
+            _start_run(c, now)
+            credited = elapsed
+        elif not explicit and c["running"]:
+            _stop_run(c, now)
+        elif explicit:
+            credited = elapsed
+    elif not c["running"]:
+        if kw > on_threshold:
+            c["on_streak"] += 1
+            if c["on_streak"] == 1:
+                c["cand_on"] = now
+            if c["on_streak"] >= settings.ON_CONFIRM_READINGS:
+                cand = c["cand_on"] if c["cand_on"] is not None else now
+                _start_run(c, cand)
+                span = now - cand
+                credited = span if 0 <= span <= settings.MAX_ELAPSED_FOR_RUNTIME_SEC else 0.0
+                c["on_streak"] = 0
+        else:
+            c["on_streak"] = 0
+    else:
+        if kw >= off_threshold:
+            credited = c["pending"] + elapsed
+            c["pending"] = 0.0
+            c["off_streak"] = 0
+        else:
+            c["off_streak"] += 1
+            if c["off_streak"] == 1:
+                c["cand_off"] = now
+                credited = elapsed
+                c["pending"] = 0.0
+            else:
+                c["pending"] += elapsed
+            if c["off_streak"] >= settings.OFF_CONFIRM_READINGS:
+                _stop_run(c, c["cand_off"] if c["cand_off"] is not None else now)
+    c["last_ts"] = now
+    return credited
+
+
+def _start_run(c, start_ts):
+    c["running"] = True
+    c["run_start"] = start_ts
+    c["run_energy"] = 0.0
+    c["pf_sum"] = 0.0
+    c["pf_n"] = 0
+    c["off_streak"] = 0
+    c["pending"] = 0.0
+
+
+def _stop_run(c, off_ts):
+    c["running"] = False
+    if c["run_start"] is not None:
+        c["last_run_sec"] = max(0.0, off_ts - c["run_start"])
+        c["last_run_energy"] = c["run_energy"]
+        if c["pf_n"] > 0:
+            c["last_avg_pf"] = c["pf_sum"] / c["pf_n"]
+    c["last_off"] = off_ts
+    c["run_start"] = None
+    c["pending"] = 0.0
+    c["off_streak"] = 0
+    c["on_streak"] = 0
+
+
+def credit_run(c, kw, pf, now, credited, track_energy=True):
+    """Add the credited seconds to the running-time counters and the present run."""
+    if credited > 0:
+        add_running_time(c, now - credited, now)
+        if track_energy:
+            c["run_energy"] += max(kw, 0.0) * credited / 3600
+    # average PF of the run: only while really running, not during an OFF confirmation
+    if c["running"] and c["off_streak"] == 0 and pf:
+        c["pf_sum"] += pf
+        c["pf_n"] += 1
+    return credited
+
+
+# ---------------------------------------------------------------- energy
+
+
+def update_energy(c, kwh_now, now, kw_now, kw_prev, rated_kw, contiguous):
+    """Energy to add for this reading, kWh. Returns the amount added to the four counters.
+
+    The meter's own kWh counter is preferred (with reset and impossible-jump checks).
+    When it is missing, power is integrated, and that amount is deducted when the
+    counter next arrives so nothing is counted twice.
+    """
+    prev_ts = c["energy_ts"]
+    gap = max(now - prev_ts, 0.0) if prev_ts is not None else 0.0
+    integrated = ((kw_prev + kw_now) / 2 * gap / 3600) if (contiguous and prev_ts is not None) else 0.0
+    added = 0.0
+
+    if kwh_now is None:
+        added = integrated
+        c["integrated"] += integrated
+    elif c["kwh_ref"] is None:
+        c["kwh_ref"] = kwh_now
+        c["integrated"] = 0.0
+        added = integrated
+    else:
+        delta = kwh_now - c["kwh_ref"]
+        counter_gap = max(now - c["kwh_ts"], 0.0) if c["kwh_ts"] is not None else gap
+        limit = (
+            max(rated_kw, kw_now, kw_prev, 1.0) * settings.ENERGY_SPIKE_FACTOR * counter_gap / 3600
+            + settings.ENERGY_SPIKE_MARGIN_KWH
+        )
+        if delta < -settings.ENERGY_RESET_TOLERANCE_KWH:
+            c["kwh_ref"] = kwh_now  # meter reset: nothing added, count from the new value
+            c["integrated"] = 0.0
+        elif delta > limit:
+            c["kwh_ref"] = kwh_now  # impossible jump: ignored
+            c["integrated"] = 0.0
+        elif delta > 0:
+            added = max(delta - c["integrated"], 0.0)
+            c["kwh_ref"] = kwh_now
+            c["integrated"] = 0.0
+        # a drop between 0 and the tolerance is rounding noise: keep the old reference
+    c["energy_ts"] = now
+    if kwh_now is not None:
+        c["kwh_ts"] = now
+
+    if added > 0:
+        roll_periods(c, _local(now))
+        for period in PERIODS:
+            c["energy"][period] += added
+    return added
+
+
+# ---------------------------------------------------------------- demand
+
+
+def update_max_demand(c, kw, now):
+    """Highest average kW over the last DEMAND_WINDOW_MINUTES; it never goes down."""
+    cutoff = now - settings.DEMAND_WINDOW_MINUTES * 60
+    history = [h for h in c["history"] if h[0] >= cutoff]
+    history.append([now, max(kw, 0.0)])
+    c["history"] = history[-HISTORY_LIMIT:]
+    average = sum(p for _, p in c["history"]) / len(c["history"])
+    if average > c["demand_calc"]:
+        c["demand_calc"] = average
+    return c["demand_calc"]
+
+
+def peak_kw(c):
+    """(peak kW, source): the meter's value when it reports one, else the software value."""
+    if c.get("demand_meter") is not None:
+        return c["demand_meter"], "METER"
+    if c["demand_calc"] > 0:
+        return c["demand_calc"], "SOFTWARE"
+    return 0.0, None
+
+
+# ---------------------------------------------------------------- standard range
+
+
+def expected_power_range(rated_kw):
+    """(lowest, highest) expected input kW. rated_kw is the motor's HP x 0.746."""
+    lowest = rated_kw * settings.MOTOR_LOAD_MIN / settings.MOTOR_EFFICIENCY_MAX
+    highest = rated_kw * settings.MOTOR_LOAD_MAX / settings.MOTOR_EFFICIENCY_MIN
+    return lowest, highest
+
+
+def energy_vs_standard(energy_kwh, runtime_hours, rated_kw):
+    if runtime_hours <= 0:
+        return "NO_RUN"
+    if not rated_kw or rated_kw <= 0:
+        return None
+    low, high = expected_power_range(rated_kw)
+    if energy_kwh < low * runtime_hours:
+        return "BELOW_RANGE"
+    if energy_kwh > high * runtime_hours:
+        return "ABOVE_RANGE"
+    return "WITHIN_RANGE"
+
+
+def load_factor(energy_kwh, peak, hours):
+    if hours > 0 and peak > 0:
+        return min(energy_kwh / (peak * hours) * 100, 100.0)
+    return 0.0
+
+
+# ---------------------------------------------------------------- reading check
+
+
+def power_triangle_ok(kw, kvar, kva):
+    """kVA should be close to sqrt(kW^2 + kVAr^2). Not meaningful below 1 kVA."""
+    if kva is None or kva < 1.0:
+        return None
+    expected = math.hypot(kw or 0.0, kvar or 0.0)
+    return abs(kva - expected) <= 0.1 * kva
+
+
+# ---------------------------------------------------------------- the view for the website
+
+
+def _fresh(c, now_local):
+    """The counters as of `now`: a period whose date has passed reads as zero."""
+    keys = period_keys(now_local)
+    runtime, energy = {}, {}
+    for p in PERIODS:
+        stale = p != "total" and c["keys"].get(p) != keys[p]
+        runtime[p] = 0.0 if stale else c["runtime"][p]
+        energy[p] = 0.0 if stale else c["energy"][p]
+    return runtime, energy
+
+
+def periods_view(c, rated_kw, now, with_energy=True):
+    runtime, energy = _fresh(c, timezone.localtime(now))
+    peak, _ = peak_kw(c)
+    low, high = expected_power_range(rated_kw) if rated_kw else (0.0, 0.0)
+    out = {}
+    for p in PERIODS:
+        hours = runtime[p] / 3600
+        row = {"runSec": int(runtime[p])}
+        if with_energy:
+            row.update(
+                energyKwh=round(energy[p], 3),
+                loadFactor=round(load_factor(energy[p], peak, hours), 1),
+                expectedMinKwh=round(low * hours, 2) if rated_kw else None,
+                expectedMaxKwh=round(high * hours, 2) if rated_kw else None,
+                standard=energy_vs_standard(energy[p], hours, rated_kw),
+            )
+        out[p] = row
+    return out

@@ -8,6 +8,7 @@ from apps.common.timeutil import local_day_start, to_ms
 from apps.plants.access import current_period_starts
 from apps.plants.models import Machine
 
+from . import metrics
 from .models import HourlyReport
 
 
@@ -51,6 +52,9 @@ def machine_payload(machine, state, hourly_rows, now):
             "runStart": None, "lastStop": None, "runSec": 0, "todaySec": 0,
             "totalRuntimeSec": 0, "avgPfRun": None,
             "hourlyKwh": hourly_kwh, "hourOn": hour_on,
+            "periods": metrics.periods_view(metrics.new_calc(), machine.rated_kw, now, machine.type != Machine.Type.SORTEX),
+            "maxDemandKw": 0, "maxDemandSource": None, "instantLoad": 0,
+            "lastRun": None, "readingCheck": None,
         }  # fmt: skip
 
     # Electrical values read 0 while the machine is off, except power factor, which keeps the last reading.
@@ -62,6 +66,19 @@ def machine_payload(machine, state, hourly_rows, now):
     load_factor = (kw / machine.rated_kw * 100) if on and machine.rated_kw else 0
     today_sec = state.today_sec if state.today_date == local_now.date() else 0
     avg_pf_run = (state.run_pf_sum / state.run_pf_n) if on and state.run_pf_n else None
+
+    c = metrics.get_calc(state)
+    with_energy = machine.type != Machine.Type.SORTEX
+    peak, peak_source = metrics.peak_kw(c)
+    last_run = None
+    if c.get("last_run_sec"):
+        last_run = {
+            "start": int(c["run_start"] * 1000) if on and c.get("run_start") else None,
+            "durationSec": int(c["last_run_sec"]),
+            "energyKwh": round(c["last_run_energy"], 3),
+            "avgPf": round(c["last_avg_pf"], 3) if c.get("last_avg_pf") is not None else None,
+        }
+    ok = c.get("triangle_ok")
 
     return {
         "id": machine.pk,
@@ -82,16 +99,24 @@ def machine_payload(machine, state, hourly_rows, now):
         "totalKwh": round(state.total_kwh or 0, 2),
         "totalKvarh": round(state.total_kvarh or 0, 2),
         "totalKvah": round(state.total_kvah or 0, 2),
-        "runKwh": round(state.run_kwh, 3) if on else 0,
+        "runKwh": round(state.run_kwh if on else (c.get("last_run_energy") or 0), 3),
         "todayRunKwh": round(today_run_kwh, 3),
         "runStart": to_ms(state.run_start) if on else None,
         "lastStop": to_ms(state.last_stop),
         "runSec": int(state.run_sec) if on else 0,
         "todaySec": int(today_sec),
         "totalRuntimeSec": int(state.total_runtime_sec),
-        "avgPfRun": round(avg_pf_run, 3) if avg_pf_run is not None else None,
+        "avgPfRun": round(avg_pf_run, 3) if avg_pf_run is not None else (
+            round(c["last_avg_pf"], 3) if c.get("last_avg_pf") is not None else None
+        ),
         "hourlyKwh": hourly_kwh,
         "hourOn": hour_on,
+        "periods": metrics.periods_view(c, machine.rated_kw, now, with_energy),
+        "maxDemandKw": round(peak, 2) if with_energy else 0,
+        "maxDemandSource": peak_source if with_energy else None,
+        "instantLoad": round(load_factor, 1),
+        "lastRun": last_run,
+        "readingCheck": None if ok is None else ("OK" if ok else "CHECK"),
     }
 
 

@@ -570,3 +570,23 @@ html {
 .report-panel {
   overflow: hidden;
 }
+
+/* Smart-milling summary: period tabs, calculation panels and verdict chips */
+.period-tabs { display: flex; flex-wrap: wrap; gap: 8px; margin: 4px 0 12px; }
+.period-tabs button {
+  border: 1px solid #dce3d8; background: #fff; border-radius: 999px;
+  padding: 6px 16px; font: inherit; font-weight: 600; cursor: pointer;
+}
+.period-tabs button.selected { background: #1f6b3a; border-color: #1f6b3a; color: #fff; }
+.calc-panel { padding: 16px 20px; margin-bottom: 12px; }
+.calc-panel h2 { font-size: 16px; margin: 0 0 12px; }
+.calc-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: 14px; }
+.calc-grid > div { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
+.calc-grid span { font-size: 12px; color: #5d6b5a; text-transform: uppercase; letter-spacing: 0.04em; }
+.calc-grid strong { font-size: 18px; }
+.calc-grid small, .usage-note { font-size: 12px; color: #5d6b5a; }
+.verdict { font-style: normal; font-size: 12px; font-weight: 700; padding: 2px 8px; border-radius: 999px; width: fit-content; margin-left: 6px; }
+.verdict.ok { background: #dff3e4; color: #17692f; }
+.verdict.warn { background: #fff1d1; color: #8a5a00; }
+.verdict.bad { background: #fde0de; color: #a3261d; }
+.verdict.idle { background: #e9ecea; color: #5d6b5a; }

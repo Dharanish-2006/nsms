@@ -119,7 +119,7 @@ class Machine(models.Model):
     rated_kw = models.FloatField(default=0)
     gateway = models.ForeignKey(Gateway, on_delete=models.PROTECT, related_name="machines")
     meter_id = models.CharField(max_length=32)
-    on_threshold_kw = models.FloatField(default=0.5)
+    on_threshold_kw = models.FloatField(default=0.1)
     position = models.PositiveSmallIntegerField(default=0)
     configured = models.BooleanField(default=True)
 

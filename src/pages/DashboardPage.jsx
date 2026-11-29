@@ -6,8 +6,16 @@ import { statusOf } from "../lib/status";
 import { ConsumptionBars } from "../components/Charts";
 import { AssetIcon, StatusBadge } from "../components/Icon";
 import { useData } from "../context/DataContext";
-import { fmt, fmtDuration } from "../lib/format";
-import { hasPowerQuality, utilisationPct } from "../lib/machine";
+import { fmt, fmtRuntime } from "../lib/format";
+import {
+  hasEnergyMetrics,
+  hasPowerQuality,
+  periodOf,
+  plantPeriod,
+  rangeText,
+  utilisationPct,
+  verdictOf,
+} from "../lib/machine";
 import loadfactor_img from "../assets/images/load-gauge.svg";
 const todayKwh = (m) => m.hourlyKwh.reduce((a, b) => a + b, 0);
 const RANGES = [
@@ -22,6 +30,8 @@ function MachineCard({ m, now, onOpen }) {
   const kwh = todayKwh(m);
   const utilisation = utilisationPct(actualKwh(m), kwh);
   const pq = hasPowerQuality(m);
+  const today = periodOf(m, "today");
+  const verdict = today ? verdictOf(today.standard) : null;
   return (
     <button
       className="machine-card"
@@ -49,7 +59,7 @@ function MachineCard({ m, now, onOpen }) {
             <b className="line-icon clock" />
             Runtime
           </span>
-          <strong>{m.todaySec > 0 ? fmtDuration(m.todaySec) : "--"}</strong>
+          <strong>{m.todaySec > 0 ? fmtRuntime(m.todaySec) : "--"}</strong>
         </div>
         {pq && (
           <>
@@ -65,26 +75,43 @@ function MachineCard({ m, now, onOpen }) {
                 <img src={loadfactor_img} height={25} width={20} />
                 Production Output
               </span>
-              <strong>{on ? Math.round(m.loadFactor) : 0} %</strong>
+              <strong>
+                {Math.round(today ? today.loadFactor : on ? m.loadFactor : 0)} %
+              </strong>
               <div className="load-track">
-                <i style={{ width: `${on ? Math.min(m.loadFactor, 100) : 0}%` }} />
+                <i
+                  style={{
+                    width: `${Math.min(today ? today.loadFactor : on ? m.loadFactor : 0, 100)}%`,
+                  }}
+                />
               </div>
             </div>
           </>
         )}
-        <div className="machine-stat">
-          <span className="stat-title">
-            <b className="bolt">ϟ</b>Power Consumed
-          </span>
-          <strong>{m.totalKwh > 0 ? `${fmt(m.totalKwh, 1)} kWh` : "-- kWh"}</strong>
-        </div>
-        <div className="machine-stat">
-          <span className="stat-title">
-            <b className="bolt">ϟ</b>
-             INDUSTRIAL STANDARD
-          </span>
-          <strong>{utilisation === null ? "-- %" : `${utilisation} %`}</strong>
-        </div>
+        {hasEnergyMetrics(m) && (
+          <>
+            <div className="machine-stat">
+              <span className="stat-title">
+                <b className="bolt">ϟ</b>Power Consumed
+              </span>
+              <strong>{m.totalKwh > 0 ? `${fmt(m.totalKwh, 1)} kWh` : "-- kWh"}</strong>
+            </div>
+            <div className="machine-stat">
+              <span className="stat-title">
+                <b className="bolt">ϟ</b>
+                INDUSTRIAL STANDARD
+              </span>
+              <strong>
+                {today
+                  ? rangeText(today)
+                  : utilisation === null
+                    ? "-- %"
+                    : `${utilisation} %`}
+              </strong>
+              {verdict && <em className={`verdict ${verdict.tone}`}>{verdict.label}</em>}
+            </div>
+          </>
+        )}
       </div>
     </button>
   );
@@ -116,6 +143,8 @@ export default function DashboardPage() {
       : past.key === pastKey
         ? past.totals
         : null;
+  const plantStd = plantPeriod(machines, range === "day" ? "today" : range);
+  const plantVerdict = plantStd ? verdictOf(plantStd.standard) : null;
   const value = (v) =>
     loading ? "…" : v === undefined ? "--" : Math.round(v).toLocaleString("en-IN");
   return (
@@ -200,6 +229,14 @@ export default function DashboardPage() {
             </strong>
             <span>%</span>
           </div>
+          {plantStd && !loading && (
+            <p className="usage-note">
+              Expected {rangeText(plantStd)}
+              {plantVerdict && (
+                <em className={`verdict ${plantVerdict.tone}`}>{plantVerdict.label}</em>
+              )}
+            </p>
+          )}
         </article>
       </section>
 

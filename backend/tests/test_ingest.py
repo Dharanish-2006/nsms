@@ -58,7 +58,7 @@ def test_ingest_updates_live_state_and_report(anon, owner_client, gateway, machi
     assert m["kw"] == 26 and m["pf"] == 0.93
     assert m["totalKwh"] == 1000.85
     assert m["runSec"] == 120 and m["todaySec"] == 120
-    assert m["runKwh"] == pytest.approx(0.85)
+    assert m["runKwh"] == pytest.approx(0.833, abs=0.001)  # kW x credited time, per the guide
     assert m["loadFactor"] == pytest.approx(26 / 36 * 100, abs=0.1)
     assert m["avgPfRun"] == 0.93
     assert m["runStart"] == ms(t0) and m["lastStop"] is None
@@ -82,7 +82,7 @@ def test_off_machine_reports_zeroes_and_stop_time(anon, owner_client, gateway, m
     m = machine_json(owner_client, "sheller-1")
     assert m["on"] is False
     assert (m["kw"], m["pf"], m["kva"], m["current"], m["loadFactor"], m["runKwh"], m["runSec"]) == (0,) * 7
-    assert m["avgPfRun"] is None and m["runStart"] is None
+    assert m["avgPfRun"] == 0.93 and m["runStart"] is None  # last run average is kept after stop
     assert m["lastStop"] == ms(t0 + timedelta(seconds=30))
     assert m["todaySec"] == 30
 

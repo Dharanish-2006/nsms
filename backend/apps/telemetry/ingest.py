@@ -27,9 +27,10 @@ from rest_framework import serializers
 
 from apps.alerts.engine import evaluate_machine
 from apps.common.errors import ApiError, first_message
-from apps.common.timeutil import local_hour_start, parse_timestamp
+from apps.common.timeutil import from_ms, local_hour_start, parse_timestamp
 from apps.plants.models import Gateway, Machine
 
+from . import metrics
 from .models import HourlyReport, MachineState, Reading
 
 
@@ -62,6 +63,8 @@ class ReadingSerializer(serializers.Serializer):
     kwh = FiniteFloat(required=False, allow_null=True, min_value=0, max_value=1e9)
     kvarh = FiniteFloat(required=False, allow_null=True, min_value=0, max_value=1e9)
     kvah = FiniteFloat(required=False, allow_null=True, min_value=0, max_value=1e9)
+    # The meter's own maximum active-power demand (kW), when the gateway reads it.
+    maxDemandKw = FiniteFloat(required=False, allow_null=True, min_value=0, max_value=10000)
     on = serializers.BooleanField(required=False, allow_null=True)
 
     def validate_pf(self, value):
@@ -87,7 +90,9 @@ class Sample:
     kwh: float | None
     kvarh: float | None
     kvah: float | None
-    on: bool
+    on: bool  # confirmed ON/OFF; set by apply_sample (a guess from kW until then)
+    explicit_on: bool | None = None  # the gateway's own on/off, when it sends one
+    max_demand: float | None = None
 
 
 def _complete(d, machine, ts):
@@ -104,13 +109,13 @@ def _complete(d, machine, ts):
     current = d.get("current")
     if current is None:
         current = kva * 1000 / (math.sqrt(3) * (d.get("voltage") or settings.NOMINAL_VOLTAGE)) if kva else 0.0
-    on = d.get("on")
-    if on is None:
-        on = kw >= machine.on_threshold_kw
+    explicit = d.get("on")
+    on = explicit if explicit is not None else kw > machine.on_threshold_kw
     return Sample(
         meter_id=d["meterId"], ts=ts, kw=kw, pf=pf, kva=kva, kvar=kvar, current=current,
         voltage=d.get("voltage"), frequency=d.get("frequency"),
         kwh=d.get("kwh"), kvarh=d.get("kvarh"), kvah=d.get("kvah"), on=bool(on),
+        explicit_on=None if explicit is None else bool(explicit), max_demand=d.get("maxDemandKw"),
     )  # fmt: skip
 
 
@@ -152,13 +157,17 @@ def _delta(new, old):
 
 
 def apply_sample(machine, state, s, hourly):
-    prev_ts, prev_on = state.last_ts, state.on
+    c = metrics.get_calc(state)
+    prev_ts, prev_kw = state.last_ts, state.kw
+    now = s.ts.timestamp()
     dt = (s.ts - prev_ts).total_seconds() if prev_ts else None
     contiguous = dt is not None and dt <= settings.MAX_SAMPLE_GAP_SEC
+    sorter = machine.type == Machine.Type.SORTEX
 
     local = timezone.localtime(s.ts)
+    metrics.roll_periods(c, local)
     if state.today_date != local.date():
-        state.today_date, state.today_sec = local.date(), 0
+        state.today_date = local.date()
 
     hour = local_hour_start(s.ts)
     hr = hourly.get(hour)
@@ -166,42 +175,48 @@ def apply_sample(machine, state, s, hourly):
         hr, _ = HourlyReport.objects.get_or_create(machine=machine, hour=hour)
         hourly[hour] = hr
 
-    # Energy since the previous sample: prefer the meter's own counter, fall back to
-    # integrating power when it is missing, was reset, or jumped implausibly.
+    # ON/OFF and running time: active power only, with confirmation and hysteresis.
+    was_on = bool(c["running"])
+    credited = metrics.run_on_off(c, s.kw, now, machine.on_threshold_kw, explicit=s.explicit_on)
+    metrics.credit_run(c, s.kw, s.pf, now, credited)
+    running = bool(c["running"])
+    s.on = running
+
+    # Energy since the previous sample: the meter's own counter, falling back to power
+    # integration when it is missing, was reset, or jumped implausibly.
     d_kwh = d_kvarh = d_kvah = 0.0
     if prev_ts is not None:
-        integrated = (state.kw + s.kw) / 2 * dt / 3600 if contiguous else 0.0
-        d_kwh = _delta(s.kwh, state.total_kwh)
-        if d_kwh is None:
-            d_kwh = integrated
-        elif contiguous:
-            ceiling = max(machine.rated_kw, s.kw, state.kw, 1.0) * 3 * dt / 3600 + 0.01
-            if d_kwh > ceiling:
-                d_kwh = integrated
+        d_kwh = metrics.update_energy(c, s.kwh, now, s.kw, prev_kw, machine.rated_kw, contiguous)
         d_kvarh = _delta(s.kvarh, state.total_kvarh) or 0.0
         d_kvah = _delta(s.kvah, state.total_kvah) or 0.0
+    else:
+        metrics.update_energy(c, s.kwh, now, s.kw, s.kw, machine.rated_kw, False)
     state.total_kwh = s.kwh if s.kwh is not None else (state.total_kwh or 0.0) + d_kwh
     if s.kvarh is not None:
         state.total_kvarh = s.kvarh
     if s.kvah is not None:
         state.total_kvah = s.kvah
 
-    if s.on and not prev_on:
-        state.run_start = s.ts
-        state.run_sec = state.run_kwh = state.run_pf_sum = 0.0
-        state.run_pf_n = 0
-    if prev_on and not s.on:
-        state.last_stop = s.ts
-    if contiguous and prev_on:  # the machine was running across this interval
-        state.run_sec += dt
-        state.today_sec += dt
-        state.total_runtime_sec += dt
-        state.run_kwh += d_kwh
-        hr.run_seconds += dt
-        hr.run_kwh += d_kwh
-    if s.on and s.pf:
-        state.run_pf_sum += s.pf
-        state.run_pf_n += 1
+    # Peak demand: the meter's value when sent, else the highest 15-minute average.
+    if not sorter:
+        if s.max_demand is not None:
+            c["demand_meter"] = s.max_demand
+        metrics.update_max_demand(c, s.kw, now)
+
+    ok = metrics.power_triangle_ok(s.kw, s.kvar, s.kva)
+    if ok is not None:
+        c["triangle_ok"] = ok
+
+    if running and not was_on:
+        state.run_start = from_ms(int((c["run_start"] or now) * 1000))
+    if was_on and not running:
+        state.last_stop = from_ms(int((c.get("last_off") or now) * 1000))
+    if not running:
+        state.run_start = None
+    if credited > 0:
+        hr.run_seconds += credited
+        hr.run_kwh += max(s.kw, 0.0) * credited / 3600
+    if running and s.pf:
         hr.sum_pf += s.pf
         hr.pf_samples += 1
 
@@ -214,19 +229,25 @@ def apply_sample(machine, state, s, hourly):
     hr.sum_current += s.current
     hr.max_current = max(hr.max_current, s.current)
 
-    state.on, state.kw, state.pf = s.on, s.kw, s.pf
+    state.on, state.kw, state.pf = running, s.kw, s.pf
     state.kva, state.kvar, state.current = s.kva, s.kvar, s.current
     state.voltage, state.frequency = s.voltage, s.frequency
     state.last_ts = s.ts
+    state.run_kwh = c["run_energy"]
+    state.run_pf_sum, state.run_pf_n = c["pf_sum"], c["pf_n"]
+    state.run_sec = (now - c["run_start"]) if running and c["run_start"] is not None else 0.0
+    state.today_sec = c["runtime"]["today"]
+    state.total_runtime_sec = c["runtime"]["total"]
+    state.calc = c
 
 
-def _keep_raw(state, s):
+def _keep_raw(state, s, prev_on, prev_last_ts):
     if state.last_raw_ts is None:
         return True
     gap = (s.ts - state.last_raw_ts).total_seconds()
     if gap >= settings.RAW_SAMPLE_INTERVAL_SEC:
         return True
-    return gap > 0 and state.last_ts is not None and s.ts > state.last_ts and s.on != state.on
+    return gap > 0 and prev_last_ts is not None and s.ts > prev_last_ts and s.on != prev_on
 
 
 def _auto_register(gateway, meter_id, machines):
@@ -279,7 +300,12 @@ def ingest(gateway, data, now=None, ip=None):
             hourly, raw, applied = {}, [], 0
             for ts, validated in items:
                 s = _complete(validated, machine, ts)
-                if _keep_raw(state, s):
+                prev_on, prev_last_ts = state.on, state.last_ts
+                late = prev_last_ts is not None and s.ts <= prev_last_ts
+                if not late:  # a late or duplicate sample is stored raw at most, never counted twice
+                    apply_sample(machine, state, s, hourly)
+                    applied += 1
+                if _keep_raw(state, s, prev_on, prev_last_ts):
                     raw.append(
                         Reading(
                             machine=machine, ts=s.ts, on=s.on, kw=s.kw, pf=s.pf, kva=s.kva,
@@ -287,10 +313,6 @@ def ingest(gateway, data, now=None, ip=None):
                         )  # fmt: skip
                     )
                     state.last_raw_ts = s.ts
-                if state.last_ts is not None and s.ts <= state.last_ts:
-                    continue  # late or duplicate: stored raw at most, never counted twice
-                apply_sample(machine, state, s, hourly)
-                applied += 1
 
             if raw:
                 Reading.objects.bulk_create(raw, ignore_conflicts=True)

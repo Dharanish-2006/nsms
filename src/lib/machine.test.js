@@ -13,3 +13,37 @@ describe("utilisationPct", () => {
     expect(utilisationPct(-5, 100)).toBe(0);
   });
 });
+
+describe("smart-milling helpers", async () => {
+  const { hasEnergyMetrics, periodOf, plantPeriod, rangeText, verdictOf } =
+    await import("./machine");
+  const { fmtRuntime } = await import("./format");
+  it("formats running time as D:HH:MM", () => {
+    expect(fmtRuntime(59)).toBe("0:00:00");
+    expect(fmtRuntime(86400 + 7200 + 180)).toBe("1:02:03");
+  });
+  it("hides energy metrics for sorters", () => {
+    expect(hasEnergyMetrics({ type: "sortex" })).toBe(false);
+    expect(hasEnergyMetrics({ type: "sheller" })).toBe(true);
+  });
+  it("reads a period defensively", () => {
+    expect(periodOf({}, "today")).toBeNull();
+    expect(rangeText(null)).toBe("N/A");
+    expect(verdictOf("BELOW_RANGE").label).toBe("Below range");
+  });
+  it("sums the plant standard range and judges it", () => {
+    const row = (e, lo, hi, s) => ({
+      type: "sheller",
+      periods: {
+        today: { runSec: s, energyKwh: e, expectedMinKwh: lo, expectedMaxKwh: hi },
+      },
+    });
+    const p = plantPeriod(
+      [row(50, 44.76, 55.95, 21600), row(10, 10, 20, 3600), { type: "sortex" }],
+      "today",
+    );
+    expect(p.expectedMinKwh).toBeCloseTo(54.76);
+    expect(p.standard).toBe("WITHIN_RANGE");
+    expect(plantPeriod([{ type: "sheller" }], "today")).toBeNull();
+  });
+});
