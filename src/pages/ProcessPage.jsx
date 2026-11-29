@@ -97,9 +97,9 @@ export default function ProcessPage() {
             [],
             [`Summary (${periodLabel})`, "Value", "Unit"],
             ["Running time (D:HH:MM)", fmtRuntime(period.runSec), ""],
+            ["Energy used", period.energyKwh.toFixed(2), "kWh"],
             ...(energyMetrics
               ? [
-                  ["Energy used", period.energyKwh.toFixed(2), "kWh"],
                   ["Production output (load factor)", period.loadFactor.toFixed(1), "%"],
                   ["Industrial standard range", rangeText(period), ""],
                   ["Industrial standard result", verdict ? verdict.label : na, ""],
@@ -190,12 +190,12 @@ export default function ProcessPage() {
                 <span>Running time (D:HH:MM)</span>
                 <strong>{fmtRuntime(period.runSec)}</strong>
               </div>
+              <div>
+                <span>Energy used</span>
+                <strong>{period.energyKwh.toFixed(2)} kWh</strong>
+              </div>
               {energyMetrics && (
                 <>
-                  <div>
-                    <span>Energy used</span>
-                    <strong>{period.energyKwh.toFixed(2)} kWh</strong>
-                  </div>
                   <div>
                     <span>Production Output</span>
                     <strong>{period.loadFactor.toFixed(1)} %</strong>
@@ -322,22 +322,26 @@ export default function ProcessPage() {
                 </strong>
               </div>
 
-              <hr
-                style={{
-                  height: "70px",
-                  border: "none",
-                  borderLeft: "1px solid #dce3d8",
-                  margin: "0 0px",
-                }}
-              />
+              {energyMetrics && (
+                <>
+                  <hr
+                    style={{
+                      height: "70px",
+                      border: "none",
+                      borderLeft: "1px solid #dce3d8",
+                      margin: "0 0px",
+                    }}
+                  />
 
-              <div>
-                <strong style={{ fontSize: 17 }}>
-                  Industrial Standard
-                  <br />
-                  {rangeText(period)}
-                </strong>
-              </div>
+                  <div>
+                    <strong style={{ fontSize: 17 }}>
+                      Industrial Standard
+                      <br />
+                      {rangeText(period)}
+                    </strong>
+                  </div>
+                </>
+              )}
             </div>
             <div className="data-list compact">
               <Row k="Energy usage today" v={`${todayKwh.toFixed(1)} kWh`} />

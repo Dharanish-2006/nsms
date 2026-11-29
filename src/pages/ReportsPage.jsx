@@ -5,12 +5,18 @@ import { useData } from "../context/DataContext";
 import {
   downloadCsv,
   fmt,
-  fmtDuration,
+  fmtRuntime,
   istDate,
   istDayKey,
   istStamp,
 } from "../lib/format";
-import { hasPowerQuality } from "../lib/machine";
+import {
+  hasEnergyMetrics,
+  hasPowerQuality,
+  periodOf,
+  rangeText,
+  verdictOf,
+} from "../lib/machine";
 import { kwToHp } from "../lib/motor";
 import { statusOf } from "../lib/status";
 
@@ -23,6 +29,7 @@ export default function ReportsPage() {
       kwh,
       avgPf: hasPowerQuality(m) ? m.avgPfRun : null,
       pq: hasPowerQuality(m),
+      today: periodOf(m, "today"),
       active: alerts.filter((a) => a.machineId === m.id && a.status === "active").length,
     };
   });
@@ -40,19 +47,23 @@ export default function ReportsPage() {
         "Energy today (kWh)",
         "Avg power factor (run)",
         "Production output (%)",
+        "Industrial standard range",
+        "Industrial standard result",
         "Active alerts",
       ],
-      ...rows.map(({ m, kwh, avgPf, pq, active }) => [
+      ...rows.map(({ m, kwh, avgPf, pq, active, today }) => [
         m.name,
         m.ratedKw ? kwToHp(m.ratedKw) : "--",
         statusOf(m, lastUpdate).toUpperCase(),
-        fmtDuration(m.todaySec),
+        fmtRuntime(m.todaySec),
         kwh.toFixed(1),
         pq ? (avgPf ? avgPf.toFixed(3) : "N/A") : "--",
-        pq ? (m.on ? Math.round(m.loadFactor) : 0) : "--",
+        pq ? (today ? today.loadFactor.toFixed(1) : "N/A") : "--",
+        hasEnergyMetrics(m) ? rangeText(today) : "--",
+        hasEnergyMetrics(m) ? (verdictOf(today?.standard)?.label ?? "N/A") : "--",
         active,
       ]),
-      ["Total", "", "", "", total.toFixed(1), "", "", ""],
+      ["Total", "", "", "", total.toFixed(1), "", "", "", "", ""],
     ]);
   return (
     <div className="content-page standard-page">
@@ -80,9 +91,10 @@ export default function ReportsPage() {
                 <span>RUNTIME TODAY</span>
                 <span>ENERGY TODAY</span>
                 <span>AVG PF (RUN)</span>
+                <span>STANDARD</span>
                 <span>ALERTS</span>
               </div>
-              {rows.map(({ m, kwh, avgPf, pq, active }) => (
+              {rows.map(({ m, kwh, avgPf, pq, active, today }) => (
                 <div className="table-row" key={m.id}>
                   <span>
                     <Link to={`/machines/${m.id}`}>{m.name}</Link>
@@ -91,9 +103,14 @@ export default function ReportsPage() {
                   <span>
                     <StatusBadge status={statusOf(m, lastUpdate)} />
                   </span>
-                  <span>{m.todaySec > 0 ? fmtDuration(m.todaySec) : "--"}</span>
+                  <span>{m.todaySec > 0 ? fmtRuntime(m.todaySec) : "--"}</span>
                   <span>{kwh > 0 ? `${fmt(kwh, 1)} kWh` : "--"}</span>
                   <span>{pq ? (avgPf ? fmt(avgPf, 3) : "N/A") : "--"}</span>
+                  <span>
+                    {hasEnergyMetrics(m)
+                      ? (verdictOf(today?.standard)?.label ?? "N/A")
+                      : "--"}
+                  </span>
                   <span>{active ? `${active} active` : "None"}</span>
                 </div>
               ))}
@@ -103,6 +120,7 @@ export default function ReportsPage() {
                 <span />
                 <span />
                 <span>{fmt(total, 1)} kWh</span>
+                <span />
                 <span />
                 <span />
               </div>

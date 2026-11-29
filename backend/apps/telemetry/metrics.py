@@ -356,17 +356,18 @@ def _fresh(c, now_local):
     return runtime, energy
 
 
-def periods_view(c, rated_kw, now, with_energy=True):
+def periods_view(c, rated_kw, now, with_standard=True):
+    """Per-period figures. Every machine gets running time and energy; the load factor and the
+    industrial-standard range apply to motors only (a colour sorter is not a motor load)."""
     runtime, energy = _fresh(c, timezone.localtime(now))
     peak, _ = peak_kw(c)
     low, high = expected_power_range(rated_kw) if rated_kw else (0.0, 0.0)
     out = {}
     for p in PERIODS:
         hours = runtime[p] / 3600
-        row = {"runSec": int(runtime[p])}
-        if with_energy:
+        row = {"runSec": int(runtime[p]), "energyKwh": round(energy[p], 3)}
+        if with_standard:
             row.update(
-                energyKwh=round(energy[p], 3),
                 loadFactor=round(load_factor(energy[p], peak, hours), 1),
                 expectedMinKwh=round(low * hours, 2) if rated_kw else None,
                 expectedMaxKwh=round(high * hours, 2) if rated_kw else None,

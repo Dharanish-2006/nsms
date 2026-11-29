@@ -91,14 +91,14 @@ function MachineCard({ m, now, onOpen }) {
             </div>
           </>
         )}
+        <div className="machine-stat">
+          <span className="stat-title">
+            <b className="bolt">ϟ</b>Power Consumed
+          </span>
+          <strong>{m.totalKwh > 0 ? `${fmt(m.totalKwh, 1)} kWh` : "-- kWh"}</strong>
+        </div>
         {hasEnergyMetrics(m) && (
           <>
-            <div className="machine-stat">
-              <span className="stat-title">
-                <b className="bolt">ϟ</b>Power Consumed
-              </span>
-              <strong>{m.totalKwh > 0 ? `${fmt(m.totalKwh, 1)} kWh` : "-- kWh"}</strong>
-            </div>
             <div className="machine-stat standard-stat">
               <span className="stat-title">
                 <b className="bolt">ϟ</b>

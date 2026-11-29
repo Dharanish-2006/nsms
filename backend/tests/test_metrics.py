@@ -119,3 +119,12 @@ def test_peak_demand_is_a_window_average_and_never_falls():
     assert metrics.peak_kw(c) == (pytest.approx(4.0), "SOFTWARE")
     c["demand_meter"] = 8.1
     assert metrics.peak_kw(c) == (8.1, "METER")
+
+
+def test_sorter_periods_have_runtime_and_energy_only():
+    c = metrics.new_calc()
+    c["runtime"] = {"today": 3600, "week": 3600, "month": 3600, "total": 3600}
+    c["energy"] = {"today": 2.5, "week": 2.5, "month": 2.5, "total": 2.5}
+    c["keys"] = metrics.period_keys(timezone.localtime())
+    row = metrics.periods_view(c, 0, timezone.now(), with_standard=False)["today"]
+    assert row == {"runSec": 3600, "energyKwh": 2.5}

@@ -76,7 +76,7 @@ def machine_payload(machine, state, hourly_rows, now):
     avg_pf_run = (state.run_pf_sum / state.run_pf_n) if on and state.run_pf_n else None
 
     c = metrics.get_calc(state)
-    with_energy = machine.type != Machine.Type.SORTEX
+    with_standard = machine.type != Machine.Type.SORTEX
     peak, peak_source = metrics.peak_kw(c)
     last_run = None
     if c.get("last_run_sec"):
@@ -119,11 +119,11 @@ def machine_payload(machine, state, hourly_rows, now):
         ),
         "hourlyKwh": hourly_kwh,
         "hourOn": hour_on,
-        "periods": metrics.periods_view(c, machine.rated_kw, now, with_energy),
-        "maxDemandKw": round(peak, 2) if with_energy else 0,
-        "maxDemandSource": peak_source if with_energy else None,
+        "periods": metrics.periods_view(c, machine.rated_kw, now, with_standard),
+        "maxDemandKw": round(peak, 2) if with_standard else 0,
+        "maxDemandSource": peak_source if with_standard else None,
         "instantLoad": round(load_factor, 1),
-        "standardKw": _standard_kw(machine) if with_energy else None,
+        "standardKw": _standard_kw(machine) if with_standard else None,
         "lastRun": last_run,
         "readingCheck": None if ok is None else ("OK" if ok else "CHECK"),
     }
