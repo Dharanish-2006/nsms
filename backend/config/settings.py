@@ -187,7 +187,12 @@ ON_CONFIRM_READINGS = env_int("ON_CONFIRM_READINGS", 2)
 OFF_CONFIRM_READINGS = env_int("OFF_CONFIRM_READINGS", 2)
 OFF_THRESHOLD_RATIO = float(os.environ.get("OFF_THRESHOLD_RATIO", "0.8"))
 WEEK_START_DAY = env_int("WEEK_START_DAY", 0)  # 0 = Monday
-MAX_ELAPSED_FOR_RUNTIME_SEC = env_int("MAX_ELAPSED_FOR_RUNTIME_SEC", 120)
+MAX_ELAPSED_FOR_RUNTIME_SEC = env_int("MAX_ELAPSED_FOR_RUNTIME_SEC", 180)
+# ON/OFF must hold for this many seconds (and at least the readings above) before it counts.
+ON_CONFIRM_SEC = env_int("ON_CONFIRM_SEC", 30)
+OFF_CONFIRM_SEC = env_int("OFF_CONFIRM_SEC", 30)
+# No industrial-standard verdict until the machine has run this long in the period.
+STANDARD_MIN_RUN_SEC = env_int("STANDARD_MIN_RUN_SEC", 600)
 ENERGY_RESET_TOLERANCE_KWH = float(os.environ.get("ENERGY_RESET_TOLERANCE_KWH", "0.1"))
 ENERGY_SPIKE_FACTOR = float(os.environ.get("ENERGY_SPIKE_FACTOR", "2.0"))
 ENERGY_SPIKE_MARGIN_KWH = float(os.environ.get("ENERGY_SPIKE_MARGIN_KWH", "1.0"))

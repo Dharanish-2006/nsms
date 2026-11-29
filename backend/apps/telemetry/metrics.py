@@ -128,8 +128,8 @@ def format_runtime(seconds):
 def run_on_off(c, kw, now, on_threshold, explicit=None):
     """Update ON/OFF from active power. Returns the running seconds to credit for this reading.
 
-    ON  : kW above the threshold on ON_CONFIRM_READINGS readings in a row
-    OFF : kW below threshold x 0.8 on OFF_CONFIRM_READINGS readings in a row
+    ON  : kW above the threshold for ON_CONFIRM_SEC seconds (and ON_CONFIRM_READINGS readings)
+    OFF : kW below threshold x 0.8 for OFF_CONFIRM_SEC seconds (and OFF_CONFIRM_READINGS readings)
     In between (hysteresis band) nothing changes.
     The ON time is the first reading above the threshold, the OFF time the first reading below.
     `explicit` (a gateway that sends its own on/off) bypasses the confirmation.
@@ -156,8 +156,8 @@ def run_on_off(c, kw, now, on_threshold, explicit=None):
             c["on_streak"] += 1
             if c["on_streak"] == 1:
                 c["cand_on"] = now
-            if c["on_streak"] >= settings.ON_CONFIRM_READINGS:
-                cand = c["cand_on"] if c["cand_on"] is not None else now
+            cand = c["cand_on"] if c["cand_on"] is not None else now
+            if c["on_streak"] >= settings.ON_CONFIRM_READINGS and now - cand >= settings.ON_CONFIRM_SEC:
                 _start_run(c, cand)
                 span = now - cand
                 credited = span if 0 <= span <= settings.MAX_ELAPSED_FOR_RUNTIME_SEC else 0.0
@@ -177,7 +177,8 @@ def run_on_off(c, kw, now, on_threshold, explicit=None):
                 c["pending"] = 0.0
             else:
                 c["pending"] += elapsed
-            if c["off_streak"] >= settings.OFF_CONFIRM_READINGS:
+            started = c["cand_off"] if c["cand_off"] is not None else now
+            if c["off_streak"] >= settings.OFF_CONFIRM_READINGS and now - started >= settings.OFF_CONFIRM_SEC:
                 _stop_run(c, c["cand_off"] if c["cand_off"] is not None else now)
     c["last_ts"] = now
     return credited
@@ -223,8 +224,11 @@ def credit_run(c, kw, pf, now, credited, track_energy=True):
 # ---------------------------------------------------------------- energy
 
 
-def update_energy(c, kwh_now, now, kw_now, kw_prev, rated_kw, contiguous):
-    """Energy to add for this reading, kWh. Returns the amount added to the four counters.
+def update_energy(c, kwh_now, now, kw_now, kw_prev, rated_kw, contiguous, count=True):
+    """Energy used since the previous reading, kWh (always returned, for the hourly chart).
+
+    It is added to the today / week / month / total counters only when `count` is true,
+    i.e. when the motor was running, so the counters compare fairly with the running hours.
 
     The meter's own kWh counter is preferred (with reset and impossible-jump checks).
     When it is missing, power is integrated, and that amount is deducted when the
@@ -266,8 +270,9 @@ def update_energy(c, kwh_now, now, kw_now, kw_prev, rated_kw, contiguous):
 
     if added > 0:
         roll_periods(c, _local(now))
-        for period in PERIODS:
-            c["energy"][period] += added
+        if count:
+            for period in PERIODS:
+                c["energy"][period] += added
     return added
 
 
@@ -308,6 +313,8 @@ def expected_power_range(rated_kw):
 def energy_vs_standard(energy_kwh, runtime_hours, rated_kw):
     if runtime_hours <= 0:
         return "NO_RUN"
+    if runtime_hours * 3600 < settings.STANDARD_MIN_RUN_SEC:
+        return "INSUFFICIENT"  # too little running time for a fair comparison
     if not rated_kw or rated_kw <= 0:
         return None
     low, high = expected_power_range(rated_kw)

@@ -32,10 +32,16 @@ describe("smart-milling helpers", async () => {
     expect(verdictOf("BELOW_RANGE").label).toBe("Below range");
   });
   it("sums the plant standard range and judges it", () => {
-    const row = (e, lo, hi, s) => ({
+    const row = (e, lo, hi, s, standard = "WITHIN_RANGE") => ({
       type: "sheller",
       periods: {
-        today: { runSec: s, energyKwh: e, expectedMinKwh: lo, expectedMaxKwh: hi },
+        today: {
+          runSec: s,
+          energyKwh: e,
+          expectedMinKwh: lo,
+          expectedMaxKwh: hi,
+          standard,
+        },
       },
     });
     const p = plantPeriod(
@@ -45,5 +51,13 @@ describe("smart-milling helpers", async () => {
     expect(p.expectedMinKwh).toBeCloseTo(54.76);
     expect(p.standard).toBe("WITHIN_RANGE");
     expect(plantPeriod([{ type: "sheller" }], "today")).toBeNull();
+    // a machine that has only just started is left out of the comparison
+    const short = plantPeriod(
+      [row(50, 44.76, 55.95, 21600), row(0.01, 0.02, 0.03, 15, "INSUFFICIENT")],
+      "today",
+    );
+    expect(short.expectedMaxKwh).toBeCloseTo(55.95);
+    const none = plantPeriod([row(0.01, 0.02, 0.03, 15, "INSUFFICIENT")], "today");
+    expect(none.standard).toBe("INSUFFICIENT");
   });
 });

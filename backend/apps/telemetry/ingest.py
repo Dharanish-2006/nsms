@@ -186,7 +186,9 @@ def apply_sample(machine, state, s, hourly):
     # integration when it is missing, was reset, or jumped implausibly.
     d_kwh = d_kvarh = d_kvah = 0.0
     if prev_ts is not None:
-        d_kwh = metrics.update_energy(c, s.kwh, now, s.kw, prev_kw, machine.rated_kw, contiguous)
+        d_kwh = metrics.update_energy(
+            c, s.kwh, now, s.kw, prev_kw, machine.rated_kw, contiguous, count=was_on or credited > 0
+        )
         d_kvarh = _delta(s.kvarh, state.total_kvarh) or 0.0
         d_kvah = _delta(s.kvah, state.total_kvah) or 0.0
     else:

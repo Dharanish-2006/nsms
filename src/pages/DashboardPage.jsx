@@ -230,9 +230,9 @@ export default function DashboardPage() {
             </strong>
             <span>kWh</span>
           </div>
-          {plantStd && !loading && rangeValue(plantStd) && (
+          {plantStd && !loading && (
             <p className="usage-note">
-              Actual {plantStd.energyKwh.toFixed(2)} kWh
+              {rangeValue(plantStd) && <>Actual {plantStd.energyKwh.toFixed(2)} kWh</>}
               {plantVerdict && (
                 <em className={`verdict ${plantVerdict.tone}`}>{plantVerdict.label}</em>
               )}

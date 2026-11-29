@@ -52,22 +52,60 @@ def test_power_triangle():
     assert metrics.power_triangle_ok(0.2, 0.1, 0.3) is None  # too small to judge
 
 
-def test_on_needs_confirmation_and_off_uses_hysteresis(settings):
+def test_on_off_are_confirmed_by_time_with_hysteresis(settings):
     settings.ON_CONFIRM_READINGS = 2
     settings.OFF_CONFIRM_READINGS = 2
+    settings.ON_CONFIRM_SEC = 30
+    settings.OFF_CONFIRM_SEC = 30
     c = metrics.new_calc()
     t = ts(2026, 12, 7, 10)
     metrics.run_on_off(c, 5.0, t, 0.1)
-    assert not c["running"]  # one reading is not enough
-    metrics.run_on_off(c, 5.0, t + 5, 0.1)
+    metrics.run_on_off(c, 5.0, t + 10, 0.1)
+    assert not c["running"]  # two readings, but only 10 s
+    metrics.run_on_off(c, 5.0, t + 35, 0.1)
+    assert c["running"] and c["run_start"] == t  # ON time is the first reading
+    metrics.run_on_off(c, 0.09, t + 40, 0.1)  # inside the 0.08-0.1 band: stays on
+    metrics.run_on_off(c, 0.09, t + 80, 0.1)
     assert c["running"]
-    metrics.run_on_off(c, 0.09, t + 10, 0.1)  # between 0.08 and 0.1: stays on
-    metrics.run_on_off(c, 0.09, t + 15, 0.1)
-    assert c["running"]
-    metrics.run_on_off(c, 0.0, t + 20, 0.1)
-    assert c["running"]
-    metrics.run_on_off(c, 0.0, t + 25, 0.1)
-    assert not c["running"]
+    metrics.run_on_off(c, 0.0, t + 100, 0.1)
+    metrics.run_on_off(c, 0.0, t + 110, 0.1)
+    assert c["running"]  # OFF not yet held for 30 s
+    metrics.run_on_off(c, 0.0, t + 135, 0.1)
+    assert not c["running"] and c["last_off"] == t + 100  # OFF time is the first low reading
+
+
+def test_a_minute_cadence_still_confirms_on_the_second_reading(settings):
+    settings.ON_CONFIRM_READINGS = 2
+    settings.ON_CONFIRM_SEC = 30
+    c = metrics.new_calc()
+    t = ts(2026, 12, 7, 10)
+    metrics.run_on_off(c, 5.0, t, 0.1)
+    credited = metrics.run_on_off(c, 5.0, t + 60, 0.1)
+    assert c["running"] and credited == 60
+
+
+def test_a_missed_minute_is_still_counted_as_running(settings):
+    c = metrics.new_calc()
+    t = ts(2026, 12, 7, 10)
+    c["running"], c["run_start"], c["last_ts"] = True, t, t
+    assert metrics.run_on_off(c, 5.0, t + 120, 0.1) == 120  # one reading missed
+    assert metrics.run_on_off(c, 5.0, t + 120 + 400, 0.1) == 0  # an outage is not running time
+
+
+def test_energy_counts_only_while_running_but_is_always_returned():
+    c = metrics.new_calc()
+    t = ts(2026, 12, 7, 10)
+    metrics.update_energy(c, 100.0, t, 0, 0, 7.46, True, count=False)
+    idle = metrics.update_energy(c, 100.4, t + 60, 0, 0, 7.46, True, count=False)
+    assert idle == pytest.approx(0.4) and c["energy"]["today"] == 0  # idle: reported, not counted
+    ran = metrics.update_energy(c, 100.9, t + 120, 6, 6, 7.46, True, count=True)
+    assert ran == pytest.approx(0.5) and c["energy"]["today"] == pytest.approx(0.5)
+
+
+def test_short_runs_get_no_verdict(settings):
+    settings.STANDARD_MIN_RUN_SEC = 600
+    assert metrics.energy_vs_standard(0.01, 15 / 3600, 7.46) == "INSUFFICIENT"
+    assert metrics.energy_vs_standard(0.5, 0.2, 7.46) != "INSUFFICIENT"  # 12 minutes
 
 
 def test_peak_demand_is_a_window_average_and_never_falls():

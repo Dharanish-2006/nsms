@@ -16,6 +16,9 @@ def _clean(settings):
     # behaviour itself is covered in test_metrics.py with the production values.
     settings.ON_CONFIRM_READINGS = 1
     settings.OFF_CONFIRM_READINGS = 1
+    settings.ON_CONFIRM_SEC = 0
+    settings.OFF_CONFIRM_SEC = 0
+    settings.STANDARD_MIN_RUN_SEC = 0
     cache.clear()
     sms.outbox.clear()
     yield
