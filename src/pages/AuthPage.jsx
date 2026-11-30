@@ -1,12 +1,10 @@
 import { icons } from "../assets";
-import SmartMillingContent from "../components/SmartMillingContent";
 import { intro } from "../content/smartMilling";
 import logo from "../assets/images/logo.png";
 import { useState } from "react";
 import { Link, Navigate, useLocation, useNavigate } from "react-router-dom";
 import { Field } from "../components/Field";
 import { OtpVerify } from "../components/OtpVerify";
-import { ContactList } from "../components/ContactList";
 import { config } from "../config";
 import { useAuth } from "../context/AuthContext";
 import { useSeo } from "../lib/seo";
@@ -20,10 +18,9 @@ function CompanyPanel() {
         <h1>{config.company.name}</h1>
         <h2 className="company-title">{intro.title}</h2>
         <p className="company-tagline">{intro.tagline}</p>
-        {intro.paragraphs.map((t) => (
-          <p key={t}>{t}</p>
-        ))}
-        <ContactList />
+        <p>
+          <Link to="/">Learn more about the Smart Milling System</Link>
+        </p>
       </div>
     </section>
   );
@@ -240,14 +237,11 @@ export default function AuthPage({ mode }) {
   if (ready && user)
     return <Navigate to={user.role === "admin" ? "/admin" : "/"} replace />;
   return (
-    <>
-      <div className="auth-layout">
-        <CompanyPanel />
-        <div className="auth-form-wrap">
-          {mode === "login" ? <LoginForm /> : <RegisterForm />}
-        </div>
+    <div className="auth-layout">
+      <CompanyPanel />
+      <div className="auth-form-wrap">
+        {mode === "login" ? <LoginForm /> : <RegisterForm />}
       </div>
-      {mode === "login" && <SmartMillingContent />}
-    </>
+    </div>
   );
 }
