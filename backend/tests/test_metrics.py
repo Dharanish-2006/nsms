@@ -177,3 +177,17 @@ def test_rebase_today_recounts_from_the_day_start(settings, db, gateway, machine
     state.refresh_from_db()
     assert state.calc["runtime"]["today"] == 3000 and state.today_sec == 3000
     assert state.calc["energy"]["today"] == 4
+
+
+def test_colour_sorter_does_not_accept_hp(db, gateway, machines):
+    from apps.common.errors import ApiError
+    from apps.telemetry.views import apply_machine_edit
+
+    m = machines["sheller-1"]
+    m.rated_kw = 7.46
+    m.save()
+    with pytest.raises(ApiError):
+        apply_machine_edit(m, {"type": "sortex", "ratedKw": 5.0})
+    m.refresh_from_db()
+    m = apply_machine_edit(m, {"type": "sortex"})  # switching type clears any HP
+    assert m.rated_kw == 0

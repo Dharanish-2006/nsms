@@ -50,6 +50,10 @@ export function MotorRating({ machine, canEdit, onSave }) {
     }
   };
 
+  if (machine.type === "sortex") {
+    return <span className="motor-cell">Not applicable</span>;
+  }
+
   if (!editing) {
     return (
       <span className="motor-cell">

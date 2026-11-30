@@ -133,6 +133,11 @@ def apply_machine_edit(machine, d):
     for src, dst in (("ratedKw", "rated_kw"), ("onThresholdKw", "on_threshold_kw")):
         if src in d:
             setattr(machine, dst, d[src])
+    if machine.type == Machine.Type.SORTEX:
+        # A colour sorter has no motor rating: it only reports running time and units.
+        if d.get("ratedKw"):
+            raise ApiError("A colour sorter has no motor HP.", 422, "validation")
+        machine.rated_kw = 0
     machine.save()
     return Machine.objects.select_related("gateway__plant", "state").get(pk=machine.pk)
 
