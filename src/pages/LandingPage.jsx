@@ -1,5 +1,6 @@
 import { Link } from "react-router-dom";
 import logo from "../assets/images/logo.png";
+import SeoSections from "../components/SeoSections";
 import SmartMillingContent from "../components/SmartMillingContent";
 import { ContactList } from "../components/ContactList";
 import { config } from "../config";
@@ -8,9 +9,9 @@ import { useSeo } from "../lib/seo";
 import "./landing.css";
 
 export const LANDING_TITLE =
-  "Rice Mill Energy Monitoring System | Smart Milling by RicemillMart";
+  "Rice Mill Monitoring System & Energy Software | RicemillMart";
 export const LANDING_DESCRIPTION =
-  "Monitor every motor in your rice mill live. RicemillMart's Smart Milling System tracks machine-wise power, energy use, power factor and alerts on one dashboard, so you cut electricity cost and downtime.";
+  "Smart rice mill monitoring system: track every machine's running time, electricity use, power factor and efficiency live with IoT, and cut energy cost.";
 
 export default function LandingPage() {
   useSeo({
@@ -39,7 +40,7 @@ export default function LandingPage() {
       <main>
         <section className="landing-hero">
           <p className="landing-eyebrow">{config.company.name}</p>
-          <h1>Rice mill energy monitoring and smart milling system</h1>
+          <h1>Rice mill monitoring, energy management and smart milling system</h1>
           <p className="landing-lead">{intro.tagline}</p>
           {intro.paragraphs.map((t) => (
             <p key={t}>{t}</p>
@@ -54,6 +55,7 @@ export default function LandingPage() {
           </div>
           <ContactList />
         </section>
+        <SeoSections />
         <SmartMillingContent />
       </main>
 

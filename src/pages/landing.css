@@ -100,3 +100,29 @@
   width: 100%;
   margin-left: 0;
 }
+
+.landing-seo {
+  max-width: 960px;
+  margin: 0 auto;
+  padding: 40px max(16px, env(safe-area-inset-left, 0px));
+  display: grid;
+  gap: 28px;
+}
+.landing-seo h2 {
+  margin: 0 0 8px;
+  font-size: 24px;
+  text-wrap: balance;
+}
+.landing-seo p {
+  margin: 0 0 10px;
+  line-height: 1.65;
+  max-width: 70ch;
+}
+.landing-seo details {
+  border-top: 1px solid #dce3d8;
+  padding: 12px 0;
+}
+.landing-seo summary {
+  cursor: pointer;
+  font-weight: 600;
+}
