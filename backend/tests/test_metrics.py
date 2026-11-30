@@ -155,3 +155,25 @@ def test_runtime_is_split_at_06_00_not_midnight(settings):
     metrics.roll_periods(c2, datetime.fromtimestamp(s2, tz=IST))
     metrics.add_running_time(c2, s2, e2)
     assert c2["runtime"]["today"] == pytest.approx(30)
+
+
+def test_rebase_today_recounts_from_the_day_start(settings, db, gateway, machines):
+    from django.core.management import call_command
+    from apps.common.timeutil import local_day_start
+    from apps.telemetry.models import HourlyReport, MachineState
+
+    settings.DAY_START_HOUR = 6
+    now = timezone.now()
+    start = local_day_start(now)
+    m = machines["sheller-1"]
+    HourlyReport.objects.create(machine=m, hour=start - timezone.timedelta(hours=2), run_seconds=3000, kwh=9)
+    HourlyReport.objects.create(machine=m, hour=start, run_seconds=3000, kwh=4)
+    state = MachineState.objects.create(machine=m, last_ts=now)
+    c = metrics.new_calc()
+    c["runtime"]["today"] = 6000.0
+    state.calc = c
+    state.save()
+    call_command("rebase_today", "--yes")
+    state.refresh_from_db()
+    assert state.calc["runtime"]["today"] == 3000 and state.today_sec == 3000
+    assert state.calc["energy"]["today"] == 4
