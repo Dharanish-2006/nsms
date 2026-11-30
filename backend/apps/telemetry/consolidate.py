@@ -3,11 +3,13 @@ from datetime import datetime, time, timedelta
 from django.db.models import Max, Sum
 from django.utils import timezone
 
+from apps.common.timeutil import day_start_at
+
 from .models import DailyReport, HourlyReport
 
 
 def day_bounds(day):
-    start = timezone.make_aware(datetime.combine(day, time.min))
+    start = day_start_at(day)
     return start, start + timedelta(days=1)
 
 

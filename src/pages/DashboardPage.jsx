@@ -19,6 +19,8 @@ import {
   verdictOf,
 } from "../lib/machine";
 import loadfactor_img from "../assets/images/load-gauge.svg";
+const hh = (h) => `${String(h).padStart(2, "0")}:00`;
+const shiftLabel = (h) => `${hh(h)} to ${hh(h)} next day`;
 const todayKwh = (m) => m.hourlyKwh.reduce((a, b) => a + b, 0);
 const RANGES = [
   { id: "day", label: "Today" },
@@ -128,6 +130,7 @@ export default function DashboardPage() {
   const { machines, plant, plants, setPlant, lastUpdate } = useData();
   const navigate = useNavigate();
   const [menu, setMenu] = useState(false);
+  const dayStart = machines[0]?.dayStartHour ?? 0;
   const total = machines.reduce((s, m) => s + todayKwh(m), 0);
   const actualTotal = machines.reduce((s, m) => s + actualKwh(m), 0);
   const [range, setRange] = useState("day");
@@ -161,7 +164,10 @@ export default function DashboardPage() {
         <div className="hero-copy">
           <div>
             <h1>Dashboard</h1>
-            <p>Today at a glance for the selected plant.</p>
+            <p>
+              Today at a glance for the selected plant.
+              {dayStart > 0 && ` Production day: ${shiftLabel(dayStart)}.`}
+            </p>
           </div>
           <div className="hero-select">
             <span id="plant-label">SELECT PLANT</span>

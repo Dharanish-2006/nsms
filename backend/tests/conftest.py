@@ -14,6 +14,7 @@ from apps.plants.models import ConnectionPeriod, Gateway, GatewayAssignment, Mac
 def _clean(settings):
     # Most tests push one reading and expect the state at once; the confirmation
     # behaviour itself is covered in test_metrics.py with the production values.
+    settings.DAY_START_HOUR = 0  # most tests think in calendar days; shifts are tested in test_metrics
     settings.ON_CONFIRM_READINGS = 1
     settings.OFF_CONFIRM_READINGS = 1
     settings.ON_CONFIRM_SEC = 0

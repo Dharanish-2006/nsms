@@ -18,7 +18,7 @@ from apps.accounts.models import hash_secret
 from apps.alerts.models import Alert
 from apps.common.errors import ApiError
 from apps.common.permissions import IsPlantOwner
-from apps.common.timeutil import local_day_start, to_ms
+from apps.common.timeutil import local_day_start, shift_date, to_ms
 from apps.plants.access import accessible_machines, window_q
 from apps.plants.models import Gateway, Machine
 from apps.plants.services import ensure_verified
@@ -270,7 +270,7 @@ class DailyReportView(APIView):
     """GET /api/reports/daily?plant=&date=YYYY-MM-DD : the consolidated report (default: today, IST)."""
 
     def get(self, request):
-        today = timezone.localdate()
+        today = shift_date(timezone.now())
         raw = request.query_params.get("date")
         try:
             day = date_cls.fromisoformat(raw) if raw else today

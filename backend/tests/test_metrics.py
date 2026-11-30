@@ -128,3 +128,30 @@ def test_sorter_periods_have_runtime_and_energy_only():
     c["keys"] = metrics.period_keys(timezone.localtime())
     row = metrics.periods_view(c, 0, timezone.now(), with_standard=False)["today"]
     assert row == {"runSec": 3600, "energyKwh": 2.5}
+
+
+def test_production_day_runs_06_to_06(settings):
+    settings.DAY_START_HOUR = 6
+    from apps.common.timeutil import shift_date
+
+    before = datetime(2026, 12, 7, 5, 59, tzinfo=IST)
+    after = datetime(2026, 12, 7, 6, 0, tzinfo=IST)
+    assert metrics.period_keys(before)["today"] == "2026-12-06"
+    assert metrics.period_keys(after)["today"] == "2026-12-07"
+    assert shift_date(before).isoformat() == "2026-12-06"
+
+
+def test_runtime_is_split_at_06_00_not_midnight(settings):
+    settings.DAY_START_HOUR = 6
+    c = metrics.new_calc()
+    start, end = ts(2026, 12, 7, 5, 59, 45), ts(2026, 12, 7, 6, 0, 15)
+    metrics.roll_periods(c, datetime.fromtimestamp(start, tz=IST))
+    metrics.add_running_time(c, start, end)
+    assert c["runtime"]["total"] == pytest.approx(30)
+    assert c["runtime"]["today"] == pytest.approx(15)  # only the part after 06:00
+    # midnight is no longer a boundary
+    c2 = metrics.new_calc()
+    s2, e2 = ts(2026, 12, 7, 23, 59, 45), ts(2026, 12, 8, 0, 0, 15)
+    metrics.roll_periods(c2, datetime.fromtimestamp(s2, tz=IST))
+    metrics.add_running_time(c2, s2, e2)
+    assert c2["runtime"]["today"] == pytest.approx(30)

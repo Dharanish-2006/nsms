@@ -27,6 +27,11 @@ import {
 import { kwToHp } from "../lib/motor";
 import { statusOf } from "../lib/status";
 
+// Clock hours of the production day so far, from its start hour up to the current hour.
+const hoursSoFar = (startHour, nowHour) => {
+  const count = ((nowHour - startHour + 24) % 24) + 1;
+  return Array.from({ length: count }, (_, i) => (startHour + i) % 24);
+};
 const Row = ({ k, v }) => (
   <div>
     <span>{k}</span>
@@ -111,9 +116,10 @@ export default function ProcessPage() {
         : []),
       [],
       ["Hour (IST)", "Energy (kWh)"],
-      ...m.hourlyKwh
-        .slice(0, hour + 1)
-        .map((v, h) => [`${String(h).padStart(2, "0")}:00`, v.toFixed(2)]),
+      ...hoursSoFar(m.dayStartHour ?? 0, hour).map((h) => [
+        `${String(h).padStart(2, "0")}:00`,
+        (m.hourlyKwh[h] ?? 0).toFixed(2),
+      ]),
     ]);
   return (
     <div className="content-page process-page">

@@ -1,3 +1,4 @@
+from django.conf import settings
 from datetime import datetime, timedelta, timezone as dt_timezone
 
 from django.utils import timezone
@@ -42,6 +43,17 @@ def local_hour_start(dt):
     return timezone.localtime(dt).replace(minute=0, second=0, microsecond=0)
 
 
+def shift_date(dt):
+    """The production day a moment belongs to. With DAY_START_HOUR = 6, 05:59 still belongs
+    to the previous day and 06:00 starts the new one."""
+    return (timezone.localtime(dt) - timedelta(hours=settings.DAY_START_HOUR)).date()
+
+
+def day_start_at(day):
+    """Start (aware, local) of the production day `day`."""
+    start = datetime.combine(day, datetime.min.time()) + timedelta(hours=settings.DAY_START_HOUR)
+    return timezone.make_aware(start)
+
+
 def local_day_start(dt, days_back=0):
-    start = timezone.localtime(dt).replace(hour=0, minute=0, second=0, microsecond=0)
-    return start - timedelta(days=days_back)
+    return day_start_at(shift_date(dt) - timedelta(days=days_back))

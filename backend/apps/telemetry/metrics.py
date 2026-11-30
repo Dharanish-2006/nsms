@@ -24,6 +24,8 @@ from datetime import datetime, timedelta
 from django.conf import settings
 from django.utils import timezone
 
+from apps.common.timeutil import day_start_at, shift_date
+
 PERIODS = ("today", "week", "month", "total")
 HISTORY_LIMIT = 4000
 
@@ -78,7 +80,7 @@ def get_calc(state):
 
 
 def period_keys(dt):
-    day = dt.date()
+    day = shift_date(dt)  # the production day: 06:00 to 06:00 by default
     week_start = day - timedelta(days=(day.weekday() - settings.WEEK_START_DAY) % 7)
     return {"today": day.isoformat(), "week": week_start.isoformat(), "month": day.strftime("%Y-%m")}
 
@@ -103,7 +105,7 @@ def add_running_time(c, start_ts, end_ts):
     while guard < 400:
         guard += 1
         roll_periods(c, cursor)
-        midnight = (cursor + timedelta(days=1)).replace(hour=0, minute=0, second=0, microsecond=0)
+        midnight = day_start_at(shift_date(cursor) + timedelta(days=1))  # next day boundary
         if end <= midnight:
             seconds = (end - cursor).total_seconds()
             for period in PERIODS:

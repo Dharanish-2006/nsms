@@ -1,9 +1,10 @@
 from collections import defaultdict
 from datetime import timedelta
 
+from django.conf import settings
 from django.utils import timezone
 
-from apps.common.timeutil import local_day_start, to_ms
+from apps.common.timeutil import local_day_start, shift_date, to_ms
 
 from apps.plants.access import current_period_starts
 from apps.plants.models import Machine
@@ -40,10 +41,14 @@ def machine_payload(machine, state, hourly_rows, now):
 
     hourly_kwh = [0.0] * 24
     today_run_kwh = 0.0
-    hour_on = [0 if h <= local_now.hour else 2 for h in range(24)]
+    # Slots run in clock-hour order; a slot is still in the future when it comes after `now`
+    # within the production day (DAY_START_HOUR to DAY_START_HOUR next day).
+    start_hour = settings.DAY_START_HOUR
+    done = (local_now.hour - start_hour) % 24
+    hour_on = [0 if (h - start_hour) % 24 <= done else 2 for h in range(24)]
     for row in hourly_rows:
         local = timezone.localtime(row.hour)
-        if local.date() == local_now.date():
+        if shift_date(local) == shift_date(local_now):
             hourly_kwh[local.hour] = round(row.kwh, 3)
             today_run_kwh += row.run_kwh
             hour_on[local.hour] = 1 if row.run_seconds > 0 else 0
@@ -58,7 +63,7 @@ def machine_payload(machine, state, hourly_rows, now):
             "totalKwh": 0, "totalKvarh": 0, "totalKvah": 0, "runKwh": 0, "todayRunKwh": round(today_run_kwh, 3),
             "runStart": None, "lastStop": None, "runSec": 0, "todaySec": 0,
             "totalRuntimeSec": 0, "avgPfRun": None,
-            "hourlyKwh": hourly_kwh, "hourOn": hour_on,
+            "hourlyKwh": hourly_kwh, "hourOn": hour_on, "dayStartHour": settings.DAY_START_HOUR,
             "periods": metrics.periods_view(metrics.new_calc(), machine.rated_kw, now, machine.type != Machine.Type.SORTEX),
             "maxDemandKw": 0, "maxDemandSource": None, "instantLoad": 0,
             "standardKw": _standard_kw(machine) if machine.type != Machine.Type.SORTEX else None,
@@ -72,7 +77,7 @@ def machine_payload(machine, state, hourly_rows, now):
     kvar = state.kvar if on else 0
     current = state.current if on else 0
     load_factor = (kw / machine.rated_kw * 100) if on and machine.rated_kw else 0
-    today_sec = state.today_sec if state.today_date == local_now.date() else 0
+    today_sec = state.today_sec if state.today_date == shift_date(now) else 0
     avg_pf_run = (state.run_pf_sum / state.run_pf_n) if on and state.run_pf_n else None
 
     c = metrics.get_calc(state)
@@ -119,6 +124,7 @@ def machine_payload(machine, state, hourly_rows, now):
         ),
         "hourlyKwh": hourly_kwh,
         "hourOn": hour_on,
+        "dayStartHour": settings.DAY_START_HOUR,
         "periods": metrics.periods_view(c, machine.rated_kw, now, with_standard),
         "maxDemandKw": round(peak, 2) if with_standard else 0,
         "maxDemandSource": peak_source if with_standard else None,

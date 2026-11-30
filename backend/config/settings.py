@@ -187,6 +187,8 @@ ON_CONFIRM_READINGS = env_int("ON_CONFIRM_READINGS", 2)
 OFF_CONFIRM_READINGS = env_int("OFF_CONFIRM_READINGS", 2)
 OFF_THRESHOLD_RATIO = float(os.environ.get("OFF_THRESHOLD_RATIO", "0.8"))
 WEEK_START_DAY = env_int("WEEK_START_DAY", 0)  # 0 = Monday
+# The production day runs from this hour to the same hour next day (6 = 06:00 to 06:00).
+DAY_START_HOUR = env_int("DAY_START_HOUR", 6)
 MAX_ELAPSED_FOR_RUNTIME_SEC = env_int("MAX_ELAPSED_FOR_RUNTIME_SEC", 180)
 # ON/OFF must hold for this many seconds (and at least the readings above) before it counts.
 ON_CONFIRM_SEC = env_int("ON_CONFIRM_SEC", 30)

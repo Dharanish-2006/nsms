@@ -27,7 +27,7 @@ from rest_framework import serializers
 
 from apps.alerts.engine import evaluate_machine
 from apps.common.errors import ApiError, first_message
-from apps.common.timeutil import from_ms, local_hour_start, parse_timestamp
+from apps.common.timeutil import from_ms, local_hour_start, parse_timestamp, shift_date
 from apps.plants.models import Gateway, Machine
 
 from . import metrics
@@ -166,8 +166,8 @@ def apply_sample(machine, state, s, hourly):
 
     local = timezone.localtime(s.ts)
     metrics.roll_periods(c, local)
-    if state.today_date != local.date():
-        state.today_date = local.date()
+    if state.today_date != shift_date(s.ts):
+        state.today_date = shift_date(s.ts)
 
     hour = local_hour_start(s.ts)
     hr = hourly.get(hour)
