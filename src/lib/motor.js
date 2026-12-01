@@ -13,3 +13,20 @@ export function parseHp(text) {
   const n = Number(s);
   return n > 0 && n <= MAX_HP ? n : null;
 }
+
+// Assumed motor efficiency by rated size (from the Smart Milling motor-load guide).
+// Sizes between the guide's bands (for example 5.5 HP) use the next band up.
+export function efficiencyForHp(hp) {
+  if (!(hp >= 1) || hp > 50) return null;
+  if (hp <= 5) return 0.8;
+  if (hp <= 15) return 0.85;
+  return 0.9;
+}
+
+// Output HP = active power (kW) x efficiency / 0.746 ; motor load % = output HP / rated HP x 100.
+export function mechanicalOutput(kw, ratedHp) {
+  const eff = efficiencyForHp(ratedHp);
+  if (eff === null || !Number.isFinite(kw) || kw < 0) return null;
+  const outputHp = (kw * eff) / 0.746;
+  return { efficiency: eff, outputHp, loadPct: (outputHp / ratedHp) * 100 };
+}

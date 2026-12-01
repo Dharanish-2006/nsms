@@ -2,14 +2,16 @@ import { icons, images, machineImage } from "../assets";
 import { useEffect, useState } from "react";
 import { api } from "../api";
 import { useNavigate } from "react-router-dom";
-import { kwToHp } from "../lib/motor";
+import { kwToHp, mechanicalOutput } from "../lib/motor";
 import { statusOf } from "../lib/status";
 import { ConsumptionBars } from "../components/Charts";
 import { AssetIcon, StatusBadge } from "../components/Icon";
 import { useData } from "../context/DataContext";
 import { fmt, fmtRuntime } from "../lib/format";
-import { hasEnergyMetrics, hasPowerQuality, periodOf } from "../lib/machine";
-import loadfactor_img from "../assets/images/load-gauge.svg";
+import { hasEnergyMetrics, hasPowerQuality } from "../lib/machine";
+// import { periodOf } from "../lib/machine"; // needed again if Production Output returns
+// Production Output is commented out for now (kept for later):
+// import loadfactor_img from "../assets/images/load-gauge.svg";
 const hh = (h) => `${String(h).padStart(2, "0")}:00`;
 const shiftLabel = (h) => `${hh(h)} to ${hh(h)} next day`;
 const todayKwh = (m) => m.hourlyKwh.reduce((a, b) => a + b, 0);
@@ -23,7 +25,9 @@ function MachineCard({ m, now, onOpen }) {
   const status = statusOf(m, now);
   const on = status === "on";
   const pq = hasPowerQuality(m);
-  const today = periodOf(m, "today");
+  // const today = periodOf(m, "today"); // used by Production Output below
+  const ratedHp = m.ratedKw > 0 ? kwToHp(m.ratedKw) : null;
+  const output = ratedHp ? mechanicalOutput(on ? m.kw : 0, ratedHp) : null;
   return (
     <button
       className="machine-card"
@@ -69,6 +73,7 @@ function MachineCard({ m, now, onOpen }) {
                 {status === "unknown" ? "N/A" : on && m.pf > 0 ? fmt(m.pf) : "0"}
               </strong>
             </div>
+            {/* Production Output (commented out, not needed on the dashboard)
             <div className="machine-stat">
               <span className="stat-title">
                 <img src={loadfactor_img} height={25} width={20} />
@@ -84,6 +89,28 @@ function MachineCard({ m, now, onOpen }) {
                   }}
                 />
               </div>
+            </div>
+            */}
+            <div className="machine-stat motor-output">
+              <span className="stat-title">
+                <b className="line-icon gauge" />
+                Motor Output
+              </span>
+              <strong>{ratedHp ? `${fmt(ratedHp, 1)} HP` : "Set motor HP"}</strong>
+              <small className="usage-note">Rated Motor Capacity</small>
+              <strong>
+                {status === "unknown"
+                  ? "N/A"
+                  : output
+                    ? `${fmt(output.outputHp, 1)} HP`
+                    : "N/A"}
+              </strong>
+              <small className="usage-note">
+                Live Mechanical Output
+                {output && status !== "unknown"
+                  ? ` · ${fmt(output.loadPct, 0)} % load`
+                  : ""}
+              </small>
             </div>
           </>
         )}
@@ -102,7 +129,7 @@ function MachineCard({ m, now, onOpen }) {
           <div className="machine-stat">
             <span className="stat-title">
               <b className="bolt">ϟ</b>
-              Maximum Demand
+              KVA Demand
             </span>
             <strong>
               {m.maxDemandKva != null ? `${fmt(m.maxDemandKva)} kVA` : "N/A"}
@@ -218,7 +245,7 @@ export default function DashboardPage() {
           </div>
         </article>
         <article>
-          <h2>Maximum Demand</h2>
+          <h2>KVA Demand</h2>
           <div className="energy-value">
             <span className="energy-icon">ϟ</span>
             <strong>{plantDemand === null ? "--" : fmt(plantDemand)}</strong>

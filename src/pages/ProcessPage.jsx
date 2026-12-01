@@ -228,7 +228,7 @@ export default function ProcessPage() {
                   </div>
                   {m.maxDemandKva != null && (
                     <div>
-                      <span>Max demand (kVA)</span>
+                      <span>KVA Demand</span>
                       <strong>{m.maxDemandKva.toFixed(2)} kVA</strong>
                       <small>From the meter</small>
                     </div>

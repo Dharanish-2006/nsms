@@ -61,3 +61,21 @@ describe("smart-milling helpers", async () => {
     expect(none.standard).toBe("INSUFFICIENT");
   });
 });
+
+describe("motor output", async () => {
+  const { efficiencyForHp, mechanicalOutput } = await import("./motor");
+  it("uses the guide's efficiency by motor size", () => {
+    expect(efficiencyForHp(3)).toBe(0.8);
+    expect(efficiencyForHp(7.5)).toBe(0.85);
+    expect(efficiencyForHp(25)).toBe(0.9);
+    expect(efficiencyForHp(0.5)).toBeNull();
+    expect(efficiencyForHp(60)).toBeNull();
+  });
+  it("converts active power to mechanical output and load", () => {
+    const r = mechanicalOutput(14.9, 25); // 14.9 x 0.90 / 0.746
+    expect(r.outputHp).toBeCloseTo(17.976, 2);
+    expect(r.loadPct).toBeCloseTo(71.9, 1);
+    expect(mechanicalOutput(0, 25).outputHp).toBe(0);
+    expect(mechanicalOutput(5, 60)).toBeNull();
+  });
+});
