@@ -87,11 +87,10 @@ export function downloadCsv(filename, rows) {
   URL.revokeObjectURL(url);
 }
 
-// Running time as D:HH:MM (days : hours : minutes), the format used by the milling guide.
+// Running time as "4 hrs 35 mins". Days are folded into hours (26 hrs 3 mins).
 export const fmtRuntime = (sec) => {
   const s = Math.max(0, Math.floor(Number(sec) || 0));
-  const d = Math.floor(s / 86400);
-  const h = Math.floor((s % 86400) / 3600);
+  const h = Math.floor(s / 3600);
   const m = Math.floor((s % 3600) / 60);
-  return `${d}:${String(h).padStart(2, "0")}:${String(m).padStart(2, "0")}`;
+  return `${h} ${h === 1 ? "hr" : "hrs"} ${m} ${m === 1 ? "min" : "mins"}`;
 };
