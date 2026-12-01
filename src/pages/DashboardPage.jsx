@@ -234,7 +234,7 @@ export default function DashboardPage() {
         ))}
       </fieldset>
 
-      <section className="usage-panel" aria-label="Plant metrics" aria-busy={loading}>
+      {/* <section className="usage-panel" aria-label="Plant metrics" aria-busy={loading}>
         <article>
           <h2>POWER CONSUMED</h2>
           <div className="energy-value">
@@ -255,7 +255,7 @@ export default function DashboardPage() {
             Sum of each machine&apos;s maximum demand (meter register 30072)
           </p>
         </article>
-      </section>
+      </section> */}
 
       <section className="machines">
         <div className="machines-header">
