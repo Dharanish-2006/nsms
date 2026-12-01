@@ -8,7 +8,7 @@ import { ConsumptionBars } from "../components/Charts";
 import { AssetIcon, StatusBadge } from "../components/Icon";
 import { useData } from "../context/DataContext";
 import { fmt, fmtRuntime } from "../lib/format";
-import { hasEnergyMetrics, hasPowerQuality, periodOf, plantPeriod } from "../lib/machine";
+import { hasEnergyMetrics, hasPowerQuality, periodOf } from "../lib/machine";
 import loadfactor_img from "../assets/images/load-gauge.svg";
 const hh = (h) => `${String(h).padStart(2, "0")}:00`;
 const shiftLabel = (h) => `${hh(h)} to ${hh(h)} next day`;
