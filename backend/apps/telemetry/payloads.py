@@ -56,7 +56,7 @@ def machine_payload(machine, state, hourly_rows, now):
     if state is None:
         return {
             "id": machine.pk, "name": machine.name, "plant": machine.gateway.plant.name,
-            "type": machine.type, "ratedKw": machine.rated_kw,
+            "type": machine.type, "ratedKw": 0 if machine.type == Machine.Type.SORTEX else machine.rated_kw,
             "gatewayId": str(machine.gateway_id), "meterId": machine.meter_id,
             "on": False, "updatedAt": 0,
             "kw": 0, "pf": 0, "kva": 0, "kvar": 0, "current": 0, "loadFactor": 0,
@@ -98,7 +98,7 @@ def machine_payload(machine, state, hourly_rows, now):
         "name": machine.name,
         "plant": machine.gateway.plant.name,
         "type": machine.type,
-        "ratedKw": machine.rated_kw,
+        "ratedKw": 0 if machine.type == Machine.Type.SORTEX else machine.rated_kw,
         "gatewayId": str(machine.gateway_id),
         "meterId": machine.meter_id,
         "on": on,

@@ -87,7 +87,13 @@ export default function ProcessPage() {
       ["Status", status.toUpperCase(), ""],
       ["Average current", on ? m.current.toFixed(2) : na, "A"],
       ...(pq
-        ? [["Power factor", m.pf > 0 && status !== "unknown" ? m.pf.toFixed(3) : na, ""]]
+        ? [
+            [
+              "Power factor",
+              status === "unknown" ? na : on && m.pf > 0 ? m.pf.toFixed(3) : "0",
+              "",
+            ],
+          ]
         : []),
       ["Active power", on ? m.kw.toFixed(2) : na, "kW"],
       ["Reactive power", on ? m.kvar.toFixed(2) : na, "kVAR"],
@@ -301,7 +307,7 @@ export default function ProcessPage() {
                 <div>
                   <span>Power factor</span>
                   <strong>
-                    {m.pf > 0 && status !== "unknown" ? m.pf.toFixed(2) : na}
+                    {status === "unknown" ? na : on && m.pf > 0 ? m.pf.toFixed(2) : "0"}
                   </strong>
                 </div>
               </div>

@@ -48,7 +48,9 @@ function MachineCard({ m, now, onOpen }) {
         <div>
           <h3>
             {m.name}
-            {m.ratedKw > 0 && <span className="hp-tag">{kwToHp(m.ratedKw)} HP</span>}
+            {hasEnergyMetrics(m) && m.ratedKw > 0 && (
+              <span className="hp-tag">{kwToHp(m.ratedKw)} HP</span>
+            )}
           </h3>
           <StatusBadge status={status} />
         </div>
@@ -73,7 +75,9 @@ function MachineCard({ m, now, onOpen }) {
                 <b className="line-icon gauge" />
                 Power Factor
               </span>
-              <strong>{status !== "unknown" && m.pf > 0 ? fmt(m.pf) : "N/A"}</strong>
+              <strong>
+                {status === "unknown" ? "N/A" : on && m.pf > 0 ? fmt(m.pf) : "0"}
+              </strong>
             </div>
             <div className="machine-stat">
               <span className="stat-title">
@@ -93,15 +97,17 @@ function MachineCard({ m, now, onOpen }) {
             </div>
           </>
         )}
-        <div className="machine-stat">
-          <span className="stat-title">
-            <b className="bolt">ϟ</b>Power Consumed
-          </span>
-          <strong>{status === "unknown" ? "-- kW" : `${fmt(on ? m.kw : 0)} kW`}</strong>
-          {m.totalKwh > 0 && (
-            <small className="usage-note">Total {fmt(m.totalKwh, 1)} kWh</small>
-          )}
-        </div>
+        {hasEnergyMetrics(m) && (
+          <div className="machine-stat">
+            <span className="stat-title">
+              <b className="bolt">ϟ</b>Power Consuming
+            </span>
+            <strong>{status === "unknown" ? "-- kW" : `${fmt(on ? m.kw : 0)} kW`}</strong>
+            {m.totalKwh > 0 && (
+              <small className="usage-note">Total {fmt(m.totalKwh, 1)} kWh</small>
+            )}
+          </div>
+        )}
         {hasEnergyMetrics(m) && (
           <>
             <div className="machine-stat standard-stat">
@@ -263,7 +269,15 @@ export default function DashboardPage() {
               Analysis
             </p>
           </div>
-          <p>N/A = no valid reading. 0 % = machine is OFF.</p>
+          <div className="live-note">
+            <span className="live-badge">
+              <i aria-hidden="true" /> LIVE
+            </span>
+            <p>
+              Status, power factor and power consuming update live. N/A = no valid
+              reading. 0 = machine is OFF.
+            </p>
+          </div>
         </div>
         <div className="machine-list">
           {machines.map((m) => (
