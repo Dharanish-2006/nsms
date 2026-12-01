@@ -2883,3 +2883,17 @@ h1 {
     animation: none;
   }
 }
+
+.standard-cell {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+.standard-cell small {
+  color: #5d6b5a;
+  font-size: 12px;
+}
+.standard-cell .verdict {
+  margin: 2px 0 0;
+}

@@ -48,6 +48,7 @@ export default function ReportsPage() {
         "Avg power factor (run)",
         "Production output (%)",
         "Industrial standard range",
+        "Actual energy (kWh)",
         "Industrial standard result",
         "Active alerts",
       ],
@@ -60,10 +61,11 @@ export default function ReportsPage() {
         pq ? (avgPf ? avgPf.toFixed(3) : "N/A") : "--",
         pq ? (today ? today.loadFactor.toFixed(1) : "N/A") : "--",
         hasEnergyMetrics(m) ? rangeText(today) : "--",
+        hasEnergyMetrics(m) && today ? today.energyKwh.toFixed(2) : "--",
         hasEnergyMetrics(m) ? (verdictOf(today?.standard)?.label ?? "N/A") : "--",
         active,
       ]),
-      ["Total", "", "", "", total.toFixed(1), "", "", "", "", ""],
+      ["Total", "", "", "", total.toFixed(1), "", "", "", "", "", ""],
     ]);
   return (
     <div className="content-page standard-page">
@@ -91,7 +93,7 @@ export default function ReportsPage() {
                 <span>RUNTIME TODAY</span>
                 <span>ENERGY TODAY</span>
                 <span>AVG PF (RUN)</span>
-                <span>STANDARD</span>
+                <span>INDUSTRIAL STANDARD</span>
                 <span>ALERTS</span>
               </div>
               {rows.map(({ m, kwh, avgPf, pq, active, today }) => (
@@ -106,10 +108,20 @@ export default function ReportsPage() {
                   <span>{m.todaySec > 0 ? fmtRuntime(m.todaySec) : "--"}</span>
                   <span>{kwh > 0 ? `${fmt(kwh, 1)} kWh` : "--"}</span>
                   <span>{pq ? (avgPf ? fmt(avgPf, 3) : "N/A") : "--"}</span>
-                  <span>
-                    {hasEnergyMetrics(m)
-                      ? (verdictOf(today?.standard)?.label ?? "N/A")
-                      : "--"}
+                  <span className="standard-cell">
+                    {hasEnergyMetrics(m) ? (
+                      <>
+                        <strong>{rangeText(today)}</strong>
+                        {today && <small>Actual {today.energyKwh.toFixed(2)} kWh</small>}
+                        {verdictOf(today?.standard) && (
+                          <em className={`verdict ${verdictOf(today.standard).tone}`}>
+                            {verdictOf(today.standard).label}
+                          </em>
+                        )}
+                      </>
+                    ) : (
+                      "--"
+                    )}
                   </span>
                   <span>{active ? `${active} active` : "None"}</span>
                 </div>

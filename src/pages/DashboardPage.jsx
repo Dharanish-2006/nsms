@@ -8,16 +8,7 @@ import { ConsumptionBars } from "../components/Charts";
 import { AssetIcon, StatusBadge } from "../components/Icon";
 import { useData } from "../context/DataContext";
 import { fmt, fmtRuntime } from "../lib/format";
-import {
-  hasEnergyMetrics,
-  hasPowerQuality,
-  periodOf,
-  plantPeriod,
-  powerRangeText,
-  rangeText,
-  rangeValue,
-  verdictOf,
-} from "../lib/machine";
+import { hasEnergyMetrics, hasPowerQuality, periodOf, plantPeriod } from "../lib/machine";
 import loadfactor_img from "../assets/images/load-gauge.svg";
 const hh = (h) => `${String(h).padStart(2, "0")}:00`;
 const shiftLabel = (h) => `${hh(h)} to ${hh(h)} next day`;
@@ -33,7 +24,6 @@ function MachineCard({ m, now, onOpen }) {
   const on = status === "on";
   const pq = hasPowerQuality(m);
   const today = periodOf(m, "today");
-  const verdict = today ? verdictOf(today.standard) : null;
   return (
     <button
       className="machine-card"
@@ -109,24 +99,15 @@ function MachineCard({ m, now, onOpen }) {
           </div>
         )}
         {hasEnergyMetrics(m) && (
-          <>
-            <div className="machine-stat standard-stat">
-              <span className="stat-title">
-                <b className="bolt">ϟ</b>
-                INDUSTRIAL STANDARD
-              </span>
-              <strong>
-                {today && rangeValue(today) ? rangeText(today) : "Set motor HP"}
-              </strong>
-              {today && rangeValue(today) && (
-                <small className="usage-note">
-                  <span>Actual {today.energyKwh.toFixed(2)} kWh</span>
-                  {powerRangeText(m) && <span>Motor {powerRangeText(m)}</span>}
-                </small>
-              )}
-              {verdict && <em className={`verdict ${verdict.tone}`}>{verdict.label}</em>}
-            </div>
-          </>
+          <div className="machine-stat">
+            <span className="stat-title">
+              <b className="bolt">ϟ</b>
+              Maximum Demand
+            </span>
+            <strong>
+              {m.maxDemandKva != null ? `${fmt(m.maxDemandKva)} kVA` : "N/A"}
+            </strong>
+          </div>
         )}
       </div>
     </button>
@@ -160,8 +141,8 @@ export default function DashboardPage() {
       : past.key === pastKey
         ? past.totals
         : null;
-  const plantStd = plantPeriod(machines, range === "day" ? "today" : range);
-  const plantVerdict = plantStd ? verdictOf(plantStd.standard) : null;
+  const demands = machines.map((m) => m.maxDemandKva).filter((v) => v != null);
+  const plantDemand = demands.length ? demands.reduce((a, b) => a + b, 0) : null;
   const value = (v) =>
     loading ? "…" : v === undefined ? "--" : Math.round(v).toLocaleString("en-IN");
   return (
@@ -237,26 +218,15 @@ export default function DashboardPage() {
           </div>
         </article>
         <article>
-          <h2>Industrial Standard</h2>
+          <h2>Maximum Demand</h2>
           <div className="energy-value">
             <span className="energy-icon">ϟ</span>
-            <strong>
-              {loading
-                ? "…"
-                : plantStd && rangeValue(plantStd)
-                  ? rangeValue(plantStd)
-                  : "--"}
-            </strong>
-            <span>kWh</span>
+            <strong>{plantDemand === null ? "--" : fmt(plantDemand)}</strong>
+            <span>kVA</span>
           </div>
-          {plantStd && !loading && (
-            <p className="usage-note">
-              {rangeValue(plantStd) && <>Actual {plantStd.energyKwh.toFixed(2)} kWh</>}
-              {plantVerdict && (
-                <em className={`verdict ${plantVerdict.tone}`}>{plantVerdict.label}</em>
-              )}
-            </p>
-          )}
+          <p className="usage-note">
+            Sum of each machine&apos;s maximum demand (meter register 30072)
+          </p>
         </article>
       </section>
 
