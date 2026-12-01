@@ -61,6 +61,7 @@ def new_calc():
         "history": [],
         "demand_calc": 0.0,
         "demand_meter": None,
+        "demand_kva_meter": None,
         "triangle_warned": False,
     }
 

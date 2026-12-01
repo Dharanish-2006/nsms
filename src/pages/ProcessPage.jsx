@@ -221,6 +221,13 @@ export default function ProcessPage() {
                     </strong>
                     {m.maxDemandSource && <small>Source: {m.maxDemandSource}</small>}
                   </div>
+                  {m.maxDemandKva != null && (
+                    <div>
+                      <span>Max demand (kVA)</span>
+                      <strong>{m.maxDemandKva.toFixed(2)} kVA</strong>
+                      <small>From the meter</small>
+                    </div>
+                  )}
                   <div>
                     <span>Instant load</span>
                     <strong>{on ? `${m.instantLoad.toFixed(1)} %` : "0 %"}</strong>

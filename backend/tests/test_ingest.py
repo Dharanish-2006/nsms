@@ -282,3 +282,18 @@ def test_leading_reactive_power_is_accepted(anon, gateway, machines):
     r = push(anon, gateway, [{"meterId": sheller.meter_id, "kw": 3.6, "kva": 21.4, "kvar": -21.1, "pf": 0.17}])
     assert r.status_code == 202
     assert r.json()["accepted"] == 1
+
+
+
+
+def test_max_demand_kva_is_reported_and_kvar_is_optional(anon, owner_client, gateway, machines):
+    t0 = timezone.now() - timedelta(minutes=2)
+    r = push(anon, gateway, [
+        reading("1", t0, kw=20, kva=24.0, maxDemandKva=31.5),
+        reading("1", t0 + timedelta(seconds=30), kw=21, kva=25.0, maxDemandKva=31.5),
+    ])
+    assert r.status_code == 202
+    m = machine_json(owner_client, "sheller-1")
+    assert m["maxDemandKva"] == 31.5
+    assert m["readingCheck"] is None  # kVAr was not measured, so there is nothing to cross-check
+    assert m["kvar"] > 0  # derived from kVA and kW

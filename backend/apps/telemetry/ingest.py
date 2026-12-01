@@ -65,6 +65,8 @@ class ReadingSerializer(serializers.Serializer):
     kvah = FiniteFloat(required=False, allow_null=True, min_value=0, max_value=1e9)
     # The meter's own maximum active-power demand (kW), when the gateway reads it.
     maxDemandKw = FiniteFloat(required=False, allow_null=True, min_value=0, max_value=10000)
+    # The meter's own maximum apparent-power demand (kVA), from register 30072.
+    maxDemandKva = FiniteFloat(required=False, allow_null=True, min_value=0, max_value=10000)
     on = serializers.BooleanField(required=False, allow_null=True)
 
     def validate_pf(self, value):
@@ -93,6 +95,8 @@ class Sample:
     on: bool  # confirmed ON/OFF; set by apply_sample (a guess from kW until then)
     explicit_on: bool | None = None  # the gateway's own on/off, when it sends one
     max_demand: float | None = None
+    max_demand_kva: float | None = None
+    kvar_measured: bool = False
 
 
 def _complete(d, machine, ts):
@@ -115,7 +119,8 @@ def _complete(d, machine, ts):
         meter_id=d["meterId"], ts=ts, kw=kw, pf=pf, kva=kva, kvar=kvar, current=current,
         voltage=d.get("voltage"), frequency=d.get("frequency"),
         kwh=d.get("kwh"), kvarh=d.get("kvarh"), kvah=d.get("kvah"), on=bool(on),
-        explicit_on=None if explicit is None else bool(explicit), max_demand=d.get("maxDemandKw"),
+        explicit_on=None if explicit is None else bool(explicit), max_demand=d.get("maxDemandKw"), max_demand_kva=d.get("maxDemandKva"),
+        kvar_measured=d.get("kvar") is not None,
     )  # fmt: skip
 
 
@@ -203,9 +208,13 @@ def apply_sample(machine, state, s, hourly):
     if not sorter:
         if s.max_demand is not None:
             c["demand_meter"] = s.max_demand
+        if s.max_demand_kva is not None:
+            c["demand_kva_meter"] = s.max_demand_kva
         metrics.update_max_demand(c, s.kw, now)
 
-    ok = metrics.power_triangle_ok(s.kw, s.kvar, s.kva)
+    # kVAr is derived from kVA and kW when the gateway does not send it, so the triangle
+    # check only means something when kVAr was measured.
+    ok = metrics.power_triangle_ok(s.kw, s.kvar, s.kva) if s.kvar_measured else None
     if ok is not None:
         c["triangle_ok"] = ok
 

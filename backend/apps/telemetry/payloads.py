@@ -65,7 +65,7 @@ def machine_payload(machine, state, hourly_rows, now):
             "totalRuntimeSec": 0, "avgPfRun": None,
             "hourlyKwh": hourly_kwh, "hourOn": hour_on, "dayStartHour": settings.DAY_START_HOUR,
             "periods": metrics.periods_view(metrics.new_calc(), machine.rated_kw, now, machine.type != Machine.Type.SORTEX),
-            "maxDemandKw": 0, "maxDemandSource": None, "instantLoad": 0,
+            "maxDemandKw": 0, "maxDemandSource": None, "instantLoad": 0, "maxDemandKva": None,
             "standardKw": _standard_kw(machine) if machine.type != Machine.Type.SORTEX else None,
             "lastRun": None, "readingCheck": None,
         }  # fmt: skip
@@ -129,6 +129,7 @@ def machine_payload(machine, state, hourly_rows, now):
         "maxDemandKw": round(peak, 2) if with_standard else 0,
         "maxDemandSource": peak_source if with_standard else None,
         "instantLoad": round(load_factor, 1),
+        "maxDemandKva": round(c["demand_kva_meter"], 2) if with_standard and c.get("demand_kva_meter") else None,
         "standardKw": _standard_kw(machine) if with_standard else None,
         "lastRun": last_run,
         "readingCheck": None if ok is None else ("OK" if ok else "CHECK"),
