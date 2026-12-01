@@ -218,7 +218,7 @@ export default function DashboardPage() {
         <img className="mill-art" src={images.heroMill} alt="Rice mill illustration" />
       </section>
 
-      <fieldset className="range-radios">
+      {/* <fieldset className="range-radios">
         <legend className="sr-only">Time range</legend>
         {RANGES.map((r) => (
           <label key={r.id} className={range === r.id ? "selected" : ""}>
@@ -232,7 +232,7 @@ export default function DashboardPage() {
             {r.label}
           </label>
         ))}
-      </fieldset>
+      </fieldset> */}
 
       {/* <section className="usage-panel" aria-label="Plant metrics" aria-busy={loading}>
         <article>
