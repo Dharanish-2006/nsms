@@ -93,7 +93,6 @@ export default function ProcessPage() {
       ["Reactive power", on ? m.kvar.toFixed(2) : na, "kVAR"],
       ["Apparent power", on ? m.kva.toFixed(2) : na, "kVA"],
       ["Total active energy", m.totalKwh.toFixed(1), "kWh"],
-      ["Total reactive energy", m.totalKvarh.toFixed(1), "kVARh"],
       ["Total apparent energy", m.totalKvah.toFixed(1), "kVAh"],
       ["Energy used (this run)", m.runKwh.toFixed(1), "kWh"],
       ["Total runtime", fmtDuration(m.totalRuntimeSec), ""],
