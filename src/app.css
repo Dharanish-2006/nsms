@@ -590,3 +590,45 @@ html {
 .verdict.warn { background: #fff1d1; color: #8a5a00; }
 .verdict.bad { background: #fde0de; color: #a3261d; }
 .verdict.idle { background: #e9ecea; color: #5d6b5a; }
+/* Dashboard machine cards: even columns, aligned values, no overflow */
+@media (min-width: 1101px) {
+  .machine-stats {
+    grid-template-columns: 0.8fr 1fr 1fr 1.3fr 1.1fr 1fr;
+  }
+  .machine-stats.no-pq {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+}
+.machine-stats {
+  padding-bottom: 12px;
+}
+.machine-stat {
+  justify-content: flex-start;
+  text-align: center;
+  gap: 8px;
+}
+/* Every column title gets the same height, so the values line up */
+.machine-stat > span:first-child,
+.machine-stat > .stat-title {
+  min-height: 40px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  text-align: center;
+}
+.machine-stat .stat-title {
+  gap: 8px;
+}
+
+/* Motor Output: let the notes wrap instead of overflowing the column */
+.machine-stat.motor-output {
+  gap: 4px;
+}
+.machine-stat.motor-output .usage-note {
+  white-space: normal;
+  line-height: 1.3;
+  font-size: 12px;
+}
+.machine-stat.motor-output .usage-note + strong {
+  margin-top: 6px;
+}
