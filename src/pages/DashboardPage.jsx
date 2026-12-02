@@ -8,7 +8,6 @@ import { statusOf } from "../lib/status";
 import { ConsumptionBars } from "../components/Charts";
 import { AssetIcon, StatusBadge } from "../components/Icon";
 import { useData } from "../context/DataContext";
-import { fmt, fmtRuntime } from "../lib/format";
 import { hasEnergyMetrics, hasPowerQuality } from "../lib/machine";
 // import { periodOf } from "../lib/machine"; // needed again if Production Output returns
 // Production Output is commented out for now (kept for later):
