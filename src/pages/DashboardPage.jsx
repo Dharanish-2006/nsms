@@ -60,7 +60,7 @@ function MachineCard({ m, now, onOpen }) {
             <b className="line-icon clock" />
             Runtime
           </span>
-          <strong>{m.todaySec > 0 ? fmtRuntime(m.todaySec) : "--"}</strong>
+          <strong> {m.istMonthDay} {m.todaySec > 0 ? fmtRuntime(m.todaySec) : "--"}</strong>
         </div>
         {pq && (
           <>
