@@ -94,3 +94,20 @@ export const fmtRuntime = (sec) => {
   const m = Math.floor((s % 3600) / 60);
   return `${h} ${h === 1 ? "hr" : "hrs"} ${m} ${m === 1 ? "min" : "mins"}`;
 };
+export const istMonthDay = (ms) =>
+  new Date(ms).toLocaleDateString("en-US", {
+    timeZone: TZ,
+    month: "short",
+    day: "2-digit",
+  });
+
+// Morning shift 06:00 to 18:00, night shift 18:00 to 06:00 next day (IST).
+export function shiftWindow(now) {
+  const H = 3600000;
+  const midnight = Date.parse(`${istDayKey(now)}T00:00:00+05:30`);
+  const h = istHour(now);
+  if (h < 6) return { name: "Night shift", start: midnight - 6 * H, end: midnight + 6 * H };
+  if (h < 18)
+    return { name: "Morning shift", start: midnight + 6 * H, end: midnight + 18 * H };
+  return { name: "Night shift", start: midnight + 18 * H, end: midnight + 30 * H };
+}

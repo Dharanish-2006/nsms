@@ -1,3 +1,4 @@
+import { fmt, fmtRuntime, istHm12, istMonthDay, shiftWindow } from "../lib/format";
 import { icons, images, machineImage } from "../assets";
 import { useEffect, useState } from "react";
 import { api } from "../api";
@@ -161,6 +162,8 @@ export default function DashboardPage() {
       .catch(() => setPast({ key: pastKey, totals: null }));
     return () => controller.abort();
   }, [plant, range, pastKey]);
+  const shift = shiftWindow(lastUpdate || Date.now());
+  const at = (ms) => `${istMonthDay(ms)} (${istHm12(ms)})`;
   const loading = range !== "day" && past.key !== pastKey;
   const shown =
     range === "day"
@@ -260,7 +263,9 @@ export default function DashboardPage() {
       <section className="machines">
         <div className="machines-header">
           <div>
-            <h2>Machine overview</h2>
+            <h2>
+              Machine overview from {at(shift.start)} to {at(shift.end)}. {shift.name}.
+            </h2>
             <p>
               {plant} · {machines.length} machines · Select a machine to open Process
               Analysis

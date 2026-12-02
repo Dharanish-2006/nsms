@@ -632,3 +632,7 @@ html {
 .machine-stat.motor-output .usage-note + strong {
   margin-top: 6px;
 }
+.machines-header h2 {
+  font-size: 20px;
+  line-height: 26px;
+}
