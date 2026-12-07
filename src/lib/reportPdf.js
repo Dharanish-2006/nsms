@@ -66,7 +66,7 @@ const ICONS = {
   },
 };
 
-function rowsFor(m, now) {
+function rowsFor(m) {
   const today = periodOf(m, "today");
   const rows = [["clock", "Running time", fmtRuntime(m.todaySec) || "--"]];
   if (!hasEnergyMetrics(m)) return rows;
@@ -124,7 +124,7 @@ export async function downloadReportPdf({ plant, machines, now, filename }) {
   header();
 
   machines.forEach((m) => {
-    const rows = rowsFor(m, now);
+    const rows = rowsFor(m);
     const heights = rows.map((r) => (r[3] ? 24 : 15));
     const need = 22 + heights.reduce((a, b) => a + b, 0);
     if (y + need > 285) {

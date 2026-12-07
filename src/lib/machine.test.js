@@ -18,9 +18,9 @@ describe("smart-milling helpers", async () => {
   const { hasEnergyMetrics, periodOf, plantPeriod, rangeText, verdictOf } =
     await import("./machine");
   const { fmtRuntime } = await import("./format");
-  it("formats running time as D:HH:MM", () => {
-    expect(fmtRuntime(59)).toBe("0:00:00");
-    expect(fmtRuntime(86400 + 7200 + 180)).toBe("1:02:03");
+  it("formats running time as hrs and mins", () => {
+    expect(fmtRuntime(59)).toBe("0 hrs 0 mins");
+    expect(fmtRuntime(7200 + 180)).toBe("2 hrs 3 mins");
   });
   it("hides energy metrics for sorters", () => {
     expect(hasEnergyMetrics({ type: "sortex" })).toBe(false);
