@@ -1,4 +1,5 @@
-import { fmt, fmtRuntime, istStamp } from "./format";
+import { fmt, fmtRuntime, istDate } from "./format";
+import { kwToHp, mechanicalOutput } from "./motor";
 import {
   hasEnergyMetrics,
   periodOf,
@@ -84,17 +85,21 @@ function rowsFor(m, period) {
       verdict: v,
     },
   ]);
-  rows.push(["bars", "Peak demand", m.maxDemandKw ? `${fmt(m.maxDemandKw)} kW` : "N/A"]);
+  rows.push(["bars", "Average power factor", m.avgPfRun ? fmt(m.avgPfRun, 3) : "N/A"]);
+  const hp = m.ratedKw ? kwToHp(m.ratedKw) : 0;
+  const hrs = today ? today.runSec / 3600 : 0;
+  const load = hp && hrs > 0 ? mechanicalOutput(today.energyKwh / hrs, hp) : null;
   rows.push([
     "plug",
-    "kVA demand",
-    m.maxDemandKva != null ? `${fmt(m.maxDemandKva)} kVA` : "N/A",
+    "Motor load",
+    load
+      ? `${fmt(load.loadPct, 0)} %  (${fmt(load.outputHp, 1)} of ${fmt(hp, 1)} HP)`
+      : "N/A",
   ]);
   return rows;
 }
 
 export async function downloadReportPdf({
-  plant,
   machines,
   now,
   filename,
@@ -111,22 +116,27 @@ export async function downloadReportPdf({
   let y = 0;
 
   const header = () => {
-    y = 18;
+    y = 16;
     doc
       .setFont("helvetica", "bold")
-      .setFontSize(18)
+      .setFontSize(10.5)
       .setTextColor(...INK);
-    doc.text(monthly ? "Monthly Energy Report" : "Daily Energy Report", M, y);
+    doc.text(istDate(now), W - M, y, { align: "right" });
+    y += 10;
     doc
-      .setFont("helvetica", "normal")
-      .setFontSize(10)
-      .setTextColor(...MUTED);
-    doc.text(
-      `${plant}  ·  ${monthly ? `Month of ${new Date(now).toLocaleString("en-IN", { month: "long", year: "numeric", timeZone: "Asia/Kolkata" })}  ·  ` : ""}Generated ${istStamp(now)} IST  ·  Production day 06:00 to 06:00`,
-      M,
-      y + 6,
-    );
-    y += 14;
+      .setFont("helvetica", "bold")
+      .setFontSize(26)
+      .setTextColor(...GREEN);
+    doc.text("PTR RICE AND DHALL MILL", W / 2, y, { align: "center" });
+    y += 9;
+    doc
+      .setFont("helvetica", "bold")
+      .setFontSize(13)
+      .setTextColor(...INK);
+    doc.text(monthly ? "Monthly Energy Report" : "Daily Energy Report", W / 2, y, {
+      align: "center",
+    });
+    y += 12;
   };
   header();
 
