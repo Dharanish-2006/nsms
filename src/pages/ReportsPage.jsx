@@ -68,12 +68,13 @@ export default function ReportsPage() {
       ]),
       ["Total", "", "", "", total.toFixed(1), "", "", "", "", "", ""],
     ]);
-  const downloadPdf = () =>
+  const downloadPdf = (period = "today") =>
     downloadReportPdf({
       plant,
       machines,
       now: lastUpdate,
-      filename: `daily-report-${istDayKey(lastUpdate)}.pdf`,
+      period,
+      filename: `${period === "month" ? "monthly" : "daily"}-report-${istDayKey(lastUpdate)}.pdf`,
     });
   return (
     <div className="content-page standard-page">
@@ -85,8 +86,11 @@ export default function ReportsPage() {
           </p>
         </div>
         <div className="button-row">
-          <button className="primary-button" onClick={downloadPdf}>
-            ↓ &nbsp; Download PDF
+          <button className="primary-button" onClick={() => downloadPdf("today")}>
+            ↓ &nbsp; Daily PDF
+          </button>
+          <button className="primary-button" onClick={() => downloadPdf("month")}>
+            ↓ &nbsp; Monthly PDF
           </button>
           <button className="secondary-button" onClick={download}>
             ↓ &nbsp; Download CSV

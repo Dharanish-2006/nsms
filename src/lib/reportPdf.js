@@ -66,9 +66,9 @@ const ICONS = {
   },
 };
 
-function rowsFor(m) {
-  const today = periodOf(m, "today");
-  const rows = [["clock", "Running time", fmtRuntime(m.todaySec) || "--"]];
+function rowsFor(m, period) {
+  const today = periodOf(m, period);
+  const rows = [["clock", "Running time", fmtRuntime(today ? today.runSec : m.todaySec)]];
   if (!hasEnergyMetrics(m)) return rows;
   rows.push(["bolt", "Energy used", today ? `${fmt(today.energyKwh)} kWh` : "N/A"]);
   const v = verdictOf(today?.standard);
@@ -93,7 +93,14 @@ function rowsFor(m) {
   return rows;
 }
 
-export async function downloadReportPdf({ plant, machines, now, filename }) {
+export async function downloadReportPdf({
+  plant,
+  machines,
+  now,
+  filename,
+  period = "today",
+}) {
+  const monthly = period === "month";
   const { jsPDF } = await import("jspdf");
   const doc = new jsPDF({ unit: "mm", format: "a4" });
   const W = 210;
@@ -109,13 +116,13 @@ export async function downloadReportPdf({ plant, machines, now, filename }) {
       .setFont("helvetica", "bold")
       .setFontSize(18)
       .setTextColor(...INK);
-    doc.text("Daily Energy Report", M, y);
+    doc.text(monthly ? "Monthly Energy Report" : "Daily Energy Report", M, y);
     doc
       .setFont("helvetica", "normal")
       .setFontSize(10)
       .setTextColor(...MUTED);
     doc.text(
-      `${plant}  ·  Generated ${istStamp(now)} IST  ·  Production day 06:00 to 06:00`,
+      `${plant}  ·  ${monthly ? `Month of ${new Date(now).toLocaleString("en-IN", { month: "long", year: "numeric", timeZone: "Asia/Kolkata" })}  ·  ` : ""}Generated ${istStamp(now)} IST  ·  Production day 06:00 to 06:00`,
       M,
       y + 6,
     );
@@ -124,7 +131,7 @@ export async function downloadReportPdf({ plant, machines, now, filename }) {
   header();
 
   machines.forEach((m) => {
-    const rows = rowsFor(m);
+    const rows = rowsFor(m, period);
     const heights = rows.map((r) => (r[3] ? 24 : 15));
     const need = 22 + heights.reduce((a, b) => a + b, 0);
     if (y + need > 285) {
