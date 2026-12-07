@@ -18,6 +18,7 @@ import {
   verdictOf,
 } from "../lib/machine";
 import { kwToHp } from "../lib/motor";
+import { downloadReportPdf } from "../lib/reportPdf";
 import { statusOf } from "../lib/status";
 
 export default function ReportsPage() {
@@ -67,6 +68,13 @@ export default function ReportsPage() {
       ]),
       ["Total", "", "", "", total.toFixed(1), "", "", "", "", "", ""],
     ]);
+  const downloadPdf = () =>
+    downloadReportPdf({
+      plant,
+      machines,
+      now: lastUpdate,
+      filename: `daily-report-${istDayKey(lastUpdate)}.pdf`,
+    });
   return (
     <div className="content-page standard-page">
       <div className="page-heading">
@@ -76,9 +84,14 @@ export default function ReportsPage() {
             Daily summary for {plant} · {istDate(lastUpdate)}
           </p>
         </div>
-        <button className="primary-button" onClick={download}>
-          ↓ &nbsp; Download CSV
-        </button>
+        <div className="button-row">
+          <button className="primary-button" onClick={downloadPdf}>
+            ↓ &nbsp; Download PDF
+          </button>
+          <button className="secondary-button" onClick={download}>
+            ↓ &nbsp; Download CSV
+          </button>
+        </div>
       </div>
 
       <div className="reports-layout">
