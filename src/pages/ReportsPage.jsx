@@ -2,14 +2,7 @@ import { Link } from "react-router-dom";
 import { AutoReportPanel } from "../components/AutoReportPanel";
 import { StatusBadge } from "../components/Icon";
 import { useData } from "../context/DataContext";
-import {
-  downloadCsv,
-  fmt,
-  fmtRuntime,
-  istDate,
-  istDayKey,
-  istStamp,
-} from "../lib/format";
+import { fmt, fmtRuntime, istDate, istDayKey } from "../lib/format";
 import {
   hasEnergyMetrics,
   hasPowerQuality,
@@ -35,39 +28,6 @@ export default function ReportsPage() {
     };
   });
   const total = rows.reduce((s, r) => s + r.kwh, 0);
-  const download = () =>
-    downloadCsv(`daily-report-${istDayKey(lastUpdate)}.csv`, [
-      ["Plant", plant],
-      ["Generated (IST)", istStamp(lastUpdate)],
-      [],
-      [
-        "Machine",
-        "Motor (HP)",
-        "Status",
-        "Runtime today",
-        "Energy today (kWh)",
-        "Avg power factor (run)",
-        "Production output (%)",
-        "Industrial standard range",
-        "Actual energy (kWh)",
-        "Industrial standard result",
-        "Active alerts",
-      ],
-      ...rows.map(({ m, kwh, avgPf, pq, active, today }) => [
-        m.name,
-        m.ratedKw ? kwToHp(m.ratedKw) : "--",
-        statusOf(m, lastUpdate).toUpperCase(),
-        fmtRuntime(m.todaySec),
-        kwh.toFixed(1),
-        pq ? (avgPf ? avgPf.toFixed(3) : "N/A") : "--",
-        pq ? (today ? today.loadFactor.toFixed(1) : "N/A") : "--",
-        hasEnergyMetrics(m) ? rangeText(today) : "--",
-        hasEnergyMetrics(m) && today ? today.energyKwh.toFixed(2) : "--",
-        hasEnergyMetrics(m) ? (verdictOf(today?.standard)?.label ?? "N/A") : "--",
-        active,
-      ]),
-      ["Total", "", "", "", total.toFixed(1), "", "", "", "", "", ""],
-    ]);
   const downloadPdf = (period = "today") =>
     downloadReportPdf({
       plant,
@@ -91,9 +51,6 @@ export default function ReportsPage() {
           </button>
           <button className="primary-button" onClick={() => downloadPdf("month")}>
             ↓ &nbsp; Monthly PDF
-          </button>
-          <button className="secondary-button" onClick={download}>
-            ↓ &nbsp; Download CSV
           </button>
         </div>
       </div>
