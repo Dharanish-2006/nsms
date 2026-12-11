@@ -1,3 +1,4 @@
+import { ApiError } from "../client";
 import { sortAlerts } from "../../lib/alerts";
 import { evaluate } from "./alertEngine";
 import { createInitial, MACHINES, PLANTS, tick } from "./sim";
@@ -21,6 +22,22 @@ let lastTick = 0;
 let alertMap = new Map();
 
 export const plants = () => [...PLANTS];
+export function renamePlant(name, newName) {
+  const next = newName.trim().replace(/\s+/g, " ");
+  if (!next) throw new ApiError("Enter a plant name.", 422);
+  if (PLANTS.some((p) => p.toLowerCase() === next.toLowerCase() && p !== name))
+    throw new ApiError("A plant with this name already exists.", 409);
+  const i = PLANTS.indexOf(name);
+  if (i === -1) throw new ApiError("Plant not found.", 404);
+  PLANTS[i] = next;
+  MACHINES.forEach((d) => {
+    if (d.plant === name) d.plant = next;
+  });
+  machines?.forEach((m) => {
+    if (m.def.plant === name) m.def.plant = next;
+  });
+  return { name: next };
+}
 export const getThresholds = () =>
   load(TH_KEY, DEFAULT_THRESHOLDS).filter((t) => t.param === "powerFactor");
 export const setThresholds = (list) => save(TH_KEY, list);

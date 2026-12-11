@@ -14,9 +14,11 @@ from .models import HourlyReport
 
 
 def hourly_rows_today(machine_ids, now):
+    """Hourly reports of the last 7 production days (today included). The live figures only
+    use today's rows; yesterday and the last 7 days are summed from the rest."""
     rows = defaultdict(list)
     machine_ids = list(machine_ids)
-    qs = HourlyReport.objects.filter(machine_id__in=machine_ids, hour__gte=local_day_start(now))
+    qs = HourlyReport.objects.filter(machine_id__in=machine_ids, hour__gte=local_day_start(now, 6))
     # Hours before the current owner connected belong to someone else.
     gateway_of = dict(Machine.objects.filter(pk__in=machine_ids).values_list("pk", "gateway_id"))
     started = current_period_starts(set(gateway_of.values()))
@@ -64,7 +66,10 @@ def machine_payload(machine, state, hourly_rows, now):
             "runStart": None, "lastStop": None, "runSec": 0, "todaySec": 0,
             "totalRuntimeSec": 0, "avgPfRun": None,
             "hourlyKwh": hourly_kwh, "hourOn": hour_on, "dayStartHour": settings.DAY_START_HOUR,
-            "periods": metrics.periods_view(metrics.new_calc(), machine.rated_kw, now, machine.type != Machine.Type.SORTEX),
+            "periods": {
+                **metrics.periods_view(metrics.new_calc(), machine.rated_kw, now, machine.type != Machine.Type.SORTEX),
+                **metrics.past_periods(hourly_rows, now, machine.rated_kw, machine.type != Machine.Type.SORTEX),
+            },
             "maxDemandKw": 0, "maxDemandSource": None, "instantLoad": 0, "maxDemandKva": None,
             "standardKw": _standard_kw(machine) if machine.type != Machine.Type.SORTEX else None,
             "lastRun": None, "readingCheck": None,
@@ -125,7 +130,10 @@ def machine_payload(machine, state, hourly_rows, now):
         "hourlyKwh": hourly_kwh,
         "hourOn": hour_on,
         "dayStartHour": settings.DAY_START_HOUR,
-        "periods": metrics.periods_view(c, machine.rated_kw, now, with_standard),
+        "periods": {
+            **metrics.periods_view(c, machine.rated_kw, now, with_standard),
+            **metrics.past_periods(hourly_rows, now, machine.rated_kw, with_standard, peak),
+        },
         "maxDemandKw": round(peak, 2) if with_standard else 0,
         "maxDemandSource": peak_source if with_standard else None,
         "instantLoad": round(load_factor, 1),

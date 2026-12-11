@@ -9,6 +9,7 @@ import {
   machineTrend,
   machineSummary,
   plants,
+  renamePlant,
   reevaluate,
   setMachineDetails,
   setPhones,
@@ -242,6 +243,10 @@ export const mockApi = {
     async list() {
       await currentUser();
       return plants();
+    },
+    async rename(name, newName) {
+      await currentUser();
+      return renamePlant(name, newName);
     },
   },
 

@@ -9,7 +9,8 @@ import "../redesign/reports.css";
 
 const RANGES = [
   { id: "today", label: "Today" },
-  { id: "week", label: "This week" },
+  { id: "yesterday", label: "Yesterday" },
+  { id: "last7", label: "Last 7 days" },
   { id: "month", label: "This month" },
 ];
 
@@ -19,6 +20,27 @@ const splitRuntime = (sec) => {
   const i = t.lastIndexOf(" ");
   return [t.slice(0, i), t.slice(i + 1)];
 };
+
+const DAY = 86400000;
+const fmtDay = (ms, withYear) =>
+  new Date(ms).toLocaleDateString("en-GB", {
+    timeZone: "Asia/Kolkata",
+    day: "2-digit",
+    month: "short",
+    ...(withYear ? { year: "numeric" } : {}),
+  });
+// Production days run 06:00 to 06:00, so the calendar date of a day is read from "now - 6 h".
+function rangeSubline(range, now) {
+  const day = now - 6 * 3600000;
+  if (range === "today") return istDate(now);
+  if (range === "yesterday") return fmtDay(day - DAY, true);
+  if (range === "last7") return `${fmtDay(day - 6 * DAY)} – ${fmtDay(day, true)}`;
+  return new Date(now).toLocaleDateString("en-GB", {
+    timeZone: "Asia/Kolkata",
+    month: "short",
+    year: "numeric",
+  });
+}
 
 function Metric({ icon, label, value, unit }) {
   return (
@@ -48,14 +70,8 @@ export default function ReportsPage() {
   const load =
     motor && hp && hours > 0 ? mechanicalOutput(p.energyKwh / hours, hp) : null;
   const [rt, rtUnit] = splitRuntime(p?.runSec ?? m?.todaySec ?? 0);
-  const subline =
-    range === "today"
-      ? istDate(lastUpdate)
-      : new Date(lastUpdate).toLocaleDateString("en-GB", {
-          timeZone: "Asia/Kolkata",
-          month: "short",
-          year: "numeric",
-        });
+  const subline = rangeSubline(range, lastUpdate);
+  const pf = range === "yesterday" || range === "last7" ? p?.avgPf : m?.avgPfRun;
   const download = () =>
     downloadReportPdf({
       machines,
@@ -182,8 +198,8 @@ export default function ReportsPage() {
                       <span className="metric-icon">↗</span>Average power factor
                     </div>
                     <div className="metric-value">
-                      {m.avgPfRun ? fmt(m.avgPfRun) : "N/A"}{" "}
-                      {m.avgPfRun ? <span className="metric-unit">PF</span> : null}
+                      {pf ? fmt(pf) : "N/A"}{" "}
+                      {pf ? <span className="metric-unit">PF</span> : null}
                     </div>
                   </article>
                 )}

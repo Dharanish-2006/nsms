@@ -100,18 +100,6 @@ export default function AlertsPage() {
                       {istMonthDay(at)} · {istHm12(at)}
                     </span>
                   </div>
-                  <label className="alert-toggle">
-                    <input
-                      type="checkbox"
-                      role="switch"
-                      checked={!recovered}
-                      readOnly
-                      tabIndex={-1}
-                      style={{ pointerEvents: "none" }}
-                      aria-label={`${label} alert is ${recovered ? "recovered" : "active"}`}
-                    />
-                    <span className="toggle-state" />
-                  </label>
                 </div>
                 <dl className="alert-details">
                   <div>

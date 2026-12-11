@@ -191,3 +191,38 @@ def test_colour_sorter_does_not_accept_hp(db, gateway, machines):
     m.refresh_from_db()
     m = apply_machine_edit(m, {"type": "sortex"})  # switching type clears any HP
     assert m.rated_kw == 0
+
+
+def test_yesterday_and_last7_come_from_hourly_reports(settings):
+    from datetime import datetime, timedelta
+
+    from django.utils import timezone
+
+    from apps.telemetry import metrics
+
+    settings.DAY_START_HOUR = 6
+    now = timezone.make_aware(datetime(2026, 12, 10, 10, 0))
+
+    class Row:
+        def __init__(self, hour, run_seconds, run_kwh, sum_pf, pf_samples):
+            self.hour, self.run_seconds, self.run_kwh = hour, run_seconds, run_kwh
+            self.sum_pf, self.pf_samples = sum_pf, pf_samples
+
+    h = lambda d, hr: timezone.make_aware(datetime(2026, 12, d, hr))  # noqa: E731
+    rows = [
+        Row(h(9, 8), 3600, 10.0, 18.0, 20),  # yesterday (production day of 9 Dec)
+        Row(h(9, 9), 1800, 5.0, 9.0, 10),
+        Row(h(10, 7), 3600, 8.0, 9.0, 10),  # today
+        Row(h(9, 5), 3600, 7.0, 9.0, 10),  # 05:00 on 9 Dec belongs to 8 Dec
+        Row(h(3, 12), 3600, 99.0, 9.0, 10),  # outside the 7 days
+    ]
+    p = metrics.past_periods(rows, now, rated_kw=7.5, with_standard=True, peak=10.0)
+    assert p["yesterday"]["runSec"] == 5400
+    assert p["yesterday"]["energyKwh"] == 15.0
+    assert p["yesterday"]["avgPf"] == 0.9
+    assert p["last7"]["runSec"] == 5400 + 3600 + 3600
+    assert p["last7"]["energyKwh"] == 15.0 + 8.0 + 7.0
+    assert p["yesterday"]["standard"] in {"BELOW_RANGE", "WITHIN_RANGE", "ABOVE_RANGE"}
+
+    sortex = metrics.past_periods(rows, now, rated_kw=0, with_standard=False)
+    assert set(sortex["yesterday"]) == {"runSec", "energyKwh", "avgPf"}

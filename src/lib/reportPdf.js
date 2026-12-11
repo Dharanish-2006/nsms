@@ -85,7 +85,9 @@ function rowsFor(m, period) {
       verdict: v,
     },
   ]);
-  rows.push(["bars", "Average power factor", m.avgPfRun ? fmt(m.avgPfRun, 3) : "N/A"]);
+  const pfValue =
+    period === "yesterday" || period === "last7" ? today?.avgPf : m.avgPfRun;
+  rows.push(["bars", "Average power factor", pfValue ? fmt(pfValue, 3) : "N/A"]);
   const hp = m.ratedKw ? kwToHp(m.ratedKw) : 0;
   const hrs = today ? today.runSec / 3600 : 0;
   const load = hp && hrs > 0 ? mechanicalOutput(today.energyKwh / hrs, hp) : null;
@@ -101,7 +103,13 @@ function rowsFor(m, period) {
 
 export async function downloadReportPdf({ machines, now, filename, period = "today" }) {
   const title =
-    { today: "Daily", week: "Weekly", month: "Monthly" }[period] + " Energy Report";
+    {
+      today: "Daily",
+      yesterday: "Yesterday",
+      last7: "Last 7 Days",
+      week: "Weekly",
+      month: "Monthly",
+    }[period] + " Energy Report";
   const { jsPDF } = await import("jspdf");
   const doc = new jsPDF({ unit: "mm", format: "a4" });
   const W = 210;

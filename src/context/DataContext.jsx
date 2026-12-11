@@ -136,6 +136,19 @@ export function DataProvider({ children }) {
     writePlant(name);
   }, []);
 
+  const renamePlant = useCallback(
+    async (oldName, newName) => {
+      const res = await api.plants.rename(oldName, newName);
+      setPlants((list) => list.map((p) => (p === oldName ? res.name : p)));
+      if (oldName === plant) {
+        setPlantState(res.name);
+        writePlant(res.name);
+      }
+      refresh();
+      return res.name;
+    },
+    [plant, refresh],
+  );
   const saveThreshold = useCallback(
     async (t) => {
       await api.thresholds.save(t);
@@ -186,6 +199,7 @@ export function DataProvider({ children }) {
       plants,
       plant,
       setPlant,
+      renamePlant,
       machines: live.machines,
       lastUpdate: live.serverTime,
       alerts,
@@ -207,6 +221,7 @@ export function DataProvider({ children }) {
       plants,
       plant,
       setPlant,
+      renamePlant,
       live,
       alerts,
       activeAlertCount,

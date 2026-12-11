@@ -140,3 +140,22 @@ def test_notification_settings_and_alerts_off_means_no_sms(anon, owner_client, o
     push(anon, gateway, [{"meterId": "3", "kw": 15, "pf": 0.7}])
     assert len(owner_client.get("/api/alerts").json()) == 1
     assert sms.outbox == []
+
+
+def test_owner_can_rename_connected_plant(anon, operator, other_user, gateway, second_gateway, machines):
+    connect(operator, gateway)
+    mine = client_for(operator)
+
+    r = mine.post("/api/plants/rename", {"name": "Plant 1", "newName": "  PTR RICE   AND DHALL MILL "}, format="json")
+    assert r.status_code == 200
+    assert r.json() == {"name": "PTR RICE AND DHALL MILL"}
+    assert mine.get("/api/plants").json() == ["PTR RICE AND DHALL MILL"]
+
+    # a name already used by another plant is refused
+    r = mine.post("/api/plants/rename", {"name": "PTR RICE AND DHALL MILL", "newName": "plant 2"}, format="json")
+    assert r.status_code == 409
+    # not the owner's plant
+    assert mine.post("/api/plants/rename", {"name": "Plant 2", "newName": "X"}, format="json").status_code == 404
+    assert client_for(other_user).post("/api/plants/rename", {"name": "Plant 2", "newName": "X"}, format="json").status_code == 404
+    # blank name
+    assert mine.post("/api/plants/rename", {"name": "PTR RICE AND DHALL MILL", "newName": "   "}, format="json").status_code == 422

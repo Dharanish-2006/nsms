@@ -90,6 +90,8 @@ export const httpApi = {
 
   plants: {
     list: (opts) => request("/plants", opts),
+    rename: (name, newName) =>
+      request("/plants/rename", { method: "POST", body: { name, newName } }),
   },
 
   machines: {

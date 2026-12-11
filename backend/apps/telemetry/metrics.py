@@ -378,3 +378,51 @@ def periods_view(c, rated_kw, now, with_standard=True):
             )
         out[p] = row
     return out
+
+
+# ---------------------------------------------------------------- past periods
+
+
+def past_periods(rows, now, rated_kw, with_standard=True, peak=0.0):
+    """Yesterday and the last 7 production days, summed from the hourly reports.
+    Energy is the running energy, matching the live periods."""
+    from datetime import timedelta
+
+    from apps.common.timeutil import shift_date
+
+    today = shift_date(now)
+    acc = {
+        "yesterday": dict(run=0.0, kwh=0.0, pf=0.0, pfn=0),
+        "last7": dict(run=0.0, kwh=0.0, pf=0.0, pfn=0),
+    }
+    for r in rows:
+        day = shift_date(r.hour)
+        keys = []
+        if day == today - timedelta(days=1):
+            keys.append("yesterday")
+        if today - timedelta(days=6) <= day <= today:
+            keys.append("last7")
+        for k in keys:
+            a = acc[k]
+            a["run"] += r.run_seconds
+            a["kwh"] += r.run_kwh
+            a["pf"] += r.sum_pf
+            a["pfn"] += r.pf_samples
+    low, high = expected_power_range(rated_kw) if rated_kw else (0.0, 0.0)
+    out = {}
+    for k, a in acc.items():
+        hours = a["run"] / 3600
+        row = {
+            "runSec": int(a["run"]),
+            "energyKwh": round(a["kwh"], 3),
+            "avgPf": round(a["pf"] / a["pfn"], 3) if a["pfn"] else None,
+        }
+        if with_standard:
+            row.update(
+                loadFactor=round(load_factor(a["kwh"], peak, hours), 1),
+                expectedMinKwh=round(low * hours, 2) if rated_kw else None,
+                expectedMaxKwh=round(high * hours, 2) if rated_kw else None,
+                standard=energy_vs_standard(a["kwh"], hours, rated_kw),
+            )
+        out[k] = row
+    return out

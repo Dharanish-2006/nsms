@@ -16,6 +16,73 @@ const TYPES = [
   ["sortex", "Sortex"],
 ];
 
+function PlantNamePanel() {
+  const { plants, plant, renamePlant } = useData();
+  const [target, setTarget] = useState(plant);
+  const [name, setName] = useState(plant);
+  const [msg, setMsg] = useState(null); // { ok, text }
+  const [busy, setBusy] = useState(false);
+  const pick = (p) => {
+    setTarget(p);
+    setName(p);
+    setMsg(null);
+  };
+  const save = async () => {
+    const next = name.trim().replace(/\s+/g, " ");
+    if (!next) return setMsg({ ok: false, text: "Enter a plant name." });
+    if (next === target)
+      return setMsg({ ok: true, text: "That is already the plant name." });
+    setBusy(true);
+    try {
+      const saved = await renamePlant(target, next);
+      setTarget(saved);
+      setName(saved);
+      setMsg({ ok: true, text: "Plant name saved." });
+    } catch (err) {
+      setMsg({ ok: false, text: err.message });
+    } finally {
+      setBusy(false);
+    }
+  };
+  return (
+    <section className="x-panel plant-name-panel">
+      <h2>Plant name</h2>
+      <p className="panel-desc">Choose a plant, then set its name.</p>
+      <div className="plant-name-form">
+        <label htmlFor="plant-name-plant">Plant</label>
+        <select
+          id="plant-name-plant"
+          value={target}
+          onChange={(e) => pick(e.target.value)}
+        >
+          {plants.map((p) => (
+            <option key={p} value={p}>
+              {p}
+            </option>
+          ))}
+        </select>
+        <label htmlFor="plant-name">Plant name</label>
+        <input
+          id="plant-name"
+          type="text"
+          maxLength={100}
+          value={name}
+          onChange={(e) => setName(e.target.value)}
+          onKeyDown={(e) => e.key === "Enter" && save()}
+        />
+        <button className="primary-btn" type="button" onClick={save} disabled={busy}>
+          Save name
+        </button>
+        {msg && (
+          <small className={msg.ok ? "form-note ok" : "form-note"} role="status">
+            {msg.text}
+          </small>
+        )}
+      </div>
+    </section>
+  );
+}
+
 function PasswordPanel() {
   const { changePassword } = useAuth();
   const [cur, setCur] = useState("");
@@ -684,6 +751,7 @@ export default function SettingsPage() {
       </section>
       <div className="settings-grid">
         <div className="stack">
+          <PlantNamePanel />
           <PasswordPanel />
           <MachinesPanel />
         </div>
