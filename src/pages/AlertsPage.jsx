@@ -1,12 +1,12 @@
 import { useMemo, useState } from "react";
 import { useData } from "../context/DataContext";
-import { istWhen } from "../lib/format";
+import { istHm12, istMonthDay } from "../lib/format";
 import { PARAMS, fmtParam } from "../lib/params";
+import "../redesign/alerts.css";
 
 export default function AlertsPage() {
-  const { alerts, machines, plant } = useData();
+  const { alerts, machines } = useData();
   const [machineF, setMachineF] = useState("all");
-  const [sevF, setSevF] = useState("all");
   const [statusF, setStatusF] = useState("active");
 
   const filtered = useMemo(
@@ -14,87 +14,124 @@ export default function AlertsPage() {
       alerts.filter(
         (a) =>
           (machineF === "all" || a.machineId === machineF) &&
-          (statusF === "all" || a.status === statusF) &&
-          (sevF === "all" || (a.status === "active" && a.severity === sevF)),
+          (statusF === "all" || a.status === statusF),
       ),
-    [alerts, machineF, sevF, statusF],
+    [alerts, machineF, statusF],
   );
+  const heading =
+    statusF === "recovered"
+      ? "Recovered alerts"
+      : statusF === "all"
+        ? "All alerts"
+        : "Active alerts";
 
   return (
-    <div className="content-page standard-page alerts-page">
-      <div className="page-heading">
+    <main id="main">
+      <section className="head">
         <div>
           <h1>Alerts</h1>
-          <p>{plant} · readings outside their limits</p>
         </div>
-      </div>
-
-      <div className="filters">
-        <select
-          aria-label="Machine"
-          value={machineF}
-          onChange={(e) => setMachineF(e.target.value)}
-        >
-          <option value="all">All machines</option>
-          {machines.map((m) => (
-            <option key={m.id} value={m.id}>
-              {m.name}
-            </option>
-          ))}
-        </select>
-        <select
-          aria-label="Severity"
-          value={sevF}
-          onChange={(e) => setSevF(e.target.value)}
-        >
-          <option value="all">All severities</option>
-          <option value="critical">Critical</option>
-          <option value="warning">Warning</option>
-        </select>
-        <select
-          aria-label="Status"
-          value={statusF}
-          onChange={(e) => setStatusF(e.target.value)}
-        >
-          <option value="active">Active</option>
-          <option value="recovered">Recovered</option>
-          <option value="all">All</option>
-        </select>
-      </div>
-
-      <div className="alert-list">
-        {filtered.length === 0 && (
-          <div className="empty-state panel">
-            <strong>No alerts match these filters.</strong>
-            <span>All readings are within their limits.</span>
-          </div>
-        )}
-        {filtered.map((a) => {
-          const recovered = a.status === "recovered";
-          const kind = recovered ? "recovered" : a.severity;
-          return (
-            <article key={a.key} className={`alert-row ${kind}`}>
-              <span className="alert-symbol" aria-hidden="true">
-                {recovered ? "✓" : "△"}
-              </span>
-              <div className="alert-name">
-                <strong>
-                  {a.machineName} {PARAMS[a.param]?.label ?? a.param}
-                </strong>
-                <small>{a.plant}</small>
+      </section>
+      <section className="alert-filters" aria-label="Filter alerts">
+        <div className="filter">
+          <label htmlFor="machine-filter">Machine</label>
+          <select
+            id="machine-filter"
+            value={machineF}
+            onChange={(e) => setMachineF(e.target.value)}
+          >
+            <option value="all">All machines</option>
+            {machines.map((m) => (
+              <option key={m.id} value={m.id}>
+                {m.name}
+              </option>
+            ))}
+          </select>
+        </div>
+        <div className="filter">
+          <label htmlFor="status-filter">Status</label>
+          <select
+            id="status-filter"
+            value={statusF}
+            onChange={(e) => setStatusF(e.target.value)}
+          >
+            <option value="active">Active</option>
+            <option value="recovered">Recovered</option>
+            <option value="all">All</option>
+          </select>
+        </div>
+      </section>
+      <section aria-labelledby="active-alerts-title">
+        <div className="alerts-heading">
+          <h2 id="active-alerts-title">{heading}</h2>
+          <span className="alert-count">{filtered.length}</span>
+        </div>
+        <div className="x-alert-list">
+          {filtered.length === 0 && (
+            <article className="x-alert-item">
+              <div className="alert-top">
+                <div className="alert-title">
+                  <h3>No alerts match these filters</h3>
+                </div>
               </div>
-              <div className="reading">
-                <small>READING</small>
-                <strong>{fmtParam(a.param, a.reading)}</strong>
-              </div>
-              <time className="alert-time">
-                <small>{recovered ? "Recovered" : "Since"}</small>
-                <span>{istWhen(recovered ? (a.recoveredAt ?? a.since) : a.since)}</span>
-              </time>
+              <dl className="alert-details">
+                <div>
+                  <dt>Status</dt>
+                  <dd>All readings are within their limits.</dd>
+                </div>
+              </dl>
             </article>
-          );
-        })}
-      </div>
-    </div>
+          )}
+          {filtered.map((a) => {
+            const recovered = a.status === "recovered";
+            const at = recovered ? (a.recoveredAt ?? a.since) : a.since;
+            const cls = recovered
+              ? "x-alert-item is-off"
+              : a.severity === "critical"
+                ? "x-alert-item x-critical"
+                : "x-alert-item x-warning";
+            const label = PARAMS[a.param]?.label ?? a.param;
+            return (
+              <article key={a.key} className={cls}>
+                <div className="alert-top">
+                  <div className="alert-title">
+                    <h3>{label}</h3>
+                    <span className="x-alert-time">
+                      {istMonthDay(at)} · {istHm12(at)}
+                    </span>
+                  </div>
+                  <label className="alert-toggle">
+                    <input
+                      type="checkbox"
+                      role="switch"
+                      checked={!recovered}
+                      readOnly
+                      tabIndex={-1}
+                      style={{ pointerEvents: "none" }}
+                      aria-label={`${label} alert is ${recovered ? "recovered" : "active"}`}
+                    />
+                    <span className="toggle-state" />
+                  </label>
+                </div>
+                <dl className="alert-details">
+                  <div>
+                    <dt>Machine</dt>
+                    <dd>{a.machineName}</dd>
+                  </div>
+                  <div>
+                    <dt>Plant</dt>
+                    <dd>{a.plant}</dd>
+                  </div>
+                  <div>
+                    <dt>Reading</dt>
+                    <dd>{fmtParam(a.param, a.reading)}</dd>
+                  </div>
+                </dl>
+              </article>
+            );
+          })}
+        </div>
+      </section>
+    </main>
   );
 }

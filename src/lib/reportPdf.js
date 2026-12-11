@@ -99,13 +99,9 @@ function rowsFor(m, period) {
   return rows;
 }
 
-export async function downloadReportPdf({
-  machines,
-  now,
-  filename,
-  period = "today",
-}) {
-  const monthly = period === "month";
+export async function downloadReportPdf({ machines, now, filename, period = "today" }) {
+  const title =
+    { today: "Daily", week: "Weekly", month: "Monthly" }[period] + " Energy Report";
   const { jsPDF } = await import("jspdf");
   const doc = new jsPDF({ unit: "mm", format: "a4" });
   const W = 210;
@@ -133,7 +129,7 @@ export async function downloadReportPdf({
       .setFont("helvetica", "bold")
       .setFontSize(13)
       .setTextColor(...INK);
-    doc.text(monthly ? "Monthly Energy Report" : "Daily Energy Report", W / 2, y, {
+    doc.text(title, W / 2, y, {
       align: "center",
     });
     y += 12;

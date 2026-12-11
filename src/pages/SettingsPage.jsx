@@ -1,14 +1,21 @@
-import { icons, images } from "../assets";
 import { useEffect, useState } from "react";
 import { api } from "../api";
-import { Field } from "../components/Field";
-import { MachineName } from "../components/MachineName";
-import { MotorRating } from "../components/MotorRating";
-import { ThresholdPanel } from "../components/ThresholdPanel";
 import { useAuth } from "../context/AuthContext";
 import { useData } from "../context/DataContext";
-import { fmt, fmtPhone } from "../lib/format";
+import { fmtPhone } from "../lib/format";
+import { hpToKw, kwToHp, parseHp } from "../lib/motor";
+import { PARAMS, fmtParam } from "../lib/params";
+import { machinePhoto } from "../redesign/photo";
+import "../redesign/settings.css";
+import "../redesign/extra.css";
+
 const clean = (s) => s.replace(/\s|-/g, "").replace(/^\+?91/, "");
+const TYPES = [
+  ["sheller", "Sheller"],
+  ["whitener", "Whitener"],
+  ["sortex", "Sortex"],
+];
+
 function PasswordPanel() {
   const { changePassword } = useAuth();
   const [cur, setCur] = useState("");
@@ -31,58 +38,239 @@ function PasswordPanel() {
     setConf("");
     setOk(true);
   };
+  const field = (id, label, value, set, key, auto) => (
+    <div className="field">
+      <label htmlFor={id}>{label}</label>
+      <input
+        id={id}
+        type="password"
+        autoComplete={auto}
+        value={value}
+        onChange={(e) => set(e.target.value)}
+      />
+      {errors[key] && <small className="form-note">{errors[key]}</small>}
+    </div>
+  );
   return (
-    <section className="settings-panel panel">
-      <img src={images.settingsPassword} alt="" />
-      <div className="settings-body">
-        <h2>Change password</h2>
-        <p>Use at least 8 characters. You stay signed in on this device.</p>
-        <div className="settings-fields">
-          <Field
-            label="Current password"
-            type="password"
-            icon={icons.fieldLock}
-            value={cur}
-            onChange={setCur}
-            error={errors.cur}
-            autoComplete="current-password"
-          />
-          <Field
-            label="New password"
-            type="password"
-            icon={icons.fieldLock}
-            value={next}
-            onChange={setNext}
-            error={errors.next}
-            autoComplete="new-password"
-          />
-          <Field
-            label="Confirm new password"
-            type="password"
-            icon={icons.fieldLock}
-            value={conf}
-            onChange={setConf}
-            error={errors.conf}
-            autoComplete="new-password"
-          />
+    <section className="x-panel">
+      <h2>Change password</h2>
+      <p className="panel-desc">
+        Use at least 8 characters. You stay signed in on this device.
+      </p>
+      <form onSubmit={(e) => e.preventDefault()}>
+        <div className="field-grid">
+          {field("current", "Current password", cur, setCur, "cur", "current-password")}
+          {field("new-password", "New password", next, setNext, "next", "new-password")}
+          {field(
+            "confirm",
+            "Confirm new password",
+            conf,
+            setConf,
+            "conf",
+            "new-password",
+          )}
         </div>
-        <button className="primary-button compact-button" onClick={submit}>
+        <button type="button" className="primary-btn" onClick={submit}>
           Update password
         </button>
         {ok && (
-          <span className="ok-text" role="status">
+          <small className="form-note ok" role="status">
             Password updated.
-          </span>
+          </small>
         )}
+      </form>
+    </section>
+  );
+}
+
+function MachineRow({ m }) {
+  const { saveMachineName, saveMotorRating } = useData();
+  const hp = m.ratedKw ? kwToHp(m.ratedKw) : null;
+  const [mode, setMode] = useState(null); // "name" | "hp"
+  const [text, setText] = useState("");
+  const [pending, setPending] = useState(null);
+  const [error, setError] = useState("");
+  const [busy, setBusy] = useState(false);
+  const close = () => {
+    setMode(null);
+    setPending(null);
+    setError("");
+  };
+  const run = async (fn) => {
+    setBusy(true);
+    setError("");
+    try {
+      await fn();
+      return true;
+    } catch (err) {
+      setError(err.message);
+      return false;
+    } finally {
+      setBusy(false);
+    }
+  };
+  const saveName = async (e) => {
+    e.preventDefault();
+    const name = text.trim();
+    if (!name) return setError("Enter a machine name.");
+    if (name === m.name) return close();
+    if (await run(() => saveMachineName(m.id, { name }))) close();
+  };
+  const saveHp = (e) => {
+    e.preventDefault();
+    const v = parseHp(text);
+    if (v === null) return setError("Enter HP above 0, with at most one decimal.");
+    if (v === hp) return close();
+    setError("");
+    setPending(v);
+  };
+  return (
+    <div className="machine-row">
+      <img src={machinePhoto(m)} alt="" loading="lazy" />
+      <div className="machine-settings">
+        <div className="machine-main">
+          {mode === "name" ? (
+            <form className="inline-form" onSubmit={saveName}>
+              <input
+                autoFocus
+                aria-label={`New name for ${m.name}`}
+                value={text}
+                onChange={(e) => setText(e.target.value)}
+                onKeyDown={(e) => e.key === "Escape" && close()}
+              />
+              <button type="submit" className="text-btn primary" disabled={busy}>
+                Save
+              </button>
+              <button type="button" className="text-btn" onClick={close}>
+                Cancel
+              </button>
+            </form>
+          ) : (
+            <>
+              <div className="x-machine-name">
+                <strong>{m.name}</strong>
+              </div>
+              <button
+                type="button"
+                className="text-btn"
+                aria-label={`Rename ${m.name}`}
+                onClick={() => {
+                  setText(m.name);
+                  setError("");
+                  setMode("name");
+                }}
+              >
+                Rename
+              </button>
+              <select
+                aria-label={`Machine type for ${m.name}`}
+                value={m.type}
+                disabled={busy}
+                onChange={(e) =>
+                  run(() => saveMachineName(m.id, { type: e.target.value }))
+                }
+              >
+                {TYPES.map(([v, l]) => (
+                  <option key={v} value={v}>
+                    {l}
+                  </option>
+                ))}
+              </select>
+            </>
+          )}
+        </div>
+        <div className="machine-hp">
+          {m.type === "sortex" ? (
+            <span>Not applicable</span>
+          ) : mode === "hp" && pending !== null ? (
+            <div
+              className="inline-form"
+              role="alertdialog"
+              aria-label="Confirm HP change"
+            >
+              <span>
+                Change from {hp ?? "--"} HP to <b>{pending} HP</b>?
+              </span>
+              <button
+                type="button"
+                className="text-btn primary"
+                disabled={busy}
+                onClick={async () => {
+                  if (await run(() => saveMotorRating(m.id, hpToKw(pending)))) close();
+                }}
+              >
+                Confirm
+              </button>
+              <button type="button" className="text-btn" onClick={() => setPending(null)}>
+                Back
+              </button>
+            </div>
+          ) : mode === "hp" ? (
+            <form className="inline-form" onSubmit={saveHp}>
+              <input
+                autoFocus
+                inputMode="decimal"
+                aria-label={`Motor HP for ${m.name}`}
+                value={text}
+                onChange={(e) => setText(e.target.value)}
+                onKeyDown={(e) => e.key === "Escape" && close()}
+              />
+              <span>HP</span>
+              <button type="submit" className="text-btn primary">
+                Save
+              </button>
+              <button type="button" className="text-btn" onClick={close}>
+                Cancel
+              </button>
+            </form>
+          ) : (
+            <>
+              <span>{hp === null ? "-- HP" : `${hp} HP`}</span>
+              <button
+                type="button"
+                className="text-btn"
+                aria-label={`Change motor HP for ${m.name}`}
+                onClick={() => {
+                  setText(hp === null ? "" : String(hp));
+                  setError("");
+                  setMode("hp");
+                }}
+              >
+                Edit
+              </button>
+            </>
+          )}
+        </div>
+        {error && (
+          <small className="form-note" role="alert">
+            {error}
+          </small>
+        )}
+      </div>
+    </div>
+  );
+}
+
+function MachinesPanel() {
+  const { machines, plant } = useData();
+  return (
+    <section className="x-panel machines-panel">
+      <h2>Machines</h2>
+      <p className="panel-desc">Rename a machine, set its type and motor HP. · {plant}</p>
+      <div className="x-machine-list">
+        {machines.map((m) => (
+          <MachineRow key={m.id} m={m} />
+        ))}
       </div>
     </section>
   );
 }
+
 function PhonePanel() {
   const { phones, savePhone, removePhone } = useData();
-  const [confirmId, setConfirmId] = useState(null);
   const [editId, setEditId] = useState(null);
   const [editVal, setEditVal] = useState("");
+  const [confirmId, setConfirmId] = useState(null);
   const [newVal, setNewVal] = useState("");
   const [error, setError] = useState("");
   const valid = (v) => /^\d{10}$/.test(clean(v));
@@ -110,114 +298,127 @@ function PhonePanel() {
     if (saved) setNewVal("");
   };
   return (
-    <section className="settings-panel panel phones">
-      <img src={images.settingsPhone} alt="" />
-      <div className="settings-body">
-        <div className="settings-title">
-          <div>
-            <h2>Alert phone numbers</h2>
-            <p>These numbers receive alert messages.</p>
-          </div>
-        </div>
-
-        {phones.map((p) => (
-          <div className="phone-row" key={p.id}>
-            <span className="phone-icon">⌕</span>
-            {editId === p.id ? (
+    <section className="x-panel">
+      <h2>Alert phone numbers</h2>
+      <p className="panel-desc">These numbers receive alert messages.</p>
+      {phones.map((p) => (
+        <div className="phone-line" key={p.id}>
+          <span className="x-phone-icon" aria-hidden="true">
+            <svg
+              viewBox="0 0 24 24"
+              width="16"
+              height="16"
+              fill="none"
+              stroke="currentColor"
+              strokeWidth="1.8"
+              strokeLinecap="round"
+              strokeLinejoin="round"
+            >
+              <path d="M22 16.9v3a2 2 0 0 1-2.2 2 19.8 19.8 0 0 1-8.6-3.1 19.5 19.5 0 0 1-6-6A19.8 19.8 0 0 1 2.1 4.2 2 2 0 0 1 4.1 2h3a2 2 0 0 1 2 1.7c.1 1 .4 1.9.7 2.8a2 2 0 0 1-.5 2.1L8 9.9a16 16 0 0 0 6 6l1.3-1.3a2 2 0 0 1 2.1-.4c.9.3 1.8.6 2.8.7a2 2 0 0 1 1.7 2z" />
+            </svg>
+          </span>
+          {editId === p.id ? (
+            <div className="inline-form">
               <input
-                className="phone-edit"
+                autoFocus
                 aria-label="Phone number"
                 value={editVal}
                 onChange={(e) => setEditVal(e.target.value)}
-                autoFocus
               />
-            ) : (
-              <div>
-                <strong>{fmtPhone(p.digits)}</strong>
-                <small>{p.label}</small>
-              </div>
-            )}
-            {editId === p.id ? (
-              <>
-                <button
-                  onClick={async () => {
-                    if (!valid(editVal)) return setError("Enter a valid 10-digit number");
-                    const saved = await run(() =>
-                      savePhone({ ...p, digits: clean(editVal) }),
-                    );
-                    if (saved) setEditId(null);
-                  }}
-                >
-                  Save
-                </button>
-                <button
-                  onClick={() => {
+              <button
+                type="button"
+                className="text-btn primary"
+                onClick={async () => {
+                  if (!valid(editVal)) return setError("Enter a valid 10-digit number");
+                  if (await run(() => savePhone({ ...p, digits: clean(editVal) })))
                     setEditId(null);
-                    setError("");
-                  }}
-                >
-                  Cancel
-                </button>
-              </>
-            ) : (
-              <>
-                <button
-                  onClick={() => {
-                    setEditId(p.id);
-                    setEditVal(p.digits);
-                    setError("");
-                  }}
-                >
-                  Edit
-                </button>
-                <button className="danger" onClick={() => setConfirmId(p.id)}>
-                  Remove
-                </button>
-              </>
-            )}
-          </div>
-        ))}
-
-        {confirming && (
-          <div className="remove-confirm">
-            <strong>Remove {fmtPhone(confirming.digits)}?</strong>
-            <span>This number will stop receiving alerts.</span>
-            <button onClick={() => setConfirmId(null)}>Keep</button>
-            <button
-              className="danger"
-              onClick={async () => {
-                await run(() => removePhone(confirming.id));
-                setConfirmId(null);
-              }}
-            >
-              Yes, remove
-            </button>
-          </div>
-        )}
-
-        <div className="add-phone">
-          <span>⌕</span>
-          <input
-            aria-label="New phone number"
-            placeholder="+91  Enter 10-digit number"
-            inputMode="tel"
-            value={newVal}
-            onChange={(e) => setNewVal(e.target.value)}
-            onKeyDown={(e) => e.key === "Enter" && add()}
-          />
-          <button className="primary-button" onClick={add}>
-            ＋ Add number
+                }}
+              >
+                Save
+              </button>
+              <button type="button" className="text-btn" onClick={() => setEditId(null)}>
+                Cancel
+              </button>
+            </div>
+          ) : (
+            <>
+              <div className="phone-copy">
+                <strong>{fmtPhone(p.digits)}</strong>
+                <span>{p.label}</span>
+              </div>
+              <button
+                type="button"
+                className="text-btn"
+                onClick={() => {
+                  setEditId(p.id);
+                  setEditVal(p.digits);
+                  setError("");
+                }}
+              >
+                Edit
+              </button>
+              <button
+                type="button"
+                className="text-btn"
+                onClick={() => setConfirmId(p.id)}
+              >
+                Remove
+              </button>
+            </>
+          )}
+        </div>
+      ))}
+      {confirming && (
+        <div className="settings-confirm">
+          <strong>Remove {fmtPhone(confirming.digits)}?</strong>
+          <span>This number will stop receiving alerts.</span>
+          <button type="button" className="text-btn" onClick={() => setConfirmId(null)}>
+            Keep
+          </button>
+          <button
+            type="button"
+            className="text-btn"
+            onClick={async () => {
+              await run(() => removePhone(confirming.id));
+              setConfirmId(null);
+            }}
+          >
+            Yes, remove
           </button>
         </div>
-        {error && (
-          <small className="form-error" role="alert">
-            {error}
-          </small>
-        )}
+      )}
+      <div className="phone-entry">
+        <label className="x-sr-only" htmlFor="phone">
+          New phone number
+        </label>
+        <input
+          id="phone"
+          type="tel"
+          inputMode="tel"
+          placeholder="New phone number"
+          value={newVal}
+          onChange={(e) => setNewVal(e.target.value)}
+          onKeyDown={(e) => e.key === "Enter" && add()}
+        />
+        <button className="secondary-btn" type="button" onClick={add}>
+          ＋ Add number
+        </button>
       </div>
+      {error && (
+        <small className="form-note" role="alert">
+          {error}
+        </small>
+      )}
     </section>
   );
 }
+
+const FREQUENCIES = [
+  ["day", "Every day"],
+  ["week", "Every week"],
+  ["month", "Every month"],
+];
+
 function NotificationPanel() {
   const [prefs, setPrefs] = useState(null);
   const [error, setError] = useState("");
@@ -231,137 +432,278 @@ function NotificationPanel() {
       cancelled = true;
     };
   }, []);
-  const toggle = async (key) => {
-    const next = { ...prefs, [key]: !prefs[key] };
-    setPrefs(next); // optimistic; rolled back if the server refuses
+  const update = async (patch) => {
+    const before = prefs;
+    setPrefs({ ...prefs, ...patch }); // optimistic; rolled back if the server refuses
     try {
-      setPrefs(await api.notifications.save(next));
+      setPrefs(await api.notifications.save({ ...prefs, ...patch }));
       setError("");
     } catch (err) {
-      setPrefs(prefs);
+      setPrefs(before);
       setError(err.message);
     }
   };
   return (
-    <section className="panel notify-panel">
-      <div className="settings-title">
-        <div>
-          <h2>Notifications</h2>
-          <p>Choose whether alert messages are sent.</p>
-        </div>
-      </div>
+    <section className="x-panel">
+      <h2>Notifications</h2>
+      <p className="panel-desc">Choose what is sent to you automatically.</p>
       {prefs && (
         <>
-          <label className="toggle-row">
+          <label className="notify-row">
             <span>
-              Alerts
+              Alert messages
               <small>Send alert messages to the saved phone numbers.</small>
             </span>
             <input
               type="checkbox"
               checked={prefs.alertsEnabled}
-              onChange={() => toggle("alertsEnabled")}
+              onChange={() => update({ alertsEnabled: !prefs.alertsEnabled })}
             />
-            <i aria-hidden="true" />
+          </label>
+          <label className="notify-row">
+            <span>
+              Automatic report
+              <small>Email the report on its own, without pressing a button.</small>
+            </span>
+            <input
+              type="checkbox"
+              checked={prefs.autoReports}
+              onChange={() => update({ autoReports: !prefs.autoReports })}
+            />
+          </label>
+          <label className="notify-row">
+            <span>Send report</span>
+            <select
+              value={prefs.reportFrequency}
+              disabled={!prefs.autoReports}
+              onChange={(e) => update({ reportFrequency: e.target.value })}
+            >
+              {FREQUENCIES.map(([v, l]) => (
+                <option key={v} value={v}>
+                  {l}
+                </option>
+              ))}
+            </select>
           </label>
         </>
       )}
       {error && (
-        <small className="form-error" role="alert">
+        <small className="form-note" role="alert">
           {error}
         </small>
       )}
     </section>
   );
 }
-function MachinePanel() {
-  const { machines, plant, saveMachineName, saveMotorRating } = useData();
+
+const parseLimit = (s) => (s.trim() === "" ? null : Number(s));
+
+function ThresholdPanel() {
+  const { thresholds, saveThreshold, removeThreshold, machines } = useData();
+  const blank = { param: "powerFactor", machineId: "all", warning: "", critical: "" };
+  const [form, setForm] = useState(blank);
+  const [editId, setEditId] = useState(null);
+  const [error, setError] = useState("");
+  const [busy, setBusy] = useState(false);
+  const nameOf = (id) =>
+    id === "all" ? "All machines" : (machines.find((m) => m.id === id)?.name ?? id);
+  const submit = async () => {
+    const warning = parseLimit(form.warning);
+    const critical = parseLimit(form.critical);
+    if (
+      (warning !== null && !Number.isFinite(warning)) ||
+      (critical !== null && !Number.isFinite(critical))
+    )
+      return setError("Limits must be numbers.");
+    if (warning === null && critical === null)
+      return setError("Set at least a warning or a critical limit.");
+    if (warning !== null && critical !== null) {
+      const dir = PARAMS[form.param].dir;
+      if (dir === "below" && critical > warning)
+        return setError("For this parameter, critical must be lower than warning.");
+      if (dir === "above" && critical < warning)
+        return setError("For this parameter, critical must be higher than warning.");
+    }
+    setBusy(true);
+    try {
+      await saveThreshold({
+        id: editId ?? undefined,
+        param: form.param,
+        machineId: form.machineId,
+        warning,
+        critical,
+      });
+      setEditId(null);
+      setForm(blank);
+      setError("");
+    } catch (err) {
+      setError(err.message);
+    } finally {
+      setBusy(false);
+    }
+  };
+  const remove = async (id) => {
+    if (!window.confirm("Delete this threshold?")) return;
+    try {
+      await removeThreshold(id);
+      setError("");
+    } catch (err) {
+      setError(err.message);
+    }
+  };
+  const edit = (t) => {
+    setEditId(t.id);
+    setError("");
+    setForm({
+      param: t.param,
+      machineId: t.machineId,
+      warning: t.warning === null ? "" : String(t.warning),
+      critical: t.critical === null ? "" : String(t.critical),
+    });
+  };
   return (
-    <section className="panel machines-settings">
-      <div className="settings-title">
-        <div>
-          <h2>Machines</h2>
-          <p>Rename a machine, set its type and motor HP. {plant}</p>
+    <section className="x-panel threshold-panel">
+      <h2>{editId ? "Edit threshold" : "Add threshold"}</h2>
+      <p className="panel-desc">Choose an alert and set when it should turn on.</p>
+      <form className="x-threshold-form" onSubmit={(e) => e.preventDefault()}>
+        <label>
+          Alert type
+          <select
+            aria-label="Alert type"
+            value={form.param}
+            onChange={(e) => setForm({ ...form, param: e.target.value })}
+          >
+            {Object.keys(PARAMS).map((p) => (
+              <option key={p} value={p}>
+                {PARAMS[p].label}
+              </option>
+            ))}
+          </select>
+        </label>
+        <label>
+          Apply to
+          <select
+            aria-label="Machines"
+            value={form.machineId}
+            onChange={(e) => setForm({ ...form, machineId: e.target.value })}
+          >
+            <option value="all">All machines</option>
+            {machines.map((m) => (
+              <option key={m.id} value={m.id}>
+                {m.name}
+              </option>
+            ))}
+          </select>
+        </label>
+        <div className="threshold-inline">
+          <label>
+            Warning below
+            <input
+              type="text"
+              inputMode="decimal"
+              placeholder="e.g. 0.90"
+              aria-label="Warning limit"
+              value={form.warning}
+              onChange={(e) => setForm({ ...form, warning: e.target.value })}
+            />
+          </label>
+          <label>
+            Critical below
+            <input
+              type="text"
+              inputMode="decimal"
+              placeholder="e.g. 0.80"
+              aria-label="Critical limit"
+              value={form.critical}
+              onChange={(e) => setForm({ ...form, critical: e.target.value })}
+            />
+          </label>
         </div>
-      </div>
-      <div className="machine-settings-list">
-        {machines.map((m) => (
-          <div className="machine-settings-row" key={m.id}>
-            <MachineName compact machine={m} onSave={saveMachineName} />
-            <MotorRating machine={m} canEdit onSave={saveMotorRating} />
-          </div>
+        <button className="primary-btn" type="button" onClick={submit} disabled={busy}>
+          {editId ? "Save changes" : "Add threshold"}
+        </button>
+        {editId && (
+          <button
+            className="secondary-btn"
+            type="button"
+            onClick={() => {
+              setEditId(null);
+              setForm(blank);
+              setError("");
+            }}
+          >
+            Cancel
+          </button>
+        )}
+      </form>
+      {error && (
+        <small className="form-note" role="alert">
+          {error}
+        </small>
+      )}
+      <div className="saved-thresholds">
+        <h3>Saved thresholds</h3>
+        {thresholds.length === 0 && (
+          <p className="panel-desc">No thresholds saved yet.</p>
+        )}
+        {thresholds.map((t) => (
+          <article className="threshold-rule" key={t.id}>
+            <div>
+              <strong>
+                {PARAMS[t.param].label} · {nameOf(t.machineId)}
+              </strong>
+              <span>
+                Warning {fmtParam(t.param, t.warning)} · Critical{" "}
+                {fmtParam(t.param, t.critical)}
+              </span>
+            </div>
+            <div className="rule-actions">
+              <button type="button" className="text-btn" onClick={() => edit(t)}>
+                Edit
+              </button>
+              <button type="button" className="text-btn" onClick={() => remove(t.id)}>
+                Delete
+              </button>
+            </div>
+          </article>
         ))}
       </div>
     </section>
   );
 }
-function ThresholdCard() {
-  const { thresholds } = useData();
-  const [editing, setEditing] = useState(false);
-  const pf =
-    thresholds.find((t) => t.param === "powerFactor" && t.machineId === "all") ??
-    thresholds.find((t) => t.param === "powerFactor");
-  const range = (lo, hi) => `${fmt(lo)} – ${fmt(hi)}`;
-  const critical = pf && pf.critical !== null ? range(0, pf.critical) : "No limit";
-  const warning =
-    pf && pf.warning !== null ? range(pf.critical ?? 0, pf.warning) : "No limit";
-  return (
-    <>
-      <section className="settings-panel panel threshold-card">
-        <img src={images.settingsThreshold} alt="" />
-        <div>
-          <h2>Threshold Settings</h2>
-          <p>Set value ranges for Power Factor alerts.</p>
-        </div>
-        <div className="threshold-chips">
-          <div className="threshold-chip critical">
-            <span aria-hidden="true">⚠</span>
-            <div>
-              <strong>Critical</strong>
-              <span>{critical}</span>
-            </div>
-          </div>
-          <div className="threshold-chip warning">
-            <span aria-hidden="true">ⓘ</span>
-            <div>
-              <strong>Warning</strong>
-              <span>{warning}</span>
-            </div>
-          </div>
-        </div>
-        <button className="edit-btn" onClick={() => setEditing(!editing)}>
-          {editing ? "Close" : "✎ Edit"}
-        </button>
-      </section>
-      {editing && <ThresholdPanel />}
-    </>
-  );
-}
+
 export default function SettingsPage() {
   const { logout } = useAuth();
   return (
-    <div className="content-page standard-page settings-page">
-      <div className="page-heading">
+    <main className="x-settings-page" id="main">
+      <section className="head">
         <div>
           <h1>Settings</h1>
-          <p>Your account, machines and who gets alert messages.</p>
+          <div className="intro">Manage your mill, machines and alert thresholds.</div>
+        </div>
+      </section>
+      <div className="settings-grid">
+        <div className="stack">
+          <PasswordPanel />
+          <MachinesPanel />
+        </div>
+        <div className="stack">
+          <PhonePanel />
+          <NotificationPanel />
+          <ThresholdPanel />
+          <section className="x-panel logout-card">
+            <h2>Log out</h2>
+            <p>End your session on this device. You will be asked to confirm.</p>
+            <button
+              className="secondary-btn"
+              type="button"
+              onClick={() => window.confirm("Log out of this device?") && logout()}
+            >
+              Log out
+            </button>
+          </section>
         </div>
       </div>
-      <PasswordPanel />
-      <PhonePanel />
-      <MachinePanel />
-      <NotificationPanel />
-      <ThresholdCard />
-      <section className="settings-panel panel logout-panel">
-        <img src={images.settingsLogout} alt="" />
-        <div>
-          <h2>Log out</h2>
-          <p>End your session on this device. You will be asked to confirm.</p>
-        </div>
-        <button onClick={() => window.confirm("Log out of this device?") && logout()}>
-          Log out
-        </button>
-      </section>
-    </div>
+    </main>
   );
 }

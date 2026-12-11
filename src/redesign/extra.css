@@ -1,0 +1,17 @@
+/* Small additions for behaviour the static mockup does not show (inline editing, messages). */
+.rm-settings .inline-form{display:flex;flex-wrap:wrap;align-items:center;gap:6px;min-width:0}
+.rm-settings .inline-form input{height:36px;min-width:0;flex:1 1 120px;padding:0 10px;border:1px solid var(--line);border-radius:var(--radius-control);background:#fff;color:var(--ink);font-size:13px}
+.rm-settings .inline-form .text-btn.primary{background:var(--green);border-color:var(--green);color:#fff}
+.rm-settings .form-note{display:block;margin-top:8px;font-size:12px;font-weight:650;color:var(--red)}
+.rm-settings .form-note.ok{color:var(--green-dark)}
+.rm-settings .settings-confirm{display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin:8px 0;padding:10px 12px;border:1px solid var(--line);border-radius:12px;background:var(--red-soft);font-size:13px}
+.rm-settings .rule-actions{display:flex;gap:6px}
+.rm-settings .threshold-inline{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.rm-settings .notify-row{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:10px 0;border-top:1px solid var(--line)}
+.rm-settings .notify-row small{display:block;color:var(--muted);font-size:12px}
+.rm-settings .notify-row input[type=checkbox]{width:18px;height:18px;accent-color:var(--green)}
+.rm-settings .notify-row select{height:36px;border:1px solid var(--line);border-radius:var(--radius-control);padding:0 10px;background:#fff}
+.rm-settings .notify-row small{font-weight:500}
+.rm-settings .threshold-rule{flex-wrap:wrap}
+.rm-settings .threshold-rule>div:first-child{flex:1 1 180px;min-width:0}
+.rm-settings .threshold-rule>div:first-child span{display:block;margin-top:2px;text-align:left;font-size:12px}

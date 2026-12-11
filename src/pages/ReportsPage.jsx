@@ -1,119 +1,213 @@
-import { Link } from "react-router-dom";
-import { AutoReportPanel } from "../components/AutoReportPanel";
-import { StatusBadge } from "../components/Icon";
+import { useState } from "react";
 import { useData } from "../context/DataContext";
 import { fmt, fmtRuntime, istDate, istDayKey } from "../lib/format";
-import {
-  hasEnergyMetrics,
-  hasPowerQuality,
-  periodOf,
-  rangeText,
-  verdictOf,
-} from "../lib/machine";
-import { kwToHp } from "../lib/motor";
+import { hasEnergyMetrics, hasPowerQuality, periodOf } from "../lib/machine";
+import { kwToHp, mechanicalOutput } from "../lib/motor";
 import { downloadReportPdf } from "../lib/reportPdf";
-import { statusOf } from "../lib/status";
+import { hpText, machinePhoto } from "../redesign/photo";
+import "../redesign/reports.css";
 
-export default function ReportsPage() {
-  const { machines, alerts, plant, lastUpdate } = useData();
-  const rows = machines.map((m) => {
-    const kwh = m.hourlyKwh.reduce((a, b) => a + b, 0);
-    return {
-      m,
-      kwh,
-      avgPf: hasPowerQuality(m) ? m.avgPfRun : null,
-      pq: hasPowerQuality(m),
-      today: periodOf(m, "today"),
-      active: alerts.filter((a) => a.machineId === m.id && a.status === "active").length,
-    };
-  });
-  const total = rows.reduce((s, r) => s + r.kwh, 0);
-  const downloadPdf = (period = "today") =>
-    downloadReportPdf({
-      plant,
-      machines,
-      now: lastUpdate,
-      period,
-      filename: `${period === "month" ? "monthly" : "daily"}-report-${istDayKey(lastUpdate)}.pdf`,
-    });
+const RANGES = [
+  { id: "today", label: "Today" },
+  { id: "week", label: "This week" },
+  { id: "month", label: "This month" },
+];
+
+// "2 hrs 45 mins" -> value "2 hrs 45", unit "mins" (the design sets the unit smaller)
+const splitRuntime = (sec) => {
+  const t = fmtRuntime(sec);
+  const i = t.lastIndexOf(" ");
+  return [t.slice(0, i), t.slice(i + 1)];
+};
+
+function Metric({ icon, label, value, unit }) {
   return (
-    <div className="content-page standard-page">
-      <div className="page-heading">
-        <div>
-          <h1>Reports</h1>
-          <p>
-            Daily summary for {plant} · {istDate(lastUpdate)}
-          </p>
-        </div>
-        <div className="button-row">
-          <button className="primary-button" onClick={() => downloadPdf("today")}>
-            ↓ &nbsp; Daily PDF
-          </button>
-          <button className="primary-button" onClick={() => downloadPdf("month")}>
-            ↓ &nbsp; Monthly PDF
-          </button>
-        </div>
+    <div className="paired-metric">
+      <div className="metric-head">
+        <span className="metric-icon">{icon}</span>
+        {label}
       </div>
-
-      <div className="reports-layout">
-        <AutoReportPanel />
-        <section className="panel report-panel">
-          <div className="threshold-scroll">
-            <div className="report-table">
-              <div className="table-head">
-                <span>MACHINE</span>
-                <span>MOTOR</span>
-                <span>STATUS</span>
-                <span>RUNTIME TODAY</span>
-                <span>ENERGY TODAY</span>
-                <span>AVG PF (RUN)</span>
-                <span>INDUSTRIAL STANDARD</span>
-                <span>ALERTS</span>
-              </div>
-              {rows.map(({ m, kwh, avgPf, pq, active, today }) => (
-                <div className="table-row" key={m.id}>
-                  <span>
-                    <Link to={`/machines/${m.id}`}>{m.name}</Link>
-                  </span>
-                  <span>{m.ratedKw ? `${kwToHp(m.ratedKw)} HP` : "--"}</span>
-                  <span>
-                    <StatusBadge status={statusOf(m, lastUpdate)} />
-                  </span>
-                  <span>{m.todaySec > 0 ? fmtRuntime(m.todaySec) : "--"}</span>
-                  <span>{kwh > 0 ? `${fmt(kwh, 1)} kWh` : "--"}</span>
-                  <span>{pq ? (avgPf ? fmt(avgPf, 3) : "N/A") : "--"}</span>
-                  <span className="standard-cell">
-                    {hasEnergyMetrics(m) ? (
-                      <>
-                        <strong>{rangeText(today)}</strong>
-                        {today && <small>Actual {today.energyKwh.toFixed(2)} kWh</small>}
-                        {verdictOf(today?.standard) && (
-                          <em className={`verdict ${verdictOf(today.standard).tone}`}>
-                            {verdictOf(today.standard).label}
-                          </em>
-                        )}
-                      </>
-                    ) : (
-                      "--"
-                    )}
-                  </span>
-                  <span>{active ? `${active} active` : "None"}</span>
-                </div>
-              ))}
-              <div className="table-row total-row">
-                <span>Plant total</span>
-                <span />
-                <span />
-                <span />
-                <span>{fmt(total, 1)} kWh</span>
-                <span />
-                <span />
-                <span />
-              </div>
-            </div>
-          </div>
-        </section>
+      <div className="metric-value">
+        {value}
+        {unit && <span className="metric-unit"> {unit}</span>}
       </div>
     </div>
+  );
+}
+
+export default function ReportsPage() {
+  const { machines, plant, plants, setPlant, lastUpdate } = useData();
+  const [range, setRange] = useState("today");
+  const [picked, setPicked] = useState(null);
+  const m = machines.find((x) => x.id === picked) ?? machines[0];
+  const p = m ? periodOf(m, range) : null;
+  const rangeLabel = RANGES.find((r) => r.id === range).label;
+  const motor = m ? hasEnergyMetrics(m) : false;
+  const hp = m?.ratedKw ? kwToHp(m.ratedKw) : 0;
+  const hours = p ? p.runSec / 3600 : 0;
+  const load =
+    motor && hp && hours > 0 ? mechanicalOutput(p.energyKwh / hours, hp) : null;
+  const [rt, rtUnit] = splitRuntime(p?.runSec ?? m?.todaySec ?? 0);
+  const subline =
+    range === "today"
+      ? istDate(lastUpdate)
+      : new Date(lastUpdate).toLocaleDateString("en-GB", {
+          timeZone: "Asia/Kolkata",
+          month: "short",
+          year: "numeric",
+        });
+  const download = () =>
+    downloadReportPdf({
+      machines,
+      now: lastUpdate,
+      period: range,
+      filename: `${range}-report-${istDayKey(lastUpdate)}.pdf`,
+    });
+
+  return (
+    <main className="app" id="main">
+      <section className="page-head">
+        <div>
+          <h1>Reports</h1>
+          <div className="reports-mill">{plant}</div>
+        </div>
+        <select
+          className="x-plant-select"
+          aria-label="Plant"
+          value={plant}
+          onChange={(e) => setPlant(e.target.value)}
+        >
+          {plants.map((n) => (
+            <option key={n} value={n}>
+              {n}
+            </option>
+          ))}
+        </select>
+      </section>
+
+      <section className="report-toolbar" aria-label="Report options">
+        <div className="toolbar-left">
+          <div className="ranges" aria-label="Summary period">
+            {RANGES.map((r) => (
+              <button
+                key={r.id}
+                className={r.id === range ? "range x-selected" : "range"}
+                type="button"
+                aria-pressed={r.id === range}
+                onClick={() => setRange(r.id)}
+              >
+                {r.label}
+              </button>
+            ))}
+          </div>
+        </div>
+      </section>
+
+      <div className="machine-selection-panel" aria-label="Choose a machine">
+        <div className="machine-strip-wrap">
+          <div className="x-machines" role="group" aria-label="Choose a machine">
+            {machines.map((x) => (
+              <div
+                key={x.id}
+                className={x.id === m?.id ? "machine x-active" : "machine"}
+                role="button"
+                tabIndex={0}
+                aria-pressed={x.id === m?.id}
+                onClick={() => setPicked(x.id)}
+                onKeyDown={(e) => (e.key === "Enter" || e.key === " ") && setPicked(x.id)}
+              >
+                <img
+                  className="machine-photo"
+                  src={machinePhoto(x)}
+                  alt=""
+                  loading="lazy"
+                />
+                <span>
+                  <span className="x-machine-name">{x.name}</span>
+                  {hasEnergyMetrics(x) && x.ratedKw > 0 && (
+                    <span className="motor-hp">{hpText(kwToHp(x.ratedKw))}</span>
+                  )}
+                </span>
+              </div>
+            ))}
+          </div>
+          <span className="machine-scroll-cue" aria-hidden="true">
+            Swipe →
+          </span>
+        </div>
+      </div>
+
+      {m && (
+        <>
+          <div className="section-title">
+            <div>
+              <h2>
+                {rangeLabel} · {m.name}
+              </h2>
+              <p>Quick view of machine performance</p>
+            </div>
+            <span className="subline">{subline}</span>
+          </div>
+          <section className="report-grid" aria-label="Machine report summary">
+            <article className="x-metric">
+              <div className="metric-head">
+                <span className="metric-icon">◷</span>Total runtime
+              </div>
+              <div className="metric-value">
+                {rt} <span className="metric-unit">{rtUnit}</span>
+              </div>
+            </article>
+            {motor && (
+              <>
+                <article
+                  className="x-metric metric-pair"
+                  aria-label="Energy used and average motor load"
+                >
+                  <Metric
+                    icon="ϟ"
+                    label="Energy used"
+                    value={p ? fmt(p.energyKwh) : "N/A"}
+                    unit={p ? "kWh" : ""}
+                  />
+                  <Metric
+                    icon="%"
+                    label="Average motor load"
+                    value={load ? Math.round(load.loadPct) : "N/A"}
+                    unit={load ? "%" : ""}
+                  />
+                </article>
+                {hasPowerQuality(m) && (
+                  <article className="x-metric">
+                    <div className="metric-head">
+                      <span className="metric-icon">↗</span>Average power factor
+                    </div>
+                    <div className="metric-value">
+                      {m.avgPfRun ? fmt(m.avgPfRun) : "N/A"}{" "}
+                      {m.avgPfRun ? <span className="metric-unit">PF</span> : null}
+                    </div>
+                  </article>
+                )}
+                <article className="x-metric">
+                  <div className="metric-head">
+                    <span className="metric-icon">▤</span>Average maximum kVA demand
+                  </div>
+                  <div className="metric-value">
+                    {m.maxDemandKva != null ? fmt(m.maxDemandKva) : "N/A"}{" "}
+                    {m.maxDemandKva != null ? (
+                      <span className="metric-unit">kVA</span>
+                    ) : null}
+                  </div>
+                </article>
+              </>
+            )}
+          </section>
+        </>
+      )}
+      <div className="download-end">
+        <button className="x-download" id="download" type="button" onClick={download}>
+          <span aria-hidden="true">↓</span> Download report
+        </button>
+      </div>
+    </main>
   );
 }

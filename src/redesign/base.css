@@ -1,0 +1,6 @@
+/* Helpers the mockups define per page, needed on every page of the shell. */
+.rm .x-skip-link{position:absolute;left:-9999px;top:8px}
+.rm .x-skip-link:focus{left:12px;z-index:60;padding:8px 12px;border-radius:9px;background:#fff;color:var(--green-dark);font-weight:700}
+.rm .x-sr-only{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
+.rm svg{display:inline-block;max-width:none}
+.rm .banner{margin:10px var(--page-pad) 0}

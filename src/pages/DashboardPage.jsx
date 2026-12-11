@@ -1,296 +1,181 @@
-import { fmt, fmtRuntime, istHm12, istMonthDay, shiftWindow } from "../lib/format";
-import { icons, images, machineImage } from "../assets";
-import { useEffect, useState } from "react";
-import { api } from "../api";
-import { useNavigate } from "react-router-dom";
+import { useData } from "../context/DataContext";
+import { fmt, fmtRuntime, istDayKey, istTime } from "../lib/format";
+import { hasPowerQuality } from "../lib/machine";
 import { kwToHp, mechanicalOutput } from "../lib/motor";
 import { statusOf } from "../lib/status";
-import { ConsumptionBars } from "../components/Charts";
-import { AssetIcon, StatusBadge } from "../components/Icon";
-import { useData } from "../context/DataContext";
-import { hasEnergyMetrics, hasPowerQuality } from "../lib/machine";
-// import { periodOf } from "../lib/machine"; // needed again if Production Output returns
-// Production Output is commented out for now (kept for later):
-// import loadfactor_img from "../assets/images/load-gauge.svg";
-const hh = (h) => `${String(h).padStart(2, "0")}:00`;
-const shiftLabel = (h) => `${hh(h)} to ${hh(h)} next day`;
-const todayKwh = (m) => m.hourlyKwh.reduce((a, b) => a + b, 0);
-const RANGES = [
-  { id: "day", label: "Today" },
-  { id: "week", label: "This week" },
-  { id: "month", label: "This month" },
-];
-const actualKwh = (m) => Math.max(m.todayRunKwh ?? m.runKwh ?? 0, 0);
-function MachineCard({ m, now, onOpen }) {
+import { hpText, machinePhoto } from "../redesign/photo";
+import "../redesign/dashboard.css";
+
+const clock = (
+  <svg
+    viewBox="0 0 24 24"
+    fill="none"
+    stroke="currentColor"
+    strokeWidth="2"
+    strokeLinecap="round"
+  >
+    <circle cx="12" cy="12" r="9" />
+    <path d="M12 7v5" />
+  </svg>
+);
+const loadClass = (pct) =>
+  pct >= 75 ? "output-high" : pct >= 50 ? "output-medium" : "output-low";
+
+function MachineCard({ m, now }) {
   const status = statusOf(m, now);
   const on = status === "on";
   const pq = hasPowerQuality(m);
-  // const today = periodOf(m, "today"); // used by Production Output below
   const ratedHp = m.ratedKw > 0 ? kwToHp(m.ratedKw) : null;
   const output = ratedHp ? mechanicalOutput(on ? m.kw : 0, ratedHp) : null;
+  const pct = output ? Math.max(0, output.loadPct) : 0;
+  const label = on ? "Running" : status === "unknown" ? "No data" : "Off";
   return (
-    <button
-      className="machine-card"
-      aria-label={`Open ${m.name} process analysis`}
-      onClick={onOpen}
-    >
-      <div className="machine-heading">
-        <div className="machine-art">
-          <img src={machineImage(m.type, "card")} alt="" />
-          <span className={on ? "machine-dot on" : "machine-dot"} />
+    <article className="x-machine-card" data-status={on ? "running" : "off"}>
+      <div className="machine-top">
+        <span className="machine-photo-wrap">
+          <img
+            className="machine-photo"
+            src={machinePhoto(m)}
+            alt={`${m.name} machine`}
+            loading="lazy"
+          />
+        </span>
+        <div className="machine-title">
+          <div className="machine-title-line">
+            <h3>{m.name}</h3>
+          </div>
         </div>
-        <div>
-          <h3>
-            {m.name}
-            {hasEnergyMetrics(m) && m.ratedKw > 0 && (
-              <span className="hp-tag">{kwToHp(m.ratedKw)} HP</span>
-            )}
-          </h3>
-          <StatusBadge status={status} />
-        </div>
+        <span className={on ? "status x-running" : "status"}>
+          {clock}
+          {label}
+        </span>
       </div>
-
-      <div className={pq ? "machine-stats" : "machine-stats no-pq"}>
-        <div className="machine-stat">
-          <span>Status</span>
-          <StatusBadge status={status} />
-        </div>
-        <div className="machine-stat">
-          <span className="stat-title">
-            <b className="line-icon clock" />
-            Runtime
-          </span>
-          <strong> {m.istMonthDay} {m.todaySec > 0 ? fmtRuntime(m.todaySec) : "--"}</strong>
+      <div className="machine-primary">
+        <div className="primary-reading">
+          <span className="reading-label">Runtime</span>
+          <strong className="reading-value">{fmtRuntime(m.todaySec)}</strong>
         </div>
         {pq && (
           <>
-            <div className="machine-stat">
-              <span className="stat-title">
-                <b className="line-icon gauge" />
-                Power Factor
-              </span>
-              <strong>
-                {status === "unknown" ? "N/A" : on && m.pf > 0 ? fmt(m.pf) : "0"}
+            <div className="primary-reading">
+              <span className="reading-label">Power factor</span>
+              <strong className="reading-value">
+                {status === "unknown" ? "N/A" : on && m.pf > 0 ? fmt(m.pf) : "0.0"}
               </strong>
             </div>
-            {/* Production Output (commented out, not needed on the dashboard)
-            <div className="machine-stat">
-              <span className="stat-title">
-                <img src={loadfactor_img} height={25} width={20} />
-                Production Output
-              </span>
-              <strong>
-                {Math.round(today ? today.loadFactor : on ? m.loadFactor : 0)} %
+            <div className="primary-reading">
+              <span className="reading-label">Instant kW</span>
+              <strong className="reading-value">
+                {status === "unknown" ? "N/A" : `${fmt(on ? m.kw : 0)} kW`}
               </strong>
-              <div className="load-track">
-                <i
-                  style={{
-                    width: `${Math.min(today ? today.loadFactor : on ? m.loadFactor : 0, 100)}%`,
-                  }}
-                />
-              </div>
-            </div>
-            */}
-            <div className="machine-stat motor-output">
-              <span className="stat-title">
-                <b className="line-icon gauge" />
-                Motor Output
-              </span>
-              <strong>{ratedHp ? `${fmt(ratedHp, 1)} HP` : "Set motor HP"}</strong>
-              <small className="usage-note">Rated Motor Capacity</small>
-              <strong>
-                {status === "unknown"
-                  ? "N/A"
-                  : output
-                    ? `${fmt(output.outputHp, 1)} HP`
-                    : "N/A"}
-              </strong>
-              <small className="usage-note">
-                Live Mechanical Output
-                {output && status !== "unknown"
-                  ? ` · ${fmt(output.loadPct, 0)} % load`
-                  : ""}
-              </small>
             </div>
           </>
         )}
-        {hasEnergyMetrics(m) && (
-          <div className="machine-stat">
-            <span className="stat-title">
-              <b className="bolt">ϟ</b>Power Consuming
-            </span>
-            <strong>{status === "unknown" ? "-- kW" : `${fmt(on ? m.kw : 0)} kW`}</strong>
-            {m.totalKwh > 0 && (
-              <small className="usage-note">Total {fmt(m.totalKwh, 1)} kWh</small>
-            )}
-          </div>
-        )}
-        {hasEnergyMetrics(m) && (
-          <div className="machine-stat">
-            <span className="stat-title">
-              <b className="bolt">ϟ</b>
-              KVA Demand
-            </span>
+      </div>
+      {pq && (
+        <div className="x-motor-output">
+          <div className="motor-output-heading">
+            <span>Motor Capacity / Load</span>
             <strong>
-              {m.maxDemandKva != null ? `${fmt(m.maxDemandKva)} kVA` : "N/A"}
+              {output
+                ? `${hpText(ratedHp)} / ${hpText(output.outputHp)} · ${Math.round(pct)}%`
+                : "Set motor HP in Settings"}
             </strong>
           </div>
-        )}
-      </div>
-    </button>
+          <div
+            className={`motor-progress ${loadClass(pct)}`}
+            role="progressbar"
+            aria-label={`Motor loading ${Math.round(pct)}%`}
+            aria-valuemin="0"
+            aria-valuemax="100"
+            aria-valuenow={Math.round(pct)}
+          >
+            <span style={{ width: `${Math.min(100, pct)}%` }} />
+          </div>
+        </div>
+      )}
+    </article>
   );
 }
+
 export default function DashboardPage() {
   const { machines, plant, plants, setPlant, lastUpdate } = useData();
-  const navigate = useNavigate();
-  const [menu, setMenu] = useState(false);
-  const dayStart = machines[0]?.dayStartHour ?? 0;
-  const total = machines.reduce((s, m) => s + todayKwh(m), 0);
-  const actualTotal = machines.reduce((s, m) => s + actualKwh(m), 0);
-  const [range, setRange] = useState("day");
-  // Totals for the longer ranges come from the API; "day" is summed from the
-  // live machine readings above so it always matches the cards below.
-  const [past, setPast] = useState({ key: "", totals: null });
-  const pastKey = `${plant}:${range}`;
-  useEffect(() => {
-    if (range === "day") return undefined;
-    const controller = new AbortController();
-    api.machines
-      .usage(plant, range, { signal: controller.signal })
-      .then((totals) => setPast({ key: pastKey, totals }))
-      .catch(() => setPast({ key: pastKey, totals: null }));
-    return () => controller.abort();
-  }, [plant, range, pastKey]);
-  const shift = shiftWindow(lastUpdate || Date.now());
-  const at = (ms) => `${istMonthDay(ms)} (${istHm12(ms)})`;
-  const loading = range !== "day" && past.key !== pastKey;
-  const shown =
-    range === "day"
-      ? { consumedKwh: total, actualKwh: actualTotal }
-      : past.key === pastKey
-        ? past.totals
-        : null;
-  const demands = machines.map((m) => m.maxDemandKva).filter((v) => v != null);
-  const plantDemand = demands.length ? demands.reduce((a, b) => a + b, 0) : null;
-  const value = (v) =>
-    loading ? "…" : v === undefined ? "--" : Math.round(v).toLocaleString("en-IN");
+  const now = lastUpdate;
+  const startHour = machines[0]?.dayStartHour ?? 6;
+  const [y, mo, d] = istDayKey(now - startHour * 3600000).split("-");
+  const running = machines.filter((m) => statusOf(m, now) === "on").length;
+  const startLabel = `${startHour % 12 || 12} ${startHour < 12 ? "AM" : "PM"}`;
   return (
-    <>
-      <section className="hero">
-        <div className="hero-copy">
+    <main className="main" id="main">
+      <div className="x-page-heading">
+        <div className="page-title">
+          <h1>Dashboard</h1>
+          <span className="dashboard-live" aria-label="Live data">
+            <i />
+            LIVE
+          </span>
+          <span className="plant-name">{plant}</span>
+        </div>
+        <label className="x-sr-only" htmlFor="plant-select">
+          Select plant
+        </label>
+        <select
+          className="x-plant-select"
+          id="plant-select"
+          value={plant}
+          onChange={(e) => setPlant(e.target.value)}
+        >
+          {plants.map((p) => (
+            <option key={p} value={p}>
+              {p}
+            </option>
+          ))}
+        </select>
+      </div>
+      <div className="period-row">
+        <div className="shift-status-row">
+          <span className="period">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8">
+              <circle cx="12" cy="12" r="9" />
+              <path d="M12 7v5l3 2" />
+            </svg>
+            Report Since {startLabel} | {d}.{mo}.{y}
+          </span>
+          <span className="period-note last-updated-inline">
+            {lastUpdate
+              ? `Last updated ${istTime(lastUpdate)} IST · Data updates every 30 seconds`
+              : "Waiting for data…"}
+          </span>
+        </div>
+      </div>
+
+      <section aria-labelledby="machines-title">
+        <div className="section-heading x-machine-heading">
           <div>
-            <h1>Dashboard</h1>
-            <p>
-              Today at a glance for the selected plant.
-              {dayStart > 0 && ` Production day: ${shiftLabel(dayStart)}.`}
-            </p>
-          </div>
-          <div className="hero-select">
-            <span id="plant-label">SELECT PLANT</span>
-            <button
-              className="plant-select"
-              aria-labelledby="plant-label"
-              aria-haspopup="listbox"
-              aria-expanded={menu}
-              onClick={() => setMenu(!menu)}
-            >
-              <AssetIcon src={icons.plantSelect} />
-              <strong>{plant}</strong>
-              <AssetIcon src={icons.chevronLg} size={20} />
-            </button>
-            {menu && (
-              <div className="plant-menu" role="listbox">
-                {plants.map((p) => (
-                  <button
-                    key={p}
-                    role="option"
-                    aria-selected={p === plant}
-                    onClick={() => {
-                      setPlant(p);
-                      setMenu(false);
-                    }}
-                  >
-                    {p} {p === plant && <span>Selected</span>}
-                  </button>
-                ))}
-              </div>
-            )}
+            <h2 id="machines-title">Machines</h2>
+            <div className="machine-count-row">
+              <p>
+                {machines.length} machine{machines.length === 1 ? "" : "s"}
+              </p>
+              <section className="summary-grid" aria-label="Machine status summary">
+                <article className="summary-card good">
+                  <span className="summary-label">Running</span>
+                  <strong className="summary-value">{running}</strong>
+                </article>
+                <article className="summary-card x-off">
+                  <span className="summary-label">Off</span>
+                  <strong className="summary-value">{machines.length - running}</strong>
+                </article>
+              </section>
+            </div>
           </div>
         </div>
-        <img className="mill-art" src={images.heroMill} alt="Rice mill illustration" />
-      </section>
-
-      {/* <fieldset className="range-radios">
-        <legend className="sr-only">Time range</legend>
-        {RANGES.map((r) => (
-          <label key={r.id} className={range === r.id ? "selected" : ""}>
-            <input
-              type="radio"
-              name="usage-range"
-              value={r.id}
-              checked={range === r.id}
-              onChange={() => setRange(r.id)}
-            />
-            {r.label}
-          </label>
-        ))}
-      </fieldset> */}
-
-      {/* <section className="usage-panel" aria-label="Plant metrics" aria-busy={loading}>
-        <article>
-          <h2>POWER CONSUMED</h2>
-          <div className="energy-value">
-            <span className="energy-icon">ϟ</span>
-            <strong>{value(shown?.consumedKwh)}</strong>
-            <span>kWh</span>
-            <ConsumptionBars />
-          </div>
-        </article>
-        <article>
-          <h2>KVA Demand</h2>
-          <div className="energy-value">
-            <span className="energy-icon">ϟ</span>
-            <strong>{plantDemand === null ? "--" : fmt(plantDemand)}</strong>
-            <span>kVA</span>
-          </div>
-          <p className="usage-note">
-            Sum of each machine&apos;s maximum demand (meter register 30072)
-          </p>
-        </article>
-      </section> */}
-
-      <section className="machines">
-        <div className="machines-header">
-          <div>
-            <h2>
-              Machine overview from {at(shift.start)} to {at(shift.end)}. {shift.name}.
-            </h2>
-            <p>
-              {plant} · {machines.length} machines · Select a machine to open Process
-              Analysis
-            </p>
-          </div>
-          <div className="live-note">
-            <span className="live-badge">
-              <i aria-hidden="true" /> LIVE
-            </span>
-            <p>
-              Status, power factor and power consuming update live. N/A = no valid
-              reading. 0 = machine is OFF.
-            </p>
-          </div>
-        </div>
-        <div className="machine-list">
+        <div className="machine-grid" id="machine-grid">
           {machines.map((m) => (
-            <MachineCard
-              key={m.id}
-              m={m}
-              now={lastUpdate}
-              onOpen={() => navigate(`/machines/${m.id}`)}
-            />
+            <MachineCard key={m.id} m={m} now={now} />
           ))}
         </div>
       </section>
-    </>
+    </main>
   );
 }
