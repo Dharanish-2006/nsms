@@ -10,7 +10,8 @@ from apps.plants.models import Machine
 
 from .models import Alert, Threshold
 
-RANK = {"": 0, "warning": 1, "critical": 2}
+# Alerts that fire when the reading rises ABOVE the limit; every other type fires when it falls BELOW.
+ABOVE = {"overVoltage", "overCurrent", "motorOverload"}
 
 
 @dataclass
@@ -20,20 +21,35 @@ class AlertEvent:
     notify: bool = False
 
 
+def motor_load_pct(kw, rated_kw):
+    """Motor load %: output HP (kW x efficiency / 0.746) over rated HP. Mirrors src/lib/motor.js."""
+    if not rated_kw or kw is None or kw < 0:
+        return None
+    rated_hp = rated_kw / 0.7457
+    if rated_hp < 1 or rated_hp > 50:
+        return None
+    eff = 0.8 if rated_hp <= 5 else 0.85 if rated_hp <= 15 else 0.9
+    return (kw * eff / 0.746) / rated_hp * 100
+
+
 def _reading(param, machine, state):
+    if machine.type == Machine.Type.SORTEX or state is None:
+        return None
     if param == "powerFactor":
-        if machine.type == Machine.Type.SORTEX or state is None or not state.on:
-            return None
-        return state.pf if state.pf else None
+        return state.pf if state.on and state.pf else None
+    if param in ("overVoltage", "underVoltage"):
+        return state.voltage if state.voltage else None
+    if not state.on:
+        return None
+    if param == "overCurrent":
+        return state.current if state.current is not None else None
+    if param in ("motorOverload", "noPaddyRunning"):
+        return motor_load_pct(state.kw, machine.rated_kw)
     return None
 
 
-def _severity(threshold, value):
-    if threshold.critical is not None and value < threshold.critical:
-        return Alert.Severity.CRITICAL, threshold.critical
-    if threshold.warning is not None and value < threshold.warning:
-        return Alert.Severity.WARNING, threshold.warning
-    return None, None
+def _breached(param, value, limit):
+    return value > limit if param in ABOVE else value < limit
 
 
 def _applicable_thresholds(machine):
@@ -59,10 +75,10 @@ def evaluate_machine(machine, state, now=None):
     for param, th in _applicable_thresholds(machine).items():
         live_thresholds.add(th.pk)
         value = _reading(param, machine, state)
-        severity, limit = _severity(th, value) if value is not None else (None, None)
+        breached = value is not None and _breached(param, value, th.limit)
         alert = existing.get(th.pk)
 
-        if severity is None:
+        if not breached:
             if alert and alert.status == Alert.Status.ACTIVE:
                 alert.status = Alert.Status.RECOVERED
                 alert.recovered_at = now
@@ -72,42 +88,24 @@ def evaluate_machine(machine, state, now=None):
 
         if alert is None:
             alert = Alert.objects.create(
-                threshold=th, machine=machine, param=param, severity=severity,
-                reading=value, limit_value=limit, since=now,
-                notified_at=now, notified_severity=severity,
+                threshold=th, machine=machine, param=param, reading=value, limit_value=th.limit,
+                since=now, notified_at=now,
             )
             events.append(AlertEvent("raised", alert, notify=True))
         elif alert.status == Alert.Status.RECOVERED:
-            quiet = (
-                alert.notified_at
-                and now - alert.notified_at < cooldown
-                and RANK[severity] <= RANK[alert.notified_severity]
-            )
+            # Re-raised: text again unless one went out inside the cool-down, so a value
+            # hovering at the limit does not flood phones.
+            quiet = bool(alert.notified_at and now - alert.notified_at < cooldown)
             alert.status = Alert.Status.ACTIVE
-            alert.severity, alert.reading, alert.limit_value = severity, value, limit
+            alert.reading, alert.limit_value = value, th.limit
             alert.since, alert.recovered_at = now, None
             if not quiet:
-                alert.notified_at, alert.notified_severity = now, severity
+                alert.notified_at = now
             alert.save()
             events.append(AlertEvent("raised", alert, notify=not quiet))
-        else:
-            old = alert.severity
-            changed = severity != old
-            drifted = abs(alert.reading - value) >= 0.01
-            if changed or drifted or alert.limit_value != limit:
-                alert.severity, alert.reading, alert.limit_value = severity, value, limit
-                escalated = changed and RANK[severity] > RANK[old]
-                notify = False
-                if escalated:
-                    # Text again only for something worse than what was already sent inside the
-                    # cool-down, so a value hovering at a limit does not flood phones.
-                    recent = alert.notified_at and now - alert.notified_at < cooldown
-                    notify = not (recent and RANK[severity] <= RANK[alert.notified_severity])
-                    if notify:
-                        alert.notified_at, alert.notified_severity = now, severity
-                alert.save()
-                if changed:
-                    events.append(AlertEvent("escalated" if escalated else "deescalated", alert, notify=notify))
+        elif abs(alert.reading - value) >= 0.01 or alert.limit_value != th.limit:
+            alert.reading, alert.limit_value = value, th.limit
+            alert.save(update_fields=["reading", "limit_value"])
 
     # Alerts of thresholds that no longer apply to this machine (overridden) recover.
     for threshold_id, alert in existing.items():

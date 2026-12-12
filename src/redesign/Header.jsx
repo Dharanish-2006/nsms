@@ -1,4 +1,5 @@
 import { NavLink } from "react-router-dom";
+import logo from "../assets/images/logo.png";
 import { USE_MOCK } from "../config";
 import { useAuth } from "../context/AuthContext";
 
@@ -64,13 +65,7 @@ export function SiteHeader() {
   return (
     <header className="site-header">
       <NavLink className="site-brand" to="/" aria-label="RiceMillMart dashboard">
-        <span className="site-mark" aria-hidden="true">
-          R
-        </span>
-        <span>
-          <span className="site-name">RiceMillMart</span>
-          <span className="site-sub">SMART MILLING</span>
-        </span>
+        <img className="site-logo" src={logo} alt="RiceMillMart.com" />
       </NavLink>
       <nav className="site-nav" aria-label="Main navigation">
         {NAV.map(([label, to, icon]) => (

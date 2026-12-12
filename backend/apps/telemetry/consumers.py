@@ -4,7 +4,7 @@ Protocol (JSON text frames)
   client -> {"type":"auth","token":"<bearer token>"}   first message, within 10 s
   server -> {"type":"snapshot","serverTime",ms,"machines":[machine],"alerts":[alert]}
   server -> {"type":"machines","serverTime":ms,"machines":[machine]}   whenever data arrives
-  server -> {"type":"alert","kind":"raised|escalated|deescalated|recovered","alert":{...}}
+  server -> {"type":"alert","kind":"raised|recovered","alert":{...}}
   server -> {"type":"alerts","alerts":[alert]}        after thresholds change
   client -> {"type":"ping"}  (every ~30 s)  server -> {"type":"pong"}
 

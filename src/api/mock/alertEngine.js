@@ -13,16 +13,7 @@ export function evaluate(machines, thresholds, prev, now) {
       if (t.machineId !== "all" && t.machineId !== m.id) continue;
       const value = meta.get(m, now);
       if (value === null) continue;
-      let severity = null;
-      let limit = 0;
-      if (breach(value, t.critical, meta.dir)) {
-        severity = "critical";
-        limit = t.critical;
-      } else if (breach(value, t.warning, meta.dir)) {
-        severity = "warning";
-        limit = t.warning;
-      }
-      if (!severity) continue;
+      if (!breach(value, t.limit, meta.dir)) continue;
       const key = `${t.id}:${m.id}`;
       live.add(key);
       const old = prev.get(key);
@@ -33,10 +24,9 @@ export function evaluate(machines, thresholds, prev, now) {
         machineName: m.name,
         plant: m.plant,
         param: t.param,
-        severity,
         status: "active",
         reading: value,
-        limit,
+        limit: t.limit,
         since: old && old.status === "active" ? old.since : now,
       });
     }

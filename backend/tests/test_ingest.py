@@ -158,36 +158,63 @@ def test_raw_samples_are_thinned_but_state_changes_are_kept(anon, gateway, machi
     assert Reading.objects.filter(machine_id="sheller-1").count() == 3
 
 
-def test_low_power_factor_raises_critical_alert_and_sends_sms(anon, owner_client, operator, gateway, machines, pf_threshold):
+def test_low_power_factor_raises_alert_and_sends_sms(anon, owner_client, operator, gateway, machines, pf_threshold):
     PhoneNumber.objects.create(owner=operator, digits="9000000001", label="Primary")
     now = timezone.now()
     push(anon, gateway, [reading("3", now, kw=15, pf=0.79)])
     alerts = owner_client.get("/api/alerts?plant=Plant 1").json()
     assert len(alerts) == 1
     a = alerts[0]
-    assert (a["machineId"], a["param"], a["severity"], a["status"]) == ("whitener-2", "powerFactor", "critical", "active")
+    assert (a["machineId"], a["param"], a["status"]) == ("whitener-2", "powerFactor", "active")
     assert a["reading"] == 0.79 and a["limit"] == 0.8 and a["plant"] == "Plant 1" and a["recoveredAt"] is None
-    assert len(sms.outbox) == 1 and sms.outbox[0][0] == "9000000001" and "CRITICAL" in sms.outbox[0][1]
+    assert len(sms.outbox) == 1 and sms.outbox[0][0] == "9000000001" and "power factor" in sms.outbox[0][1]
 
     push(anon, gateway, [reading("3", now + timedelta(seconds=5), kw=15, pf=0.78)])
     assert len(sms.outbox) == 1
 
 
-def test_warning_then_escalation_then_recovery(anon, owner_client, operator, gateway, machines, pf_threshold):
+def test_alert_raises_and_recovers_with_one_priority(anon, owner_client, operator, gateway, machines, pf_threshold):
     PhoneNumber.objects.create(owner=operator, digits="9000000001")
     t = timezone.now() - timedelta(minutes=1)
-    push(anon, gateway, [reading("1", t, pf=0.85)])
-    assert owner_client.get("/api/alerts").json()[0]["severity"] == "warning"
+    push(anon, gateway, [reading("1", t, pf=0.75)])
+    a = owner_client.get("/api/alerts").json()[0]
+    assert a["status"] == "active" and "severity" not in a
     assert len(sms.outbox) == 1
 
-    push(anon, gateway, [reading("1", t + timedelta(seconds=5), pf=0.75)])
-    assert owner_client.get("/api/alerts").json()[0]["severity"] == "critical"
-    assert len(sms.outbox) == 2
+    push(anon, gateway, [reading("1", t + timedelta(seconds=5), pf=0.6)])
+    assert len(sms.outbox) == 1  # getting worse does not text again
 
     push(anon, gateway, [reading("1", t + timedelta(seconds=10), pf=0.95)])
     a = owner_client.get("/api/alerts").json()[0]
     assert a["status"] == "recovered" and a["recoveredAt"] is not None
-    assert len(sms.outbox) == 2
+
+
+@pytest.mark.parametrize(
+    "param, limit, bad, good",
+    [
+        ("overVoltage", 440, {"voltage": 450}, {"voltage": 415}),
+        ("underVoltage", 380, {"voltage": 360}, {"voltage": 415}),
+        ("overCurrent", 40, {"kw": 20, "current": 45}, {"kw": 20, "current": 30}),
+        ("motorOverload", 100, {"kw": 30}, {"kw": 20}),
+        ("noPaddyRunning", 25, {"kw": 3}, {"kw": 18}),
+    ],
+)
+def test_each_alert_type_raises_then_recovers(anon, owner_client, operator, gateway, machines, param, limit, bad, good):
+    Threshold.objects.create(owner=operator, param=param, machine=None, limit=limit)
+    t = timezone.now() - timedelta(minutes=1)
+    push(anon, gateway, [reading("3", t, pf=0.95, **bad)])
+    alerts = owner_client.get("/api/alerts").json()
+    assert [(a["param"], a["status"], a["machineId"]) for a in alerts] == [(param, "active", "whitener-2")]
+    push(anon, gateway, [reading("3", t + timedelta(seconds=10), pf=0.95, **good)])
+    assert owner_client.get("/api/alerts").json()[0]["status"] == "recovered"
+
+
+def test_no_paddy_only_while_running_and_never_for_sortex(anon, owner_client, operator, gateway, machines):
+    Threshold.objects.create(owner=operator, param="noPaddyRunning", machine=None, limit=25)
+    Threshold.objects.create(owner=operator, param="overVoltage", machine=None, limit=440)
+    now = timezone.now()
+    push(anon, gateway, [reading("3", now, kw=0.0, pf=0), reading("4", now, kw=2, voltage=460)])
+    assert owner_client.get("/api/alerts").json() == []
 
 
 def test_off_machines_and_sortex_never_alert(anon, owner_client, gateway, machines, pf_threshold):
@@ -204,7 +231,7 @@ def test_machine_going_off_recovers_its_alert(anon, owner_client, gateway, machi
 
 
 def test_machine_specific_threshold_overrides_all(anon, owner_client, operator, gateway, machines, pf_threshold):
-    Threshold.objects.create(owner=operator, param="powerFactor", machine=machines["whitener-2"], warning=0.7, critical=0.6)
+    Threshold.objects.create(owner=operator, param="powerFactor", machine=machines["whitener-2"], limit=0.7)
     push(anon, gateway, [reading("3", timezone.now(), pf=0.75)])
     assert owner_client.get("/api/alerts").json() == []
 
@@ -213,9 +240,9 @@ def test_changing_thresholds_reevaluates_immediately(anon, owner_client, gateway
     push(anon, gateway, [reading("3", timezone.now(), pf=0.85)])
     assert owner_client.get("/api/alerts").json() == []
     with django_capture_on_commit_callbacks(execute=True):
-        r = owner_client.post("/api/thresholds", {"param": "powerFactor", "machineId": "all", "warning": 0.9, "critical": 0.8}, format="json")
+        r = owner_client.post("/api/thresholds", {"param": "powerFactor", "machineId": "all", "limit": 0.9}, format="json")
     assert r.status_code == 201
-    assert owner_client.get("/api/alerts").json()[0]["severity"] == "warning"
+    assert owner_client.get("/api/alerts").json()[0]["status"] == "active"
 
 
 def test_sms_cooldown_suppresses_flapping(anon, owner_client, operator, gateway, machines, pf_threshold):

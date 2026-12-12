@@ -4,3 +4,6 @@
 .rm .x-sr-only{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
 .rm svg{display:inline-block;max-width:none}
 .rm .banner{margin:10px var(--page-pad) 0}
+
+.rm .site-logo{display:block;height:46px;width:auto;max-width:100%;object-fit:contain}
+@media(max-width:600px){.rm .site-logo{height:38px}}

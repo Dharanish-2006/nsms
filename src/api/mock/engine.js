@@ -1,5 +1,6 @@
 import { ApiError } from "../client";
 import { sortAlerts } from "../../lib/alerts";
+import { PARAMS } from "../../lib/params";
 import { evaluate } from "./alertEngine";
 import { createInitial, MACHINES, PLANTS, tick } from "./sim";
 import { load, save } from "./storage";
@@ -10,7 +11,7 @@ const DETAILS_KEY = "rmm.mock.details";
 const RATING_KEY = "rmm.mock.ratings";
 
 const DEFAULT_THRESHOLDS = [
-  { id: "t1", param: "powerFactor", machineId: "all", warning: 0.9, critical: 0.8 },
+  { id: "t1", param: "powerFactor", machineId: "all", limit: 0.9 },
 ];
 const DEFAULT_PHONES = [
   { id: "p1", digits: "9000000001", label: "Primary contact" },
@@ -39,7 +40,7 @@ export function renamePlant(name, newName) {
   return { name: next };
 }
 export const getThresholds = () =>
-  load(TH_KEY, DEFAULT_THRESHOLDS).filter((t) => t.param === "powerFactor");
+  load(TH_KEY, DEFAULT_THRESHOLDS).filter((t) => t.param in PARAMS);
 export const setThresholds = (list) => save(TH_KEY, list);
 export const getPhones = () => load(PH_KEY, DEFAULT_PHONES);
 export const setPhones = (list) => save(PH_KEY, list);
@@ -58,6 +59,7 @@ function snapshot(m) {
     kvar: m.kvar,
     kva: m.kva,
     current: m.current,
+    voltage: 415,
     loadFactor: m.loadFactor,
     totalKwh: m.totalKwh,
     totalKvarh: m.totalKvarh,

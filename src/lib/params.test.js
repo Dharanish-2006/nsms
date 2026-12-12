@@ -27,20 +27,13 @@ describe("machine status", () => {
 });
 
 describe("alert ordering", () => {
-  const a = (key, status, severity, since, recoveredAt) => ({
-    key,
-    status,
-    severity,
-    since,
-    recoveredAt,
-  });
-  it("puts critical before warning, newest first, with recovered last", () => {
+  const a = (key, status, since, recoveredAt) => ({ key, status, since, recoveredAt });
+  it("lists active alerts newest first, then recovered ones", () => {
     const sorted = sortAlerts([
-      a("rec", "recovered", "critical", 1, 50),
-      a("warn-old", "active", "warning", 10),
-      a("crit-old", "active", "critical", 20),
-      a("crit-new", "active", "critical", 30),
+      a("rec", "recovered", 1, 50),
+      a("old", "active", 10),
+      a("new", "active", 30),
     ]).map((x) => x.key);
-    expect(sorted).toEqual(["crit-new", "crit-old", "warn-old", "rec"]);
+    expect(sorted).toEqual(["new", "old", "rec"]);
   });
 });

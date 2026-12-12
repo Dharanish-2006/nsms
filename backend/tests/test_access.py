@@ -62,7 +62,7 @@ def test_alerts_are_scoped_to_the_connected_owner(anon, operator, other_user, ga
     now = int(timezone.now().timestamp() * 1000)
     connect(operator, gateway)
     connect(other_user, second_gateway)
-    Threshold.objects.create(owner=other_user, param="powerFactor", machine=None, warning=0.9, critical=0.8)
+    Threshold.objects.create(owner=other_user, param="powerFactor", machine=None, limit=0.8)
     push(anon, gateway, [{"meterId": "3", "ts": now, "kw": 15, "pf": 0.7}])
     push(anon, second_gateway, [{"meterId": "1", "ts": now, "kw": 15, "pf": 0.7}])
     assert [a["machineId"] for a in client_for(operator).get("/api/alerts").json()] == ["whitener-2"]
@@ -87,19 +87,22 @@ def test_owner_edits_machine_name_rating_but_not_wiring(owner_client, gateway, m
 
 
 def test_threshold_validation_and_ownership(owner_client, other_user, machines):
-    ok = {"param": "powerFactor", "machineId": "all", "warning": 0.9, "critical": 0.8}
+    ok = {"param": "powerFactor", "machineId": "all", "limit": 0.8}
     assert owner_client.post("/api/thresholds", {"param": "powerFactor", "machineId": "all"}, format="json").status_code == 422
-    r = owner_client.post("/api/thresholds", {**ok, "warning": 0.8, "critical": 0.9}, format="json")
-    assert r.status_code == 422 and "critical" in r.json()["message"].lower()
-    assert owner_client.post("/api/thresholds", {**ok, "warning": 1.5}, format="json").status_code == 422
+    assert owner_client.post("/api/thresholds", {**ok, "limit": 1.5}, format="json").status_code == 422
+    assert owner_client.post("/api/thresholds", {**ok, "param": "overVoltage", "limit": 5000}, format="json").status_code == 422
+    assert owner_client.post("/api/thresholds", {**ok, "param": "noPaddyRunning", "limit": 150}, format="json").status_code == 422
     assert owner_client.post("/api/thresholds", {**ok, "machineId": "nope"}, format="json").status_code == 422
 
     created = owner_client.post("/api/thresholds", ok, format="json").json()
     assert owner_client.post("/api/thresholds", ok, format="json").status_code == 409
-    only_critical = {"param": "powerFactor", "machineId": "sheller-1", "warning": None, "critical": 0.7}
-    assert owner_client.post("/api/thresholds", only_critical, format="json").status_code == 201
-    r = owner_client.put(f"/api/thresholds/{created['id']}", {**ok, "warning": 0.95}, format="json")
-    assert r.status_code == 200 and r.json()["warning"] == 0.95
+    one_machine = {"param": "powerFactor", "machineId": "sheller-1", "limit": 0.7}
+    assert owner_client.post("/api/thresholds", one_machine, format="json").status_code == 201
+    r = owner_client.put(f"/api/thresholds/{created['id']}", {**ok, "limit": 0.85}, format="json")
+    assert r.status_code == 200 and r.json()["limit"] == 0.85
+    assert owner_client.post("/api/thresholds", {"param": "overCurrent", "machineId": "all", "limit": 60}, format="json").status_code == 201
+    assert "severity" not in str(owner_client.get("/api/thresholds").json())
+    owner_client.delete(f"/api/thresholds/{owner_client.get('/api/thresholds').json()[-1]['id']}")
 
     theirs = client_for(other_user)
     assert theirs.get("/api/thresholds").json() == []

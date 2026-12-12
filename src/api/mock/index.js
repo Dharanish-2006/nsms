@@ -42,7 +42,14 @@ const checkTarget = (channel, target) => {
   if (channel !== "email" && channel !== "phone")
     fail(422, "Unknown channel.", "validation");
 };
-const PARAMS = ["powerFactor"];
+const PARAMS = [
+  "powerFactor",
+  "overVoltage",
+  "underVoltage",
+  "overCurrent",
+  "motorOverload",
+  "noPaddyRunning",
+];
 
 let seeding = null;
 function ensureSeed() {
@@ -100,8 +107,8 @@ async function requireAdmin() {
 
 function checkThreshold(t) {
   if (!PARAMS.includes(t.param)) fail(422, "Unknown parameter.", "validation");
-  if (t.warning === null && t.critical === null)
-    fail(422, "Set at least a warning or a critical limit.", "validation");
+  if (!Number.isFinite(t.limit) || t.limit <= 0)
+    fail(422, "Enter a limit above 0.", "validation");
 }
 
 const adminApi = createAdminMock({

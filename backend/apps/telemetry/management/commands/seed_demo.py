@@ -67,7 +67,7 @@ class Command(BaseCommand):
                 ),
             )
         Threshold.objects.get_or_create(
-            owner=operator, param="powerFactor", machine=None, defaults={"warning": 0.9, "critical": 0.8}
+            owner=operator, param="powerFactor", machine=None, defaults={"limit": 0.9}
         )
         if not GatewayAssignment.objects.filter(gateway=gateway, status__in=["assigned", "connected"]).exists():
             now = timezone.now()

@@ -14,11 +14,30 @@ logger = logging.getLogger(__name__)
 _sms_pool = ThreadPoolExecutor(max_workers=2, thread_name_prefix="alert-sms")
 
 
+_WORDING = {
+    "powerFactor": ("power factor", "", "below"),
+    "overVoltage": ("voltage", " V", "above"),
+    "underVoltage": ("voltage", " V", "below"),
+    "overCurrent": ("current", " A", "above"),
+    "motorOverload": ("motor load", "%", "above"),
+    "noPaddyRunning": ("motor load", "%", "below"),
+}
+_TITLE = {
+    "powerFactor": "Low power factor",
+    "overVoltage": "Over voltage",
+    "underVoltage": "Under voltage",
+    "overCurrent": "Over current",
+    "motorOverload": "Motor overload",
+    "noPaddyRunning": "No paddy running",
+}
+
+
 def _message(alert):
-    label = {"powerFactor": "power factor"}.get(alert.param, alert.param)
+    what, unit, side = _WORDING.get(alert.param, (alert.param, "", "past"))
+    digits = 2 if alert.param == "powerFactor" else 1
     return (
-        f"{alert.severity.upper()} alert: {alert.machine.name} ({alert.machine.gateway.plant.name}) "
-        f"{label} is {alert.reading:.2f}, below the {alert.limit_value:.2f} limit."
+        f"ALERT - {_TITLE.get(alert.param, alert.param)}: {alert.machine.name} ({alert.machine.gateway.plant.name}) "
+        f"{what} is {alert.reading:.{digits}f}{unit}, {side} the {alert.limit_value:.{digits}f}{unit} limit."
     )
 
 

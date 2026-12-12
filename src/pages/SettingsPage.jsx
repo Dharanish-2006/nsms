@@ -1,5 +1,4 @@
-import { useEffect, useState } from "react";
-import { api } from "../api";
+import { useState } from "react";
 import { useAuth } from "../context/AuthContext";
 import { useData } from "../context/DataContext";
 import { fmtPhone } from "../lib/format";
@@ -480,94 +479,11 @@ function PhonePanel() {
   );
 }
 
-const FREQUENCIES = [
-  ["day", "Every day"],
-  ["week", "Every week"],
-  ["month", "Every month"],
-];
-
-function NotificationPanel() {
-  const [prefs, setPrefs] = useState(null);
-  const [error, setError] = useState("");
-  useEffect(() => {
-    let cancelled = false;
-    api.notifications
-      .get()
-      .then((n) => !cancelled && setPrefs(n))
-      .catch((err) => !cancelled && setError(err.message));
-    return () => {
-      cancelled = true;
-    };
-  }, []);
-  const update = async (patch) => {
-    const before = prefs;
-    setPrefs({ ...prefs, ...patch }); // optimistic; rolled back if the server refuses
-    try {
-      setPrefs(await api.notifications.save({ ...prefs, ...patch }));
-      setError("");
-    } catch (err) {
-      setPrefs(before);
-      setError(err.message);
-    }
-  };
-  return (
-    <section className="x-panel">
-      <h2>Notifications</h2>
-      <p className="panel-desc">Choose what is sent to you automatically.</p>
-      {prefs && (
-        <>
-          <label className="notify-row">
-            <span>
-              Alert messages
-              <small>Send alert messages to the saved phone numbers.</small>
-            </span>
-            <input
-              type="checkbox"
-              checked={prefs.alertsEnabled}
-              onChange={() => update({ alertsEnabled: !prefs.alertsEnabled })}
-            />
-          </label>
-          <label className="notify-row">
-            <span>
-              Automatic report
-              <small>Email the report on its own, without pressing a button.</small>
-            </span>
-            <input
-              type="checkbox"
-              checked={prefs.autoReports}
-              onChange={() => update({ autoReports: !prefs.autoReports })}
-            />
-          </label>
-          <label className="notify-row">
-            <span>Send report</span>
-            <select
-              value={prefs.reportFrequency}
-              disabled={!prefs.autoReports}
-              onChange={(e) => update({ reportFrequency: e.target.value })}
-            >
-              {FREQUENCIES.map(([v, l]) => (
-                <option key={v} value={v}>
-                  {l}
-                </option>
-              ))}
-            </select>
-          </label>
-        </>
-      )}
-      {error && (
-        <small className="form-note" role="alert">
-          {error}
-        </small>
-      )}
-    </section>
-  );
-}
-
-const parseLimit = (s) => (s.trim() === "" ? null : Number(s));
+const parseLimit = (s) => (s.trim() === "" ? NaN : Number(s));
 
 function ThresholdPanel() {
   const { thresholds, saveThreshold, removeThreshold, machines } = useData();
-  const blank = { param: "powerFactor", machineId: "all", warning: "", critical: "" };
+  const blank = { param: "powerFactor", machineId: "all", limit: "" };
   const [form, setForm] = useState(blank);
   const [editId, setEditId] = useState(null);
   const [error, setError] = useState("");
@@ -575,30 +491,15 @@ function ThresholdPanel() {
   const nameOf = (id) =>
     id === "all" ? "All machines" : (machines.find((m) => m.id === id)?.name ?? id);
   const submit = async () => {
-    const warning = parseLimit(form.warning);
-    const critical = parseLimit(form.critical);
-    if (
-      (warning !== null && !Number.isFinite(warning)) ||
-      (critical !== null && !Number.isFinite(critical))
-    )
-      return setError("Limits must be numbers.");
-    if (warning === null && critical === null)
-      return setError("Set at least a warning or a critical limit.");
-    if (warning !== null && critical !== null) {
-      const dir = PARAMS[form.param].dir;
-      if (dir === "below" && critical > warning)
-        return setError("For this parameter, critical must be lower than warning.");
-      if (dir === "above" && critical < warning)
-        return setError("For this parameter, critical must be higher than warning.");
-    }
+    const limit = parseLimit(form.limit);
+    if (!Number.isFinite(limit) || limit <= 0) return setError("Enter a limit above 0.");
     setBusy(true);
     try {
       await saveThreshold({
         id: editId ?? undefined,
         param: form.param,
         machineId: form.machineId,
-        warning,
-        critical,
+        limit,
       });
       setEditId(null);
       setForm(blank);
@@ -624,8 +525,7 @@ function ThresholdPanel() {
     setForm({
       param: t.param,
       machineId: t.machineId,
-      warning: t.warning === null ? "" : String(t.warning),
-      critical: t.critical === null ? "" : String(t.critical),
+      limit: String(t.limit),
     });
   };
   return (
@@ -662,30 +562,17 @@ function ThresholdPanel() {
             ))}
           </select>
         </label>
-        <div className="threshold-inline">
-          <label>
-            Warning below
-            <input
-              type="text"
-              inputMode="decimal"
-              placeholder="e.g. 0.90"
-              aria-label="Warning limit"
-              value={form.warning}
-              onChange={(e) => setForm({ ...form, warning: e.target.value })}
-            />
-          </label>
-          <label>
-            Critical below
-            <input
-              type="text"
-              inputMode="decimal"
-              placeholder="e.g. 0.80"
-              aria-label="Critical limit"
-              value={form.critical}
-              onChange={(e) => setForm({ ...form, critical: e.target.value })}
-            />
-          </label>
-        </div>
+        <label>
+          {PARAMS[form.param].dir === "above" ? "Alert when above" : "Alert when below"}
+          <input
+            type="text"
+            inputMode="decimal"
+            placeholder={PARAMS[form.param].hint}
+            aria-label="Limit"
+            value={form.limit}
+            onChange={(e) => setForm({ ...form, limit: e.target.value })}
+          />
+        </label>
         <button className="primary-btn" type="button" onClick={submit} disabled={busy}>
           {editId ? "Save changes" : "Add threshold"}
         </button>
@@ -720,8 +607,8 @@ function ThresholdPanel() {
                 {PARAMS[t.param].label} · {nameOf(t.machineId)}
               </strong>
               <span>
-                Warning {fmtParam(t.param, t.warning)} · Critical{" "}
-                {fmtParam(t.param, t.critical)}
+                {PARAMS[t.param].dir === "above" ? "Above" : "Below"}{" "}
+                {fmtParam(t.param, t.limit)}
               </span>
             </div>
             <div className="rule-actions">
@@ -757,7 +644,6 @@ export default function SettingsPage() {
         </div>
         <div className="stack">
           <PhonePanel />
-          <NotificationPanel />
           <ThresholdPanel />
           <section className="x-panel logout-card">
             <h2>Log out</h2>

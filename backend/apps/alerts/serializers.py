@@ -6,7 +6,15 @@ from apps.plants.access import accessible_machines
 
 from .models import NotificationSettings, PhoneNumber, Threshold
 
-RANGE_01 = {"powerFactor"}
+# Allowed (min, max) for each alert type's limit, with the wording used in the error.
+LIMIT_RANGES = {
+    "powerFactor": (0, 1, "Power factor limit must be above 0 and at most 1."),
+    "overVoltage": (1, 1000, "Voltage limit must be between 1 and 1000 V."),
+    "underVoltage": (1, 1000, "Voltage limit must be between 1 and 1000 V."),
+    "overCurrent": (0, 10000, "Current limit must be above 0 and at most 10000 A."),
+    "motorOverload": (1, 300, "Motor load limit must be between 1 and 300 %."),
+    "noPaddyRunning": (1, 100, "Motor load limit must be between 1 and 100 %."),
+}
 
 
 def alert_json(alert):
@@ -18,7 +26,6 @@ def alert_json(alert):
         "machineName": machine.name,
         "plant": machine.gateway.plant.name,
         "param": alert.param,
-        "severity": alert.severity,
         "status": alert.status,
         "reading": round(alert.reading, 3),
         "limit": alert.limit_value,
@@ -32,8 +39,7 @@ def threshold_json(t):
         "id": str(t.pk),
         "param": t.param,
         "machineId": t.machine_id or "all",
-        "warning": t.warning,
-        "critical": t.critical,
+        "limit": t.limit,
     }
 
 
@@ -44,30 +50,13 @@ def phone_json(p):
 class ThresholdSerializer(serializers.Serializer):
     param = serializers.ChoiceField(Threshold.Param.values)
     machineId = serializers.CharField(max_length=64, default="all")
-    warning = serializers.FloatField(allow_null=True, required=False, default=None)
-    critical = serializers.FloatField(allow_null=True, required=False, default=None)
+    limit = serializers.FloatField()
 
     def validate(self, attrs):
-        warning, critical, param = attrs["warning"], attrs["critical"], attrs["param"]
-        if warning is None and critical is None:
-            raise serializers.ValidationError("Set at least one limit.")
-        for name, value in (("warning", warning), ("critical", critical)):
-            if value is None:
-                continue
-            if value != value or abs(value) == float("inf"):
-                raise serializers.ValidationError({name: "Enter a number."})
-            if param in RANGE_01 and not 0 < value <= 1:
-                raise serializers.ValidationError({name: "Power factor limits are between 0 and 1."})
-        if warning is not None and critical is not None:
-            # Power factor is worse when LOWER, so critical must be at or below warning.
-            if param == "powerFactor" and critical > warning:
-                raise serializers.ValidationError(
-                    "The critical limit must be at or below the warning limit."
-                )
-            if param != "powerFactor" and critical < warning:
-                raise serializers.ValidationError(
-                    "The critical limit must be at or above the warning limit."
-                )
+        limit, param = attrs["limit"], attrs["param"]
+        low, high, message = LIMIT_RANGES[param]
+        if limit != limit or not low < limit <= high:
+            raise serializers.ValidationError({"limit": message})
 
         machine_id = attrs["machineId"]
         attrs["machine"] = None

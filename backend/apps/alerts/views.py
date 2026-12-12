@@ -29,9 +29,7 @@ def alerts_for(user, plant=None):
     if plant:
         machines = machines.filter(gateway__plant__name=plant)
     qs = Alert.objects.filter(machine__in=machines, threshold__owner=user).select_related("machine__gateway__plant")
-    active = qs.filter(status=Alert.Status.ACTIVE).annotate(
-        sev=Case(When(severity="critical", then=Value(0)), default=Value(1), output_field=IntegerField())
-    ).order_by("sev", "-since")
+    active = qs.filter(status=Alert.Status.ACTIVE).order_by("-since")
     recovered = qs.filter(status=Alert.Status.RECOVERED).order_by("-recovered_at")[:RECOVERED_KEPT]
     return [alert_json(a) for a in [*active, *recovered]]
 
@@ -64,7 +62,7 @@ class ThresholdListView(OwnerView):
         d = s.validated_data
         s.check_unique(d)
         t = Threshold.objects.create(
-            owner=request.user, param=d["param"], machine=d["machine"], warning=d["warning"], critical=d["critical"]
+            owner=request.user, param=d["param"], machine=d["machine"], limit=d["limit"]
         )
         _after_threshold_change(request.user)
         return Response(threshold_json(t), status=201)
@@ -78,7 +76,7 @@ class ThresholdDetailView(OwnerView):
         s.is_valid(raise_exception=True)
         d = s.validated_data
         s.check_unique(d, exclude_pk=t.pk)
-        t.param, t.machine, t.warning, t.critical = d["param"], d["machine"], d["warning"], d["critical"]
+        t.param, t.machine, t.limit = d["param"], d["machine"], d["limit"]
         t.save()
         _after_threshold_change(request.user)
         return Response(threshold_json(t))

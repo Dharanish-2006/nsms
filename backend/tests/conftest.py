@@ -127,7 +127,7 @@ def connect(user, gateway):
 
 @pytest.fixture
 def pf_threshold(db, operator):
-    return Threshold.objects.create(owner=operator, param="powerFactor", machine=None, warning=0.9, critical=0.8)
+    return Threshold.objects.create(owner=operator, param="powerFactor", machine=None, limit=0.8)
 
 
 def push(client, gateway, readings, key=None):

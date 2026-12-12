@@ -85,11 +85,7 @@ export default function AlertsPage() {
           {filtered.map((a) => {
             const recovered = a.status === "recovered";
             const at = recovered ? (a.recoveredAt ?? a.since) : a.since;
-            const cls = recovered
-              ? "x-alert-item is-off"
-              : a.severity === "critical"
-                ? "x-alert-item x-critical"
-                : "x-alert-item x-warning";
+            const cls = recovered ? "x-alert-item is-off" : "x-alert-item";
             const label = PARAMS[a.param]?.label ?? a.param;
             return (
               <article key={a.key} className={cls}>

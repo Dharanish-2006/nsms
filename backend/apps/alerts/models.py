@@ -8,12 +8,16 @@ from apps.plants.models import Machine
 class Threshold(models.Model):
     class Param(models.TextChoices):
         POWER_FACTOR = "powerFactor"
+        OVER_VOLTAGE = "overVoltage"
+        UNDER_VOLTAGE = "underVoltage"
+        OVER_CURRENT = "overCurrent"
+        MOTOR_OVERLOAD = "motorOverload"
+        NO_PADDY = "noPaddyRunning"
 
     owner = models.ForeignKey(settings.AUTH_USER_MODEL, null=True, on_delete=models.CASCADE, related_name="thresholds")
-    param = models.CharField(max_length=20, choices=Param.choices)
+    param = models.CharField(max_length=24, choices=Param.choices)
     machine = models.ForeignKey(Machine, null=True, blank=True, on_delete=models.CASCADE, related_name="thresholds")
-    warning = models.FloatField(null=True, blank=True)
-    critical = models.FloatField(null=True, blank=True)
+    limit = models.FloatField()
 
     def __str__(self):
         return f"{self.param} {self.machine_id or 'all'}"
@@ -32,25 +36,19 @@ class PhoneNumber(models.Model):
 
 
 class Alert(models.Model):
-    class Severity(models.TextChoices):
-        WARNING = "warning"
-        CRITICAL = "critical"
-
     class Status(models.TextChoices):
         ACTIVE = "active"
         RECOVERED = "recovered"
 
     threshold = models.ForeignKey(Threshold, on_delete=models.CASCADE, related_name="alerts")
     machine = models.ForeignKey(Machine, on_delete=models.CASCADE, related_name="alerts")
-    param = models.CharField(max_length=20)
-    severity = models.CharField(max_length=10, choices=Severity.choices)
+    param = models.CharField(max_length=24)
     status = models.CharField(max_length=10, choices=Status.choices, default=Status.ACTIVE)
     reading = models.FloatField()
     limit_value = models.FloatField()
     since = models.DateTimeField(default=timezone.now)
     recovered_at = models.DateTimeField(null=True, blank=True)
     notified_at = models.DateTimeField(null=True, blank=True)
-    notified_severity = models.CharField(max_length=10, blank=True)
 
     class Meta:
         constraints = [models.UniqueConstraint(fields=["threshold", "machine"], name="unique_alert_per_threshold_machine")]

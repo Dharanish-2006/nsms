@@ -16,8 +16,7 @@ const pfLimit = {
   id: "t1",
   param: "powerFactor",
   machineId: "all",
-  warning: 0.9,
-  critical: 0.8,
+  limit: 0.9,
 };
 
 describe("alert evaluation", () => {
@@ -25,14 +24,33 @@ describe("alert evaluation", () => {
     expect(evaluate([machine()], [pfLimit], new Map(), 2000).size).toBe(0);
   });
 
-  it("raises a warning, then escalates to critical, keeping the start time", () => {
-    const warn = evaluate([machine({ pf: 0.85 })], [pfLimit], new Map(), 2000);
-    const a1 = [...warn.values()][0];
-    expect(a1).toMatchObject({ severity: "warning", status: "active", since: 2000 });
+  it("raises an alert when a reading crosses its limit and keeps the start time", () => {
+    const first = evaluate([machine({ pf: 0.85 })], [pfLimit], new Map(), 2000);
+    const a1 = [...first.values()][0];
+    expect(a1).toMatchObject({ status: "active", since: 2000, limit: 0.9 });
+    expect(a1.severity).toBeUndefined();
 
-    const crit = evaluate([machine({ pf: 0.75 })], [pfLimit], warn, 3000);
-    const a2 = [...crit.values()][0];
-    expect(a2).toMatchObject({ severity: "critical", status: "active", since: 2000 });
+    const worse = evaluate([machine({ pf: 0.6 })], [pfLimit], first, 3000);
+    expect([...worse.values()][0]).toMatchObject({ status: "active", since: 2000 });
+  });
+
+  it.each([
+    ["overVoltage", 440, { voltage: 450 }, { voltage: 415 }],
+    ["underVoltage", 380, { voltage: 360 }, { voltage: 415 }],
+    ["overCurrent", 40, { current: 45 }, { current: 30 }],
+    ["motorOverload", 100, { kw: 30, ratedKw: 22 }, { kw: 15, ratedKw: 22 }],
+    ["noPaddyRunning", 25, { kw: 3, ratedKw: 22 }, { kw: 15, ratedKw: 22 }],
+  ])("%s raises and recovers", (param, limit, bad, good) => {
+    const th = { id: "t9", param, machineId: "all", limit };
+    const raised = evaluate([machine(bad)], [th], new Map(), 2000);
+    expect([...raised.values()][0]).toMatchObject({ param, status: "active" });
+    const after = evaluate([machine(good)], [th], raised, 3000);
+    expect([...after.values()][0]).toMatchObject({ status: "recovered" });
+  });
+
+  it("does not raise no-paddy or overload alerts while the machine is off", () => {
+    const th = { id: "t8", param: "noPaddyRunning", machineId: "all", limit: 25 };
+    expect(evaluate([machine({ on: false, kw: 0, ratedKw: 22 })], [th], new Map(), 2000).size).toBe(0);
   });
 
   it("marks an alert recovered once the reading returns to normal", () => {

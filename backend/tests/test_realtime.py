@@ -101,7 +101,7 @@ async def test_alert_is_pushed_live(operator, gateway, machines, pf_threshold):
     for _ in range(2):
         msg = await ws.receive_json_from(timeout=3)
         kinds[msg["type"]] = msg
-    assert kinds["alert"]["kind"] == "raised" and kinds["alert"]["alert"]["severity"] == "critical"
+    assert kinds["alert"]["kind"] == "raised"
     assert kinds["alert"]["alert"]["machineId"] == "whitener-2"
     await ws.disconnect()
 
