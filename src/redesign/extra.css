@@ -15,3 +15,7 @@
 .rm-settings .threshold-rule{flex-wrap:wrap}
 .rm-settings .threshold-rule>div:first-child{flex:1 1 180px;min-width:0}
 .rm-settings .threshold-rule>div:first-child span{display:block;margin-top:2px;text-align:left;font-size:12px}
+.rm-reports .verdict-chip{display:inline-block;margin-top:6px;padding:2px 8px;border-radius:999px;font-size:11px;font-weight:700;background:#e9ecf0;color:#4b5563}
+.rm-reports .verdict-chip.ok{background:#d6f3de;color:#166534}
+.rm-reports .verdict-chip.warn{background:#fdecbe;color:#854d0e}
+.rm-reports .verdict-chip.bad{background:#fed7d7;color:#991b1b}

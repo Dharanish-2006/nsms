@@ -1,11 +1,18 @@
 import { useState } from "react";
 import { useData } from "../context/DataContext";
 import { fmt, fmtRuntime, istDate, istDayKey } from "../lib/format";
-import { hasEnergyMetrics, hasPowerQuality, periodOf } from "../lib/machine";
+import {
+  hasEnergyMetrics,
+  hasPowerQuality,
+  periodOf,
+  rangeValue,
+  verdictOf,
+} from "../lib/machine";
 import { kwToHp, mechanicalOutput } from "../lib/motor";
 import { downloadReportPdf } from "../lib/reportPdf";
 import { hpText, machinePhoto } from "../redesign/photo";
 import "../redesign/reports.css";
+import "../redesign/extra.css";
 
 const RANGES = [
   { id: "today", label: "Today" },
@@ -42,7 +49,7 @@ function rangeSubline(range, now) {
   });
 }
 
-function Metric({ icon, label, value, unit }) {
+function Metric({ icon, label, value, unit, note }) {
   return (
     <div className="paired-metric">
       <div className="metric-head">
@@ -53,6 +60,7 @@ function Metric({ icon, label, value, unit }) {
         {value}
         {unit && <span className="metric-unit"> {unit}</span>}
       </div>
+      {note && <span className={`verdict-chip ${note.tone}`}>{note.label}</span>}
     </div>
   );
 }
@@ -70,6 +78,8 @@ export default function ReportsPage() {
   const load =
     motor && hp && hours > 0 ? mechanicalOutput(p.energyKwh / hours, hp) : null;
   const [rt, rtUnit] = splitRuntime(p?.runSec ?? m?.todaySec ?? 0);
+  const stdRange = p ? rangeValue(p) : null;
+  const verdict = p ? verdictOf(p.standard) : null;
   const subline = rangeSubline(range, lastUpdate);
   const pf = range === "yesterday" || range === "last7" ? p?.avgPf : m?.avgPfRun;
   const download = () =>
@@ -177,7 +187,7 @@ export default function ReportsPage() {
               <>
                 <article
                   className="x-metric metric-pair"
-                  aria-label="Energy used and average motor load"
+                  aria-label="Energy used and industrial standard"
                 >
                   <Metric
                     icon="ϟ"
@@ -186,11 +196,21 @@ export default function ReportsPage() {
                     unit={p ? "kWh" : ""}
                   />
                   <Metric
-                    icon="%"
-                    label="Average motor load"
-                    value={load ? Math.round(load.loadPct) : "N/A"}
-                    unit={load ? "%" : ""}
+                    icon="⚙"
+                    label="Industrial standard"
+                    value={stdRange ? stdRange.replace(" – ", "–") : "N/A"}
+                    unit={stdRange ? "kWh" : ""}
+                    note={verdict}
                   />
+                </article>
+                <article className="x-metric">
+                  <div className="metric-head">
+                    <span className="metric-icon">%</span>Average motor load
+                  </div>
+                  <div className="metric-value">
+                    {load ? Math.round(load.loadPct) : "N/A"}{" "}
+                    {load ? <span className="metric-unit">%</span> : null}
+                  </div>
                 </article>
                 {hasPowerQuality(m) && (
                   <article className="x-metric">
