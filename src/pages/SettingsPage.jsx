@@ -46,20 +46,26 @@ function PlantNamePanel() {
   return (
     <section className="x-panel plant-name-panel">
       <h2>Plant name</h2>
-      <p className="panel-desc">Choose a plant, then set its name.</p>
+      <p className="panel-desc">
+        {plants.length > 1 ? "Choose a plant, then set its name." : "Set your plant's name."}
+      </p>
       <div className="plant-name-form">
-        <label htmlFor="plant-name-plant">Plant</label>
-        <select
-          id="plant-name-plant"
-          value={target}
-          onChange={(e) => pick(e.target.value)}
-        >
-          {plants.map((p) => (
-            <option key={p} value={p}>
-              {p}
-            </option>
-          ))}
-        </select>
+        {plants.length > 1 && (
+          <>
+            <label htmlFor="plant-name-plant">Plant</label>
+            <select
+              id="plant-name-plant"
+              value={target}
+              onChange={(e) => pick(e.target.value)}
+            >
+              {plants.map((p) => (
+                <option key={p} value={p}>
+                  {p}
+                </option>
+              ))}
+            </select>
+          </>
+        )}
         <label htmlFor="plant-name">Plant name</label>
         <input
           id="plant-name"

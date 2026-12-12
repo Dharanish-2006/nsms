@@ -116,21 +116,25 @@ export default function DashboardPage() {
           </span>
           <span className="plant-name">{plant}</span>
         </div>
-        <label className="x-sr-only" htmlFor="plant-select">
-          Select plant
-        </label>
-        <select
-          className="x-plant-select"
-          id="plant-select"
-          value={plant}
-          onChange={(e) => setPlant(e.target.value)}
-        >
-          {plants.map((p) => (
-            <option key={p} value={p}>
-              {p}
-            </option>
-          ))}
-        </select>
+        {plants.length > 1 && (
+          <>
+            <label className="x-sr-only" htmlFor="plant-select">
+              Select plant
+            </label>
+            <select
+              className="x-plant-select"
+              id="plant-select"
+              value={plant}
+              onChange={(e) => setPlant(e.target.value)}
+            >
+              {plants.map((p) => (
+                <option key={p} value={p}>
+                  {p}
+                </option>
+              ))}
+            </select>
+          </>
+        )}
       </div>
       <div className="period-row">
         <div className="shift-status-row">
