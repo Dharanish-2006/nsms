@@ -1,3 +1,4 @@
+import { useState } from "react";
 import { Link, useParams } from "react-router-dom";
 import { api } from "../../api";
 import { MachineName } from "../../components/MachineName";
@@ -5,6 +6,52 @@ import { MotorRating } from "../../components/MotorRating";
 import { ErrorPanel, PageLoader } from "../../components/PageState";
 import { useLoad } from "./useLoad";
 import { Pill, Table, when } from "./ui";
+
+function PlantEditor({ gateway, onSaved }) {
+  const [name, setName] = useState(gateway.plant);
+  const [msg, setMsg] = useState(null);
+  const [busy, setBusy] = useState(false);
+  const save = async () => {
+    setBusy(true);
+    setMsg(null);
+    try {
+      await api.admin.setGatewayPlant(gateway.id, name);
+      setMsg({ ok: true, text: "Plant saved." });
+      onSaved();
+    } catch (err) {
+      setMsg({ ok: false, text: err.message });
+    } finally {
+      setBusy(false);
+    }
+  };
+  return (
+    <section className="adm-card">
+      <h2>Plant</h2>
+      <p className="adm-note">
+        The mill this gateway belongs to. Give two gateways of one owner the same plant name to
+        show them as one mill, or different names to keep the mills separate (the owner then
+        switches between them on the dashboard).
+      </p>
+      <div className="adm-field">
+        <input
+          aria-label="Plant name"
+          value={name}
+          maxLength={100}
+          onChange={(e) => setName(e.target.value)}
+        />
+        <button
+          className="adm-btn"
+          type="button"
+          onClick={save}
+          disabled={busy || !name.trim() || name.trim() === gateway.plant}
+        >
+          Save plant
+        </button>
+      </div>
+      {msg && <p role="status" className={msg.ok ? "adm-ok" : "adm-error"}>{msg.text}</p>}
+    </section>
+  );
+}
 
 export default function AdminGatewayDetail() {
   const { id } = useParams();
@@ -36,6 +83,7 @@ export default function AdminGatewayDetail() {
         on the meter). You and the plant owner can both rename a meter, set its type and
         change its motor HP. Readings are never shown here.
       </p>
+      <PlantEditor key={g.plant} gateway={g} onSaved={reload} />
       <section className="adm-card">
         <Table
           head={["Meter ID", "Name and type", "Motor", "Last data"]}

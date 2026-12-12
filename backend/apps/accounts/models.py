@@ -98,6 +98,7 @@ class AdminAuditLog(models.Model):
         GATEWAY_CONNECTED = "gateway_connected"
         GATEWAY_DISCONNECTED = "gateway_disconnected"
         MACHINE_CONFIGURED = "machine_configured"
+        GATEWAY_PLANT_SET = "gateway_plant_set"
 
     admin = models.ForeignKey(
         settings.AUTH_USER_MODEL, null=True, on_delete=models.SET_NULL, related_name="audit_entries"

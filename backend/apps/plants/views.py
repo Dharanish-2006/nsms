@@ -10,7 +10,7 @@ from rest_framework.views import APIView
 from apps.common.errors import ApiError
 from apps.common.permissions import IsPlantOwner
 
-from .access import accessible_plants
+from .access import accessible_gateways, accessible_plants
 from .models import Plant
 from .services import register_unverified
 
@@ -48,8 +48,15 @@ class PlantRenameView(APIView):
         if new != plant.name:
             if Plant.objects.filter(name__iexact=new).exclude(pk=plant.pk).exists():
                 raise ApiError("A plant with this name already exists.", 409, "plant_name_taken")
-            plant.name = new
-            plant.save(update_fields=["name"])
+            mine = accessible_gateways(request.user).filter(plant=plant)
+            if plant.gateways.exclude(pk__in=mine.values("pk")).exists():
+                # The plant is shared with someone else's gateway: give this owner a plant of
+                # their own instead of renaming it for everybody.
+                plant = Plant.objects.create(name=new)
+                mine.update(plant=plant)
+            else:
+                plant.name = new
+                plant.save(update_fields=["name"])
         return Response({"name": plant.name})
 
 

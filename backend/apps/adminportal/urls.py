@@ -9,6 +9,7 @@ urlpatterns = [
     path("admin-portal/users/<int:pk>/reject", views.UserRejectView.as_view()),
     path("admin-portal/gateways", views.GatewayListView.as_view()),
     path("admin-portal/gateways/<uuid:pk>/rotate-key", views.GatewayRotateKeyView.as_view()),
+    path("admin-portal/gateways/<uuid:pk>/plant", views.GatewayPlantView.as_view()),
     path("admin-portal/gateways/<uuid:pk>/machines", views.GatewayMachinesView.as_view()),
     path("admin-portal/machines/<slug:pk>", views.MachineEditView.as_view()),
     path("admin-portal/assignments", views.AssignmentListView.as_view()),

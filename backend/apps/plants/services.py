@@ -96,6 +96,18 @@ def ensure_verified(gateway):
     return gateway.verified
 
 
+def unique_plant_name(base):
+    """Every mill gets its own plant; add a number when the name is taken (case-insensitive)."""
+    from .models import Plant
+
+    base = " ".join(base.split())[:90] or "Plant"
+    name, n = base, 1
+    while Plant.objects.filter(name__iexact=name).exists():
+        n += 1
+        name = f"{base} {n}"
+    return name
+
+
 def register_unverified(serial, name=""):
     from django.conf import settings
 
@@ -104,8 +116,9 @@ def register_unverified(serial, name=""):
     gateway = Gateway.objects.filter(serial_number__iexact=serial).first()
     if gateway is not None:
         return gateway, False
-    plant, _ = Plant.objects.get_or_create(name=settings.DEFAULT_PLANT_NAME)
-    gateway = Gateway(name=(name or "").strip() or serial, plant=plant, serial_number=serial, verified=True)
+    label = (name or "").strip() or serial
+    plant = Plant.objects.create(name=unique_plant_name(label or settings.DEFAULT_PLANT_NAME))
+    gateway = Gateway(name=label, plant=plant, serial_number=serial, verified=True)
     try:
         with transaction.atomic():
             gateway.save()

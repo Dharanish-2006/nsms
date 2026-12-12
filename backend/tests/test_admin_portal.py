@@ -321,3 +321,39 @@ def test_earlier_unverified_gateway_is_verified_by_its_next_message(anon):
 def test_disabled_gateway_stays_blocked(anon, gateway):
     Gateway.objects.filter(pk=gateway.pk).update(enabled=False)
     assert push(anon, gateway, [{"meterId": "1", "kw": 1}]).status_code == 403
+
+
+def test_each_new_gateway_gets_its_own_plant(anon, settings):
+    from apps.plants.models import Gateway
+
+    settings.GATEWAY_PROVISION_KEY = "fleet-secret"
+    for serial, name in (("SER-0001", "North Mill"), ("SER-0002", "North Mill"), ("SER-0003", "")):
+        r = anon.post("/api/gateways/provision", {"serial": serial, "name": name}, format="json", HTTP_X_PROVISION_KEY="fleet-secret")
+        assert r.status_code == 201
+    plants = sorted(Gateway.objects.values_list("plant__name", flat=True))
+    assert plants == ["North Mill", "North Mill 2", "SER-0003"]
+
+
+def test_admin_can_put_gateways_in_one_plant_or_separate_ones(admin_client, gateway, second_gateway):
+    r = admin_client.put(f"/api/admin-portal/gateways/{gateway.pk}/plant", {"name": "Ram Mill"}, format="json")
+    assert r.status_code == 200 and r.json()["plant"] == "Ram Mill"
+    # same name again joins the existing plant (case-insensitive)
+    admin_client.put(f"/api/admin-portal/gateways/{second_gateway.pk}/plant", {"name": "ram mill"}, format="json")
+    gateway.refresh_from_db(), second_gateway.refresh_from_db()
+    assert gateway.plant_id == second_gateway.plant_id
+    assert admin_client.put(f"/api/admin-portal/gateways/{gateway.pk}/plant", {"name": "   "}, format="json").status_code == 422
+
+
+def test_owner_rename_does_not_rename_a_plant_shared_with_another_owner(operator, other_user, gateway, second_gateway):
+    from apps.plants.models import Plant
+    from .conftest import client_for, connect
+
+    connect(operator, gateway)
+    connect(other_user, second_gateway)
+    assert gateway.plant_id == second_gateway.plant_id
+    r = client_for(operator).post("/api/plants/rename", {"name": gateway.plant.name, "newName": "Asha Mill"}, format="json")
+    assert r.status_code == 200
+    gateway.refresh_from_db(), second_gateway.refresh_from_db()
+    assert gateway.plant.name == "Asha Mill"
+    assert second_gateway.plant.name != "Asha Mill"
+    assert Plant.objects.filter(name="Asha Mill").count() == 1

@@ -13,7 +13,7 @@ from apps.common.realtime import notify_user_access_changed
 from apps.common.timeutil import to_ms
 from apps.enquiries.models import Enquiry
 from apps.plants import services
-from apps.plants.models import LIVE_STATUSES, Gateway, GatewayAssignment, Machine
+from apps.plants.models import LIVE_STATUSES, Gateway, GatewayAssignment, Machine, Plant
 from apps.telemetry.publish import publish_machine_change
 from apps.telemetry.views import MachineEditSerializer, apply_machine_edit
 
@@ -59,6 +59,7 @@ def gateway_row(g, live=None, api_key=None):
         "assignedTo": _person(live.user) if live else None,
         "connection": live.status if live else None,
         "machineCount": g.machines.count(),
+        "plant": g.plant.name,
     }
     if api_key:
         data["apiKey"] = api_key
@@ -183,6 +184,38 @@ class GatewayListView(AdminView):
         if availability in ("available", "assigned"):
             rows = [r for r in rows if r["availability"] == availability]
         return Response(rows)
+
+
+class GatewayPlantSerializer(serializers.Serializer):
+    name = serializers.CharField(max_length=100, trim_whitespace=True)
+
+
+class GatewayPlantView(AdminView):
+    """Put a gateway in a plant (created if new). Two gateways of one owner share a plant
+    to appear as one mill; give each its own plant to keep the mills separate."""
+
+    @transaction.atomic
+    def put(self, request, pk):
+        gateway = get_object_or_404(Gateway.objects.select_for_update().select_related("plant"), pk=pk)
+        s = GatewayPlantSerializer(data=request.data)
+        s.is_valid(raise_exception=True)
+        name = " ".join(s.validated_data["name"].split())
+        if not name:
+            raise ApiError("Enter a plant name.", 422, "validation")
+        plant = Plant.objects.filter(name__iexact=name).first() or Plant.objects.create(name=name)
+        if plant.pk != gateway.plant_id:
+            old = gateway.plant
+            gateway.plant = plant
+            gateway.save(update_fields=["plant"])
+            if not old.gateways.exists():
+                old.delete()
+            AdminAuditLog.record(
+                request.user, AdminAuditLog.Action.GATEWAY_PLANT_SET, "gateway", gateway.pk, f"{old.name} -> {plant.name}"
+            )
+            live = _live_by_gateway().get(gateway.pk)
+            if live:
+                transaction.on_commit(lambda: notify_user_access_changed(live.user_id))
+        return Response(gateway_row(gateway, _live_by_gateway().get(gateway.pk)))
 
 
 class GatewayRotateKeyView(AdminView):

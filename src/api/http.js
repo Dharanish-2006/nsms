@@ -66,6 +66,11 @@ export const httpApi = {
         method: "POST",
         body: { remarks },
       }),
+    setGatewayPlant: (id, name) =>
+      request(`/admin-portal/gateways/${enc(id)}/plant`, {
+        method: "PUT",
+        body: { name },
+      }),
     assignments: (query) => request("/admin-portal/assignments", { query }),
     assign: (userId, gatewayId, remarks) =>
       request("/admin-portal/assignments", {
