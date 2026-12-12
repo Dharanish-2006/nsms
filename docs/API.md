@@ -57,7 +57,8 @@ Served by the Admin Portal; plant owners get a 403.
 | GET    | `/machines/usage?plant=&range=day\|week\|month` | `{ consumedKwh, actualKwh }` plant totals for the last 7 / 30 days (the dashboard computes "last day" from `hourlyKwh`) |
 | GET    | `/machines/:id/summary?hours=12\|24\|168\|720`  | `{ hours, kwh, runKwh, runSeconds, avgLoadFactor, avgPf }` for one machine over the window (hourly reports)             |
 | GET    | `/machines/:id/trend?hours=6`                   | `[{ t, pf, current, kw }]`, oldest first                                                                                |
-| GET    | `/alerts?plant=Plant 1`                         | `[alert]`, active first (critical, then newest), then recovered (newest first)                                          |
+| GET    | `/alerts?plant=Plant 1`                         | `[alert]`, active first (newest first), then recovered (newest first). All alerts have the same priority                |
+| POST   | `/plants/rename`                                | body `{ name, newName }` renames one of the caller's plants. See "Plant names" below                                    |
 
 The app calls `/machines` and `/alerts` every `VITE_POLL_INTERVAL_MS` (5 s).
 Keep them fast. It backs off automatically when they fail.
@@ -83,6 +84,7 @@ edits horsepower and converts at 1 HP = 0.7457 kW, so `ratedKw` stays the stored
   "kva": 28.1,
   "kvar": 10.4,
   "current": 39.1,
+  "voltage": 230.4,
   "loadFactor": 72.5,
   "totalKwh": 41250.4,
   "totalKvarh": 24337.7,
@@ -99,7 +101,7 @@ edits horsepower and converts at 1 HP = 0.7457 kW, so `ratedKw` stays the stored
 }
 ```
 
-- `type` is one of `sheller | whitener | sortex`; it picks the picture. Machines of type `sortex` have no power factor or production output: the UI hides them and the backend must not raise power factor alerts for them.
+- `type` is one of `sheller | whitener | sortex`; it picks the picture. Machines of type `sortex` have no power factor or production output: the UI hides them and the backend must not raise any alert for them.
 - `serverTime` is the server's clock. The UI compares it with `updatedAt` to decide
   whether a machine is "unknown" (no data for 2 minutes), so it never relies on the
   viewer's clock.
@@ -115,24 +117,39 @@ edits horsepower and converts at 1 HP = 0.7457 kW, so `ratedKw` stays the stored
   "machineId": "whitener-2",
   "machineName": "Whitener 2",
   "plant": "Plant 1",
-  "param": "powerFactor",
-  "severity": "critical",
+  "param": "overCurrent",
   "status": "active",
-  "reading": 0.79,
-  "limit": 0.8,
+  "reading": 12.4,
+  "limit": 10,
   "since": 1762319000000,
   "recoveredAt": null
 }
 ```
 
-`param`: `powerFactor`.
-`severity`: `critical | warning`. `status`: `active | recovered`.
-`key` must be stable for the same threshold and machine.
+`status`: `active | recovered`. `key` must be stable for the same threshold and machine.
+There is no severity: every alert has the same priority.
 
-Alerts are evaluated **by the backend** (so they fire even when nobody has the page
-open, and so SMS can be sent to the phone numbers below). The rules:
-power factor alerts when **below** its limit and is skipped while a machine is
-off. Critical wins over warning.
+`param` (one limit each; `dir` says which side of the limit raises the alert):
+
+| `param`          | Alert name       | dir   | Reading used                    | Default limit | Only while the machine is ON |
+| ---------------- | ---------------- | ----- | ------------------------------- | ------------- | ---------------------------- |
+| `overVoltage`    | Over Voltage     | above | voltage (V)                     | 250 V         | no                           |
+| `underVoltage`   | Under Voltage    | below | voltage (V)                     | 200 V         | no                           |
+| `overCurrent`    | Over Current     | above | current (A)                     | 10 A          | yes                          |
+| `motorOverload`  | Motor Overload   | above | motor load (%)                  | 100 %         | yes                          |
+| `noPaddyRunning` | No Paddy Running | below | motor load (%)                  | 30 %          | yes                          |
+| `powerFactor`    | Low power factor | below | power factor (kept, no default) | none          | yes                          |
+
+Motor load % = output HP / rated HP x 100, where output HP = kW x efficiency / 0.746 and
+efficiency is 0.80 up to 5 HP, 0.85 up to 15 HP and 0.90 up to 50 HP (N/A outside 1-50 HP or
+when no rating is set). Colour sortex machines never raise alerts.
+
+Alerts are evaluated **by the backend** on every reading (so they fire even when nobody has the
+page open, and so SMS can be sent to the phone numbers below; SMS stays available but is not
+in use). An alert recovers on its own when the reading is back inside its limit. Alerts are only
+re-checked when data arrives, so if a gateway goes offline an active alert stays active with its
+last reading. The UI shows such an alert as "No data since HH:MM" (machine `updatedAt` older than
+2 minutes) and the normal re-check happens as soon as data returns.
 
 ## Thresholds and phone numbers
 
@@ -149,9 +166,15 @@ Per owner: each plant owner manages their own thresholds and SMS numbers and see
 | PUT    | `/phones/:id`     | phone                  | 200             |
 | DELETE | `/phones/:id`     |                        | 204             |
 
-`threshold`: `{ id, param, machineId: "all" | "<machine id>", warning: number | null, critical: number | null }`
-Validate on the server: at least one limit set; for `powerFactor` critical ≤ warning;
-for the others critical ≥ warning.
+`threshold`: `{ id, param, machineId: "all" | "<machine id>", limit: number }`. One limit per
+alert type. A threshold for one machine overrides the "all machines" one for that machine.
+Validation (422): `powerFactor` above 0 and at most 1; `overVoltage` / `underVoltage` 1-1000;
+`overCurrent` above 0 and at most 10000; `motorOverload` 1-300; `noPaddyRunning` 1-100.
+Duplicate `param` + machine is 409.
+
+Every owner starts with the five default limits in the table above, created automatically for all
+machines the first time the owner's data arrives or the owner opens thresholds. Owners can edit
+or delete them; a deleted default is not re-created.
 
 ## Notification settings
 
@@ -160,9 +183,29 @@ for the others critical ≥ warning.
 | GET    | `/settings/notifications` |               | `notifications` (own) |
 | PUT    | `/settings/notifications` | notifications | 200 `notifications`   |
 
-`notifications`: `{ alertsEnabled: boolean, autoReports: boolean, reportFrequency: "day" | "week" | "month" }`. When
-`alertsEnabled` is false the backend must not send alert messages; when
-`autoReports` is true it sends the report automatically every `reportFrequency`.
+`notifications`: `{ alertsEnabled: boolean, autoReports: boolean, reportFrequency: "day" | "week" | "month" }`.
+When `alertsEnabled` is false the backend must not send alert messages. The Settings screen no
+longer shows these options. `autoReports` and `reportFrequency` are kept for compatibility but
+**ignored**: see "Monthly report e-mail" below.
+
+## Monthly report e-mail
+
+No opt-in. From the 1st of every month (after `AUTO_REPORT_HOUR`, default 06:00 IST) every active
+mill owner with an e-mail address and data gets last month's report: on 1 December, November's.
+Month boundaries are production days (06:00 to 06:00), the same as the dashboard. The e-mail
+carries `rice-mill-report-YYYY-MM.pdf` (mill name, date, and a Metric / Reading table per
+machine: running time, energy used, industrial standard, average power factor, motor load) and a
+CSV with the same month. Each owner is sent a month once (`last_report_key`); a run on a later day
+catches up a missed 1st, and a failed send is retried. Owners with no data that month get nothing.
+It is sent by `run_maintenance` (the worker container).
+
+## Plant names
+
+Every new gateway gets its own plant, named after the gateway (or its serial number), made unique
+by adding a number when the name is taken. `POST /plants/rename` `{ name, newName }`: 422 blank,
+409 name already used (case-insensitive), 404 plant not visible to the caller. If the plant is
+shared with a gateway that belongs to someone else, the caller's gateways move to a new plant
+with `newName` and the shared plant keeps its name; otherwise the plant is renamed in place.
 
 `phone`: `{ id, digits: "9000000001", label }`. `digits` is exactly 10 digits
 (Indian mobile, no country code). Reject duplicates with 409.
@@ -184,6 +227,9 @@ fix the data (do not retry), `5xx` / network errors mean retry (duplicates are i
 `PUT /admin-portal/machines/:id` (admin sets `name`, `type` and `ratedKw`; 409 `name_in_use`),
 `POST /admin-portal/gateways/:id/rotate-key` (the key is returned once, never again),
 `GET/POST /admin-portal/assignments`, and `POST /admin-portal/assignments/:id/connect|disconnect`.
+`PUT /admin-portal/gateways/:id/plant` `{ name }` puts a gateway in a plant (created if new, matched
+case-insensitively; blank is 422); gateways of one owner that share a plant show as one mill, otherwise
+the owner switches between plants with the dashboard dropdown. Gateway rows include `plant`.
 A gateway is approved by its first message; there is no verify step. Owners see only the machines,
 plants and alerts of gateways connected to them, and rename a machine or change its motor rating with `PUT /machines/:id`.
 

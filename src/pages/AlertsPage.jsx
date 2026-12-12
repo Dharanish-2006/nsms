@@ -1,11 +1,12 @@
 import { useMemo, useState } from "react";
 import { useData } from "../context/DataContext";
 import { istHm12, istMonthDay } from "../lib/format";
+import { statusOf } from "../lib/status";
 import { PARAMS, fmtParam } from "../lib/params";
 import "../redesign/alerts.css";
 
 export default function AlertsPage() {
-  const { alerts, machines } = useData();
+  const { alerts, machines, lastUpdate } = useData();
   const [machineF, setMachineF] = useState("all");
   const [statusF, setStatusF] = useState("active");
 
@@ -85,7 +86,14 @@ export default function AlertsPage() {
           {filtered.map((a) => {
             const recovered = a.status === "recovered";
             const at = recovered ? (a.recoveredAt ?? a.since) : a.since;
-            const cls = recovered ? "x-alert-item is-off" : "x-alert-item";
+            // No fresh data (gateway offline): the alert can't be confirmed, so say so instead of
+            // presenting an old reading as live.
+            const machine = machines.find((m) => m.id === a.machineId);
+            const noData =
+              !recovered && machine && lastUpdate
+                ? statusOf(machine, lastUpdate) === "unknown"
+                : false;
+            const cls = recovered || noData ? "x-alert-item is-off" : "x-alert-item";
             const label = PARAMS[a.param]?.label ?? a.param;
             return (
               <article key={a.key} className={cls}>
@@ -110,6 +118,16 @@ export default function AlertsPage() {
                     <dt>Reading</dt>
                     <dd>{fmtParam(a.param, a.reading)}</dd>
                   </div>
+                  {noData && (
+                    <div>
+                      <dt>Status</dt>
+                      <dd>
+                        No data since {istHm12(machine.updatedAt)} - the last reading is
+                        shown. This clears when data returns and the reading is back
+                        within its limit.
+                      </dd>
+                    </div>
+                  )}
                 </dl>
               </article>
             );

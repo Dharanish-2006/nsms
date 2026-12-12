@@ -2,13 +2,16 @@ import csv
 import io
 import logging
 from dataclasses import dataclass
-from datetime import date, datetime, time, timedelta
+from datetime import date, datetime, timedelta
 
 from django.conf import settings
 from django.core.mail import EmailMessage
 from django.utils import timezone
 
+from apps.accounts.models import User
+from apps.common.timeutil import day_start_at
 from apps.plants.access import accessible_machines
+from apps.telemetry import metrics
 from apps.telemetry.reports import owner_report_rows
 
 from .models import NotificationSettings
@@ -30,7 +33,8 @@ class Period:
 
 
 def _midnight(day):
-    return timezone.make_aware(datetime.combine(day, time.min))
+    """Start of the production day (06:00), so e-mailed figures match the dashboard and the PDF."""
+    return day_start_at(day)
 
 
 def _period_for(freq, first_day, last_day):
@@ -84,6 +88,76 @@ def build_csv(rows):
     return out.getvalue()
 
 
+def _hm(seconds):
+    h, m = divmod(int(seconds) // 60, 60)
+    return f"{h} hrs {m} mins"
+
+
+def report_lines(machine, row):
+    """The Metric / Reading rows for one machine (same figures as the Reports page PDF)."""
+    hours = row["runSeconds"] / 3600
+    lines = [("Running time", _hm(row["runSeconds"]))]
+    if machine.type == "sortex":
+        return lines
+    lines.append(("Energy used", f"{row['runKwh']:.1f} kWh"))
+    if machine.rated_kw and hours > 0:
+        low, high = (kw * hours for kw in metrics.expected_power_range(machine.rated_kw))
+        verdict = "Below range" if row["runKwh"] < low else "Above range" if row["runKwh"] > high else "Within range"
+        lines.append(("Industrial standard", f"{low:.1f} - {high:.1f} kWh ({verdict})"))
+    elif machine.rated_kw:
+        lines.append(("Industrial standard", "No run"))
+    lines.append(("Average power factor", "N/A" if row["avgPf"] is None else f"{row['avgPf']:.2f}"))
+    load = None
+    if hours > 0:
+        from .engine import motor_load_pct
+
+        load = motor_load_pct(row["runKwh"] / hours, machine.rated_kw)
+    lines.append(("Motor load", "N/A" if load is None else f"{load:.0f} %"))
+    return lines
+
+
+def build_pdf(machines, rows, period):
+    """One PDF: mill name centred, date top right, a Metric / Reading table per machine."""
+    from reportlab.lib import colors
+    from reportlab.lib.pagesizes import A4
+    from reportlab.lib.styles import ParagraphStyle
+    from reportlab.lib.units import mm
+    from reportlab.platypus import Paragraph, SimpleDocTemplate, Spacer, Table, TableStyle
+
+    out = io.BytesIO()
+    doc = SimpleDocTemplate(out, pagesize=A4, leftMargin=18 * mm, rightMargin=18 * mm, topMargin=16 * mm, bottomMargin=16 * mm)
+    green = colors.HexColor("#166534")
+    title = ParagraphStyle("t", fontName="Helvetica-Bold", fontSize=22, leading=28, alignment=1, textColor=green, spaceBefore=6, spaceAfter=4)
+    sub = ParagraphStyle("s", fontName="Helvetica", fontSize=12, leading=16, alignment=1, spaceAfter=10)
+    date_st = ParagraphStyle("d", fontName="Helvetica-Bold", fontSize=10, alignment=2)
+    name_st = ParagraphStyle("n", fontName="Helvetica-Bold", fontSize=13, spaceBefore=12, spaceAfter=5)
+    mill = ", ".join(sorted({m.gateway.plant.name for m in machines})) or "Rice mill"
+    story = [
+        Paragraph(timezone.localdate().strftime("%d %b %Y"), date_st),
+        Paragraph(mill.upper(), title),
+        Paragraph(f"Monthly report - {period.label}", sub),
+    ]
+    for machine, row in zip(machines, rows):
+        data = [["Metric", "Reading"], *report_lines(machine, row)]
+        table = Table(data, colWidths=[62 * mm, 112 * mm])
+        table.setStyle(
+            TableStyle(
+                [
+                    ("FONTNAME", (0, 0), (-1, 0), "Helvetica-Bold"),
+                    ("BACKGROUND", (0, 0), (-1, 0), colors.HexColor("#dcf0d6")),
+                    ("FONTSIZE", (0, 0), (-1, -1), 10.5),
+                    ("GRID", (0, 0), (-1, -1), 0.4, colors.HexColor("#dee2e6")),
+                    ("TOPPADDING", (0, 0), (-1, -1), 6),
+                    ("BOTTOMPADDING", (0, 0), (-1, -1), 6),
+                ]
+            )
+        )
+        story += [Paragraph(machine.name, name_st), table]
+    story.append(Spacer(1, 6 * mm))
+    doc.build(story)
+    return out.getvalue()
+
+
 def send_report(owner, period):
     machines = list(accessible_machines(owner))
     rows = owner_report_rows(owner, period.start, period.end, machines)
@@ -91,35 +165,39 @@ def send_report(owner, period):
     body = (
         f"Hello {owner.full_name or owner.username},\n\n"
         f"Your Rice Mill Monitor report for {period.label} is attached.\n"
-        f"Total energy used: {total} kWh across {len(rows)} machine(s).\n\n"
-        "You can switch automatic reports off in Settings."
+        f"Total energy used: {total} kWh across {len(rows)} machine(s).\n"
     )
     message = EmailMessage(f"Rice Mill report: {period.label}", body, None, [owner.email])
+    message.attach(f"rice-mill-report-{period.key}.pdf", build_pdf(machines, rows, period), "application/pdf")
     message.attach(f"rice-mill-report-{period.key}.csv", build_csv(rows), "text/csv")
     message.send()
     return total
 
 
 def send_due_reports(now=None, ignore_hour=False, only_user=None):
+    """Every mill owner gets last month's report by e-mail from the 1st of the month. There is
+    no opt-in. A run that finds the report already sent (or missed on the 1st) is safe to repeat."""
     now = timezone.localtime(now or timezone.now())
     if not ignore_hour and now.hour < settings.AUTO_REPORT_HOUR:
         return 0
+    period = last_finished_period("month", now.date())
     sent = 0
-    qs = NotificationSettings.objects.filter(auto_reports=True, owner__is_active=True, owner__status="active", owner__role="user")
+    owners = User.objects.filter(is_active=True, status="active", role="user").exclude(email="")
     if only_user is not None:
-        qs = qs.filter(owner=only_user)
-    for prefs in qs.select_related("owner"):
-        owner = prefs.owner
-        period = last_finished_period(prefs.report_frequency, now.date())
-        if prefs.last_report_key == period.key or not owner.email:
+        owners = owners.filter(pk=only_user.pk)
+    for owner in owners:
+        prefs, _ = NotificationSettings.objects.get_or_create(owner=owner)
+        if prefs.last_report_key == period.key:
             continue
-        if not accessible_machines(owner).exists():
+        machines = list(accessible_machines(owner))
+        rows = owner_report_rows(owner, period.start, period.end, machines) if machines else []
+        if not any(r["samples"] for r in rows):  # nothing connected, or no data that month
             NotificationSettings.objects.filter(pk=prefs.pk).update(last_report_key=period.key)
             continue
         try:
             send_report(owner, period)
-        except Exception:  # noqa: BLE001 
-            logger.exception("Could not send the automatic report to user %s", owner.pk)
+        except Exception:  # noqa: BLE001
+            logger.exception("Could not send the monthly report to user %s", owner.pk)
             continue
         NotificationSettings.objects.filter(pk=prefs.pk).update(last_report_key=period.key)
         sent += 1

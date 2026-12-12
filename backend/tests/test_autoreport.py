@@ -40,83 +40,106 @@ def hours(machine, day, kwh):
 
 
 @pytest.fixture
-def prefs(operator, gateway, machines):
+def owner(operator, gateway, machines):
     connect(operator, gateway)
-    ConnectionPeriod.objects.update(start=at(2026, 10, 1, 0))
-    return NotificationSettings.objects.create(owner=operator, auto_reports=True, report_frequency="day")
+    ConnectionPeriod.objects.update(start=at(2026, 9, 1, 0))
+    return operator
 
 
 def now_at(day, hour):
     return at(day.year, day.month, day.day, hour)
 
 
-def test_sends_yesterdays_report_once_with_csv(prefs, operator, machines):
-    hours(machines["sheller-1"], date(2026, 11, 7), 40)
-    assert send_due_reports(now_at(date(2026, 11, 8), 7)) == 1
+def test_every_owner_gets_last_months_report_on_the_1st_without_opting_in(owner, machines):
+    hours(machines["sheller-1"], date(2026, 10, 12), 40)
+    assert not NotificationSettings.objects.filter(owner=owner).exists()  # nothing was switched on
+    assert send_due_reports(now_at(date(2026, 11, 1), 7)) == 1
     msg = mail.outbox[0]
-    assert msg.to == [operator.email] and "07 Nov 2026" in msg.subject and "40.0 kWh" in msg.body
-    name, content, kind = msg.attachments[0]
-    assert name == "rice-mill-report-2026-11-07.csv" and kind == "text/csv"
-    rows = {r["Machine"]: r for r in csv.DictReader(io.StringIO(content))}
-    assert list(rows["Sheller"]) [:3] == ["Machine", "Plant", "Motor (HP)"]
+    assert msg.to == [owner.email] and "October 2026" in msg.subject and "40.0 kWh" in msg.body
+    names = [a[0] for a in msg.attachments]
+    assert names == ["rice-mill-report-2026-10.pdf", "rice-mill-report-2026-10.csv"]
+    pdf = msg.attachments[0][1]
+    assert pdf[:4] == b"%PDF"
+    rows = {r["Machine"]: r for r in csv.DictReader(io.StringIO(msg.attachments[1][1]))}
     assert rows["Sheller"]["Plant"] == "Plant 1" and float(rows["Sheller"]["Energy (kWh)"]) == 40
-    assert rows["Sheller"]["Motor (HP)"] == "48.3"
 
-    assert send_due_reports(now_at(date(2026, 11, 8), 9)) == 0
-    assert len(mail.outbox) == 1
-    assert send_due_reports(now_at(date(2026, 11, 9), 7)) == 1
-    assert "2026-11-08" in mail.outbox[1].attachments[0][0]
+
+def test_sent_once_per_month_and_next_month_again(owner, machines):
+    hours(machines["sheller-1"], date(2026, 10, 12), 40)
+    hours(machines["sheller-1"], date(2026, 11, 12), 30)
+    assert send_due_reports(now_at(date(2026, 11, 1), 7)) == 1
+    assert send_due_reports(now_at(date(2026, 11, 1), 9)) == 0
+    assert send_due_reports(now_at(date(2026, 11, 20), 9)) == 0
+    assert send_due_reports(now_at(date(2026, 12, 1), 7)) == 1
+    assert "2026-11" in mail.outbox[1].attachments[0][0]
+
+
+def test_a_missed_first_is_caught_up_on_a_later_day(owner, machines):
+    hours(machines["sheller-1"], date(2026, 10, 12), 40)
+    assert send_due_reports(now_at(date(2026, 11, 3), 8)) == 1
 
 
 @override_settings(AUTO_REPORT_HOUR=6)
-def test_waits_for_the_configured_hour(prefs):
-    assert send_due_reports(now_at(date(2026, 11, 8), 5)) == 0
-    assert send_due_reports(now_at(date(2026, 11, 8), 5), ignore_hour=True) == 1
+def test_waits_for_the_configured_hour(owner, machines):
+    hours(machines["sheller-1"], date(2026, 10, 12), 40)
+    assert send_due_reports(now_at(date(2026, 11, 1), 5)) == 0
+    assert send_due_reports(now_at(date(2026, 11, 1), 5), ignore_hour=True) == 1
 
 
-def test_off_means_nothing_is_sent(prefs):
-    NotificationSettings.objects.update(auto_reports=False)
-    assert send_due_reports(now_at(date(2026, 11, 8), 8)) == 0 and mail.outbox == []
+@override_settings(DAY_START_HOUR=6)
+def test_month_boundary_is_the_6am_production_day(owner, machines):
+    # 05:00 on 1 Nov still belongs to October's last production day; 06:30 on 1 Nov to November.
+    for day, hour, kwh in ((date(2026, 11, 1), 5, 10), (date(2026, 11, 1), 6, 99)):
+        HourlyReport.objects.create(
+            machine=machines["sheller-1"], hour=at(day.year, day.month, day.day, hour), kwh=kwh, run_kwh=kwh,
+            run_seconds=3600, samples=10, sum_kw=10, max_kw=12, max_current=20, pf_samples=10, sum_pf=9,
+        )  # fmt: skip
+    send_due_reports(now_at(date(2026, 12, 1), 8))  # November
+    send_due_reports(now_at(date(2026, 11, 1), 8))  # October
+    by_key = {m.attachments[1][0]: m.attachments[1][1] for m in mail.outbox}
+    oct_rows = {r["Machine"]: r for r in csv.DictReader(io.StringIO(by_key["rice-mill-report-2026-10.csv"]))}
+    assert float(oct_rows["Sheller"]["Energy (kWh)"]) == 10
 
 
-def test_weekly_and_monthly(prefs):
-    NotificationSettings.objects.update(report_frequency="week")
-    assert send_due_reports(now_at(date(2026, 11, 8), 8)) == 1 and "2026-W44" in mail.outbox[-1].attachments[0][0]
-    NotificationSettings.objects.update(report_frequency="month", last_report_key="")
-    assert send_due_reports(now_at(date(2026, 11, 8), 8)) == 1 and "2026-10" in mail.outbox[-1].attachments[0][0]
+def test_pdf_has_the_report_rows(owner, machines):
+    from apps.alerts.autoreport import report_lines
+    from apps.telemetry.reports import owner_report_rows
+
+    hours(machines["sheller-1"], date(2026, 10, 12), 40)
+    rows = owner_report_rows(owner, at(2026, 10, 1, 6), at(2026, 11, 1, 6), [machines["sheller-1"]])
+    labels = [m for m, _ in report_lines(machines["sheller-1"], rows[0])]
+    assert labels == ["Running time", "Energy used", "Industrial standard", "Average power factor", "Motor load"]
 
 
-def test_only_the_owners_connected_hours_are_reported(prefs, operator, machines):
-    hours(machines["sheller-1"], date(2026, 11, 7), 40)
-    ConnectionPeriod.objects.update(start=at(2026, 11, 7, 12))
-    send_due_reports(now_at(date(2026, 11, 8), 8))
-    rows = {r["Machine"]: r for r in csv.DictReader(io.StringIO(mail.outbox[0].attachments[0][1]))}
-    assert float(rows["Sheller"]["Energy (kWh)"]) == 0
-    assert "Total energy used: 0 kWh" in mail.outbox[0].body
+def test_only_the_owners_connected_hours_are_reported(owner, machines):
+    hours(machines["sheller-1"], date(2026, 10, 12), 40)
+    ConnectionPeriod.objects.update(start=at(2026, 10, 20, 12))
+    assert send_due_reports(now_at(date(2026, 11, 1), 8)) == 0  # nothing of theirs that month
+    assert mail.outbox == []
 
 
-def test_failed_send_is_retried_next_run(prefs, monkeypatch):
+def test_failed_send_is_retried_next_run(owner, machines, monkeypatch):
     from django.core.mail import EmailMessage
+
+    hours(machines["sheller-1"], date(2026, 10, 12), 40)
 
     def boom(self, *a, **k):
         raise OSError("smtp down")
 
     monkeypatch.setattr(EmailMessage, "send", boom)
-    assert send_due_reports(now_at(date(2026, 11, 8), 8)) == 0
-    assert NotificationSettings.objects.get().last_report_key == ""
+    assert send_due_reports(now_at(date(2026, 11, 1), 8)) == 0
+    assert NotificationSettings.objects.get(owner=owner).last_report_key == ""
     monkeypatch.undo()
-    assert send_due_reports(now_at(date(2026, 11, 8), 9)) == 1
+    assert send_due_reports(now_at(date(2026, 11, 1), 9)) == 1
 
 
 def test_owner_with_nothing_connected_gets_no_empty_report(operator):
-    NotificationSettings.objects.create(owner=operator, auto_reports=True)
-    assert send_due_reports(now_at(date(2026, 11, 8), 8)) == 0 and mail.outbox == []
+    assert send_due_reports(now_at(date(2026, 11, 1), 8)) == 0 and mail.outbox == []
 
 
-def test_turning_it_on_starts_with_the_next_period(owner_client, operator):
-    r = owner_client.put("/api/settings/notifications", {"alertsEnabled": True, "autoReports": True, "reportFrequency": "week"}, format="json")
-    assert r.status_code == 200
-    key = NotificationSettings.objects.get(owner=operator).last_report_key
-    assert key == current_period("week").key
-    owner_client.put("/api/settings/notifications", {"alertsEnabled": False, "autoReports": True, "reportFrequency": "week"}, format="json")
-    assert NotificationSettings.objects.get(owner=operator).last_report_key == key
+def test_pending_or_admin_accounts_get_nothing(owner, admin, machines):
+    from apps.accounts.models import User
+
+    hours(machines["sheller-1"], date(2026, 10, 12), 40)
+    User.objects.filter(pk=owner.pk).update(status="pending")
+    assert send_due_reports(now_at(date(2026, 11, 1), 8)) == 0
