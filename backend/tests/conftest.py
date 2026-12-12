@@ -137,3 +137,11 @@ def push(client, gateway, readings, key=None):
         format="json",
         HTTP_X_GATEWAY_KEY=key or gateway.raw_key,
     )
+
+
+@pytest.fixture(autouse=True)
+def no_default_thresholds(request, monkeypatch):
+    """Most tests set up their own limits; test_default_alerts.py turns the real defaults back on."""
+    if request.module.__name__.endswith("test_default_alerts"):
+        return
+    monkeypatch.setattr("apps.alerts.defaults.DEFAULT_LIMITS", ())

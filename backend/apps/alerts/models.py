@@ -70,3 +70,5 @@ class NotificationSettings(models.Model):
     auto_reports = models.BooleanField(default=False)
     report_frequency = models.CharField(max_length=10, choices=Frequency.choices, default=Frequency.DAY)
     last_report_key = models.CharField(max_length=20, blank=True)
+    # True once the default alert limits were created for this owner (so a deleted one stays deleted).
+    defaults_seeded = models.BooleanField(default=False)

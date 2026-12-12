@@ -8,6 +8,7 @@ from django.utils import timezone
 from apps.plants.access import connected_owner
 from apps.plants.models import Machine
 
+from .defaults import ensure_default_thresholds
 from .models import Alert, Threshold
 
 # Alerts that fire when the reading rises ABOVE the limit; every other type fires when it falls BELOW.
@@ -57,6 +58,7 @@ def _applicable_thresholds(machine):
     owner_id = connected_owner(machine.gateway_id)
     if owner_id is None:
         return chosen
+    ensure_default_thresholds(owner_id)
     rows = Threshold.objects.filter(Q(machine=machine) | Q(machine__isnull=True), owner_id=owner_id)
     for th in sorted(rows, key=lambda t: t.machine_id is None):
         chosen.setdefault(th.param, th)

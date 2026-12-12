@@ -10,6 +10,7 @@ from apps.plants.access import accessible_machines
 
 from . import autoreport, engine
 from .dispatch import dispatch, refresh_all_dashboards
+from .defaults import ensure_default_thresholds
 from .models import Alert, NotificationSettings, PhoneNumber, Threshold
 from .serializers import (
     NotificationsSerializer,
@@ -53,6 +54,7 @@ def _after_threshold_change(user):
 
 class ThresholdListView(OwnerView):
     def get(self, request):
+        ensure_default_thresholds(request.user.pk)
         return Response([threshold_json(t) for t in Threshold.objects.filter(owner=request.user).order_by("pk")])
 
     @transaction.atomic

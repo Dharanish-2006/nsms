@@ -11,7 +11,11 @@ const DETAILS_KEY = "rmm.mock.details";
 const RATING_KEY = "rmm.mock.ratings";
 
 const DEFAULT_THRESHOLDS = [
-  { id: "t1", param: "powerFactor", machineId: "all", limit: 0.9 },
+  { id: "t1", param: "overVoltage", machineId: "all", limit: 250 },
+  { id: "t2", param: "underVoltage", machineId: "all", limit: 200 },
+  { id: "t3", param: "overCurrent", machineId: "all", limit: 10 },
+  { id: "t4", param: "motorOverload", machineId: "all", limit: 100 },
+  { id: "t5", param: "noPaddyRunning", machineId: "all", limit: 30 },
 ];
 const DEFAULT_PHONES = [
   { id: "p1", digits: "9000000001", label: "Primary contact" },
@@ -59,7 +63,7 @@ function snapshot(m) {
     kvar: m.kvar,
     kva: m.kva,
     current: m.current,
-    voltage: 415,
+    voltage: 230,
     loadFactor: m.loadFactor,
     totalKwh: m.totalKwh,
     totalKvarh: m.totalKvarh,
