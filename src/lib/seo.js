@@ -27,7 +27,12 @@ export function useSeo({ title, description, path = "/", index = false }) {
     document.title = title;
     if (description) {
       setMeta('meta[name="description"]', "name", "description", description);
-      setMeta('meta[property="og:description"]', "property", "og:description", description);
+      setMeta(
+        'meta[property="og:description"]',
+        "property",
+        "og:description",
+        description,
+      );
     }
     setMeta('meta[property="og:title"]', "property", "og:title", title);
     setMeta(

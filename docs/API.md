@@ -49,14 +49,14 @@ Served by the Admin Portal; plant owners get a 403.
 
 ## Plants, machines, alerts (any signed-in user)
 
-| Method | Path                                       | Response                                                                                                                |
-| ------ | ------------------------------------------ | ----------------------------------------------------------------------------------------------------------------------- |
-| GET    | `/plants`                                  | `["Plant 1"]`                                                                                                           |
-| GET    | `/machines?plant=Plant 1`                  | `{ serverTime, machines: [machine] }`                                                                                   |
+| Method | Path                                            | Response                                                                                                                |
+| ------ | ----------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------- |
+| GET    | `/plants`                                       | `["Plant 1"]`                                                                                                           |
+| GET    | `/machines?plant=Plant 1`                       | `{ serverTime, machines: [machine] }`                                                                                   |
 | GET    | `/machines/usage?plant=&range=day\|week\|month` | `{ consumedKwh, actualKwh }` plant totals for the last 7 / 30 days (the dashboard computes "last day" from `hourlyKwh`) |
-| GET    | `/machines/:id/summary?hours=12\|24\|168\|720` | `{ hours, kwh, runKwh, runSeconds, avgLoadFactor, avgPf }` for one machine over the window (hourly reports) |
-| GET    | `/machines/:id/trend?hours=6`              | `[{ t, pf, current, kw }]`, oldest first                                                                                |
-| GET    | `/alerts?plant=Plant 1`                    | `[alert]`, active first (critical, then newest), then recovered (newest first)                                          |
+| GET    | `/machines/:id/summary?hours=12\|24\|168\|720`  | `{ hours, kwh, runKwh, runSeconds, avgLoadFactor, avgPf }` for one machine over the window (hourly reports)             |
+| GET    | `/machines/:id/trend?hours=6`                   | `[{ t, pf, current, kw }]`, oldest first                                                                                |
+| GET    | `/alerts?plant=Plant 1`                         | `[alert]`, active first (critical, then newest), then recovered (newest first)                                          |
 
 The app calls `/machines` and `/alerts` every `VITE_POLL_INTERVAL_MS` (5 s).
 Keep them fast. It backs off automatically when they fail.
@@ -137,16 +137,16 @@ off. Critical wins over warning.
 
 Per owner: each plant owner manages their own thresholds and SMS numbers and sees only theirs.
 
-| Method | Path              | Body                   | Response                 |
-| ------ | ----------------- | ---------------------- | ------------------------ |
-| GET    | `/thresholds`     |                        | `[threshold]` |
+| Method | Path              | Body                   | Response        |
+| ------ | ----------------- | ---------------------- | --------------- |
+| GET    | `/thresholds`     |                        | `[threshold]`   |
 | POST   | `/thresholds`     | threshold without `id` | 201 `threshold` |
-| PUT    | `/thresholds/:id` | threshold              | 200 |
-| DELETE | `/thresholds/:id` |                        | 204 |
-| GET    | `/phones`         |                        | `[phone]` |
-| POST   | `/phones`         | phone without `id`     | 201 `phone` |
-| PUT    | `/phones/:id`     | phone                  | 200 |
-| DELETE | `/phones/:id`     |                        | 204 |
+| PUT    | `/thresholds/:id` | threshold              | 200             |
+| DELETE | `/thresholds/:id` |                        | 204             |
+| GET    | `/phones`         |                        | `[phone]`       |
+| POST   | `/phones`         | phone without `id`     | 201 `phone`     |
+| PUT    | `/phones/:id`     | phone                  | 200             |
+| DELETE | `/phones/:id`     |                        | 204             |
 
 `threshold`: `{ id, param, machineId: "all" | "<machine id>", warning: number | null, critical: number | null }`
 Validate on the server: at least one limit set; for `powerFactor` critical ≤ warning;
@@ -154,10 +154,10 @@ for the others critical ≥ warning.
 
 ## Notification settings
 
-| Method | Path                      | Body          | Response                    |
-| ------ | ------------------------- | ------------- | --------------------------- |
-| GET    | `/settings/notifications` |               | `notifications` (own)       |
-| PUT    | `/settings/notifications` | notifications | 200 `notifications`         |
+| Method | Path                      | Body          | Response              |
+| ------ | ------------------------- | ------------- | --------------------- |
+| GET    | `/settings/notifications` |               | `notifications` (own) |
+| PUT    | `/settings/notifications` | notifications | 200 `notifications`   |
 
 `notifications`: `{ alertsEnabled: boolean, autoReports: boolean, reportFrequency: "day" | "week" | "month" }`. When
 `alertsEnabled` is false the backend must not send alert messages; when
@@ -205,10 +205,10 @@ mont
 
 ### Contact form and enquiries
 
-| Method | Path | Notes |
-|---|---|---|
-| POST | `/contact` | Public, no token. Body `{ name, mobile, requirement, website }`. `website` is a hidden spam trap and must be empty. `mobile` is a 10-digit Indian mobile (`+91` or `0` prefix accepted). Returns `201 { ok: true }`; `422` on bad input; `429` after 5 enquiries an hour from one IP. The enquiry is saved first, then `ENQUIRY_NOTIFY_EMAIL` is emailed. |
-| GET | `/admin-portal/enquiries?status=new\|contacted\|closed` | Admin only. Rows `{ id, name, mobile, requirement, status, emailed, createdAt, handledAt, handledBy }`, newest first. |
-| PUT | `/admin-portal/enquiries/:id` | Admin only. Body `{ status }`. |
+| Method | Path                                                    | Notes                                                                                                                                                                                                                                                                                                                                                     |
+| ------ | ------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| POST   | `/contact`                                              | Public, no token. Body `{ name, mobile, requirement, website }`. `website` is a hidden spam trap and must be empty. `mobile` is a 10-digit Indian mobile (`+91` or `0` prefix accepted). Returns `201 { ok: true }`; `422` on bad input; `429` after 5 enquiries an hour from one IP. The enquiry is saved first, then `ENQUIRY_NOTIFY_EMAIL` is emailed. |
+| GET    | `/admin-portal/enquiries?status=new\|contacted\|closed` | Admin only. Rows `{ id, name, mobile, requirement, status, emailed, createdAt, handledAt, handledBy }`, newest first.                                                                                                                                                                                                                                     |
+| PUT    | `/admin-portal/enquiries/:id`                           | Admin only. Body `{ status }`.                                                                                                                                                                                                                                                                                                                            |
 
 The admin dashboard also returns `newEnquiries` (count of enquiries still `new`).

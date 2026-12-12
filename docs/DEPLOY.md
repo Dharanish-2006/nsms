@@ -46,14 +46,14 @@ nano deploy/prod.env
 
 Fill in at least:
 
-| Setting | Value |
-|---|---|
-| `DOMAIN`, `DJANGO_ALLOWED_HOSTS`, `CORS_ALLOWED_ORIGINS` | your hostname (`CORS` as `https://…`) |
-| `POSTGRES_PASSWORD` | a new password, letters and digits only |
-| `DJANGO_SECRET_KEY` | `python3 -c "import secrets; print(secrets.token_urlsafe(50))"` |
-| `EMAIL_*`, `DEFAULT_FROM_EMAIL` | your SMTP account (`DEFAULT_FROM_EMAIL` must match the Gmail address if you use Gmail) |
-| `IOT_RULE_SECRET`, `GATEWAY_PROVISION_KEY` | long random values (same command as the secret key), or empty to switch the feature off |
-| `COMPANY_*` | shown in the app |
+| Setting                                                  | Value                                                                                   |
+| -------------------------------------------------------- | --------------------------------------------------------------------------------------- |
+| `DOMAIN`, `DJANGO_ALLOWED_HOSTS`, `CORS_ALLOWED_ORIGINS` | your hostname (`CORS` as `https://…`)                                                   |
+| `POSTGRES_PASSWORD`                                      | a new password, letters and digits only                                                 |
+| `DJANGO_SECRET_KEY`                                      | `python3 -c "import secrets; print(secrets.token_urlsafe(50))"`                         |
+| `EMAIL_*`, `DEFAULT_FROM_EMAIL`                          | your SMTP account (`DEFAULT_FROM_EMAIL` must match the Gmail address if you use Gmail)  |
+| `IOT_RULE_SECRET`, `GATEWAY_PROVISION_KEY`               | long random values (same command as the secret key), or empty to switch the feature off |
+| `COMPANY_*`                                              | shown in the app                                                                        |
 
 `prod.env` is ignored by git. Keep a copy somewhere safe (a password manager); never paste it in chat or
 a screenshot.
@@ -93,23 +93,23 @@ Then run the login-free checks from any computer: `bash deploy/smoke-test.sh htt
 - **Over HTTPS**: the gateway uses `https://mill.example.com/api/gateways/provision` and
   `/api/ingest` (see [GUIDE.md](GUIDE.md) section 6).
 - **Over MQTT with AWS IoT Core**: choose one.
-  - *IoT Rule*: destination `https://mill.example.com/api/iot/ingest`, header `X-IoT-Secret`. See
+  - _IoT Rule_: destination `https://mill.example.com/api/iot/ingest`, header `X-IoT-Secret`. See
     [AWS-IOT.md](AWS-IOT.md).
-  - *Bridge*: copy the bridge certificate, key and `AmazonRootCA1.pem` into `deploy/certs/` as
+  - _Bridge_: copy the bridge certificate, key and `AmazonRootCA1.pem` into `deploy/certs/` as
     `bridge.cert.pem`, `bridge.private.key`, `AmazonRootCA1.pem`, set `IOT_ENDPOINT` in `prod.env`, then
     `nsms --profile bridge up -d bridge`. No public endpoint is needed for this path. Run one bridge only.
 
 ## 8. Operating it
 
-| Task | Command |
-|---|---|
-| Logs | `nsms logs -f web` (also `worker`, `caddy`, `bridge`) |
-| Update to the latest code | `cd ~/nsms && git pull && nsms up -d --build` |
-| Restart one service | `nsms restart web` |
-| Django shell | `nsms exec web python manage.py shell` |
-| Send automatic reports now | `nsms exec web python manage.py send_auto_reports --now` |
-| Back up the database | `nsms exec -T db pg_dump -U nsms nsms \| gzip > nsms-$(date +%F).sql.gz` |
-| Restore | `gunzip -c nsms-DATE.sql.gz \| nsms exec -T db psql -U nsms nsms` |
+| Task                       | Command                                                                  |
+| -------------------------- | ------------------------------------------------------------------------ |
+| Logs                       | `nsms logs -f web` (also `worker`, `caddy`, `bridge`)                    |
+| Update to the latest code  | `cd ~/nsms && git pull && nsms up -d --build`                            |
+| Restart one service        | `nsms restart web`                                                       |
+| Django shell               | `nsms exec web python manage.py shell`                                   |
+| Send automatic reports now | `nsms exec web python manage.py send_auto_reports --now`                 |
+| Back up the database       | `nsms exec -T db pg_dump -U nsms nsms \| gzip > nsms-$(date +%F).sql.gz` |
+| Restore                    | `gunzip -c nsms-DATE.sql.gz \| nsms exec -T db psql -U nsms nsms`        |
 
 Back up daily (a cron job running the backup line, copied off the server to S3) and test a restore once.
 Also turn on automatic snapshots of the server disk.
@@ -137,10 +137,29 @@ Also turn on automatic snapshots of the server disk.
 
 ## Troubleshooting
 
-| Symptom | Cause and fix |
-|---|---|
-| Browser shows a certificate error or Caddy keeps retrying | DNS does not point at the server yet, or ports 80/443 are blocked. `nsms logs caddy`. |
-| Site loads but login says network error | `DJANGO_ALLOWED_HOSTS` or `CORS_ALLOWED_ORIGINS` does not match the hostname; fix and `nsms up -d`. |
-| `web` restarts in a loop | `nsms logs web`: usually a missing `DJANGO_SECRET_KEY` or a wrong `POSTGRES_PASSWORD`. If you change the Postgres password after first start, the old password is still stored in the volume. |
-| Live values do not update | WebSocket blocked by something in front of Caddy (a CDN or proxy that does not pass `Upgrade`). |
-| `/admin` shows the React portal, not Django's admin | By design. Django's admin is `/django-admin/`. |
+| Symptom                                                   | Cause and fix                                                                                                                                                                                 |
+| --------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Browser shows a certificate error or Caddy keeps retrying | DNS does not point at the server yet, or ports 80/443 are blocked. `nsms logs caddy`.                                                                                                         |
+| Site loads but login says network error                   | `DJANGO_ALLOWED_HOSTS` or `CORS_ALLOWED_ORIGINS` does not match the hostname; fix and `nsms up -d`.                                                                                           |
+| `web` restarts in a loop                                  | `nsms logs web`: usually a missing `DJANGO_SECRET_KEY` or a wrong `POSTGRES_PASSWORD`. If you change the Postgres password after first start, the old password is still stored in the volume. |
+| Live values do not update                                 | WebSocket blocked by something in front of Caddy (a CDN or proxy that does not pass `Upgrade`).                                                                                               |
+| `/admin` shows the React portal, not Django's admin       | By design. Django's admin is `/django-admin/`.                                                                                                                                                |
+
+## Automatic deploys (GitHub Actions)
+
+Every push to `main` runs the tests (`check`, `backend`). If both pass, the `deploy` job logs in to
+the server over SSH and runs `deploy/deploy.sh`, which pulls, rebuilds the site and the IoT bridge.
+A failing test means nothing is deployed.
+
+One-time setup:
+
+1. On the server, make a deploy-only key: `ssh-keygen -t ed25519 -f ~/.ssh/gha_deploy -N "" -C gha-deploy`,
+   then `cat ~/.ssh/gha_deploy.pub >> ~/.ssh/authorized_keys`.
+2. In GitHub: repo > Settings > Secrets and variables > Actions > New repository secret. Add:
+   - `DEPLOY_HOST`: the server's public IP or hostname
+   - `DEPLOY_USER`: `ubuntu`
+   - `DEPLOY_SSH_KEY`: the full contents of `~/.ssh/gha_deploy` (the private key)
+   - `DEPLOY_KNOWN_HOSTS`: output of `ssh-keyscan -t ed25519 <server ip>` run from your own computer
+3. Lightsail > Networking: SSH (port 22) must be reachable from GitHub. GitHub's runner addresses
+   change, so leave port 22 open to any IP and keep password login disabled.
+4. Delete `~/.ssh/gha_deploy` from the server once the secret is saved.

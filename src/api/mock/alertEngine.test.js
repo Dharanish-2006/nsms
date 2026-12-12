@@ -50,7 +50,9 @@ describe("alert evaluation", () => {
 
   it("does not raise no-paddy or overload alerts while the machine is off", () => {
     const th = { id: "t8", param: "noPaddyRunning", machineId: "all", limit: 25 };
-    expect(evaluate([machine({ on: false, kw: 0, ratedKw: 22 })], [th], new Map(), 2000).size).toBe(0);
+    expect(
+      evaluate([machine({ on: false, kw: 0, ratedKw: 22 })], [th], new Map(), 2000).size,
+    ).toBe(0);
   });
 
   it("marks an alert recovered once the reading returns to normal", () => {

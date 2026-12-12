@@ -7,10 +7,10 @@ gateway, and how to go to production. Deeper reference: [`../backend/README.md`]
 
 ## 1. Who uses what
 
-| Role | Who | Where | Can do |
-|---|---|---|---|
-| **Plant owner** (`user`) | The mill owner, your customer | `/` (dashboard) | See live data, reports, alerts of the gateways connected to them. Set alert limits, SMS numbers, report emails, machine names and HP. |
-| **Admin** | You, owner of the Smart Mill system | `/admin` (Admin Portal) | Approve owners, assign gateways, connect or disconnect them, read the audit log. **Cannot see any machine data.** |
+| Role                     | Who                                 | Where                   | Can do                                                                                                                                |
+| ------------------------ | ----------------------------------- | ----------------------- | ------------------------------------------------------------------------------------------------------------------------------------- |
+| **Plant owner** (`user`) | The mill owner, your customer       | `/` (dashboard)         | See live data, reports, alerts of the gateways connected to them. Set alert limits, SMS numbers, report emails, machine names and HP. |
+| **Admin**                | You, owner of the Smart Mill system | `/admin` (Admin Portal) | Approve owners, assign gateways, connect or disconnect them, read the audit log. **Cannot see any machine data.**                     |
 
 An admin who signs in is sent to `/admin`; an owner who opens `/admin` is sent back to `/`.
 
@@ -74,23 +74,23 @@ pnpm check                    # lint, 28 tests, build
 
 Copy `.env.example`. The settings that matter:
 
-| Setting | Meaning |
-|---|---|
-| `DJANGO_SECRET_KEY` | Required when `DJANGO_DEBUG=0`. Generate a long random value. |
-| `DJANGO_DEBUG` | `1` locally, `0` in production. |
-| `DJANGO_ALLOWED_HOSTS` | Your hostnames. WebSocket origins are checked against it. |
-| `DATABASE_URL` | Empty = SQLite. Production: `postgres://user:pass@host:5432/nsms`. |
-| `REDIS_URL` | Empty = in-memory (one process only). Needed as soon as you run more than one process. |
-| `CORS_ALLOWED_ORIGINS` | Only if the dashboard is on another origin than the API. |
-| `EMAIL_*`, `DEFAULT_FROM_EMAIL` | SMTP for OTP codes and report emails. Console backend just prints. |
-| `SMS_BACKEND` | `console` (log) or `sns` (AWS SNS). India needs DLT registration for real SMS. |
-| `GATEWAY_PROVISION_KEY` | Shared key gateways use to register themselves. Empty = off. |
-| `ENQUIRY_NOTIFY_EMAIL` | Who is emailed for each Contact-form enquiry (comma separated). Empty = saved only, nobody emailed. |
-| `IOT_RULE_SECRET` | Shared secret for the AWS IoT Rule. Empty = off. |
-| `AUTO_REPORT_HOUR` | IST hour (0-23) after which automatic reports go out. Default 6. |
-| `NOMINAL_VOLTAGE` | Used when a gateway does not send voltage (default 415). |
-| `DEFAULT_PLANT_NAME` | Plant given to self-registered gateways. |
-| `STALE_AFTER_SEC`, `RAW_SAMPLE_INTERVAL_SEC`, `RAW_RETENTION_DAYS` | Telemetry tuning. |
+| Setting                                                            | Meaning                                                                                             |
+| ------------------------------------------------------------------ | --------------------------------------------------------------------------------------------------- |
+| `DJANGO_SECRET_KEY`                                                | Required when `DJANGO_DEBUG=0`. Generate a long random value.                                       |
+| `DJANGO_DEBUG`                                                     | `1` locally, `0` in production.                                                                     |
+| `DJANGO_ALLOWED_HOSTS`                                             | Your hostnames. WebSocket origins are checked against it.                                           |
+| `DATABASE_URL`                                                     | Empty = SQLite. Production: `postgres://user:pass@host:5432/nsms`.                                  |
+| `REDIS_URL`                                                        | Empty = in-memory (one process only). Needed as soon as you run more than one process.              |
+| `CORS_ALLOWED_ORIGINS`                                             | Only if the dashboard is on another origin than the API.                                            |
+| `EMAIL_*`, `DEFAULT_FROM_EMAIL`                                    | SMTP for OTP codes and report emails. Console backend just prints.                                  |
+| `SMS_BACKEND`                                                      | `console` (log) or `sns` (AWS SNS). India needs DLT registration for real SMS.                      |
+| `GATEWAY_PROVISION_KEY`                                            | Shared key gateways use to register themselves. Empty = off.                                        |
+| `ENQUIRY_NOTIFY_EMAIL`                                             | Who is emailed for each Contact-form enquiry (comma separated). Empty = saved only, nobody emailed. |
+| `IOT_RULE_SECRET`                                                  | Shared secret for the AWS IoT Rule. Empty = off.                                                    |
+| `AUTO_REPORT_HOUR`                                                 | IST hour (0-23) after which automatic reports go out. Default 6.                                    |
+| `NOMINAL_VOLTAGE`                                                  | Used when a gateway does not send voltage (default 415).                                            |
+| `DEFAULT_PLANT_NAME`                                               | Plant given to self-registered gateways.                                                            |
+| `STALE_AFTER_SEC`, `RAW_SAMPLE_INTERVAL_SEC`, `RAW_RETENTION_DAYS` | Telemetry tuning.                                                                                   |
 
 ### Sending email (OTP and reports) with Gmail
 
@@ -108,7 +108,7 @@ DEFAULT_FROM_EMAIL=you@gmail.com
 ```
 
 3. Restart the server. Never commit `.env` or paste the password anywhere; if it leaks, revoke it. For
-production use Amazon SES instead of Gmail.
+   production use Amazon SES instead of Gmail.
 
 ## 4. The two background jobs
 
@@ -127,9 +127,9 @@ due automatic reports. To send reports by hand: `python manage.py send_auto_repo
 ### Admin
 
 1. Sign in at `/login` with an admin account. You land on the Admin Portal.
-2. **User approval**: new owners register and wait as *Pending*. Approve, or reject with a reason.
+2. **User approval**: new owners register and wait as _Pending_. Approve, or reject with a reason.
 3. **Gateways**: a freshly installed gateway registers itself with its first message and is approved
-   automatically. There is no approval step. It appears in the list as *Available* and reaches no owner until
+   automatically. There is no approval step. It appears in the list as _Available_ and reaches no owner until
    you assign and connect it.
 4. **Assign** an available gateway to an approved owner. The owner still sees nothing.
 5. **Machines are named by the owner.** Open the gateway (Admin Portal → Gateways → click its name) to see
@@ -137,13 +137,13 @@ due automatic reports. To send reports by hand: `python manage.py send_auto_repo
    shows up for the owner at once as "Meter <id>"; the owner renames it with the **Rename** button on the
    machine page.
 6. **Connect**. From now on the owner sees that gateway's named machines, reports and alerts.
-   
+
 7. **Disconnect** frees the gateway. The owner loses live access but keeps reports for the period they
    were connected. A disconnected record can be reconnected, or the gateway assigned to someone else.
 8. **New key** issues a fresh gateway key (replaced or reset device). The old key stops at once and the new
    one is shown once.
-9. **Enquiries**: messages from the public Smart Milling page (see below). Mark each one *Contacted* or
-   *Closed* after you have called the person. The dashboard counts new ones.
+9. **Enquiries**: messages from the public Smart Milling page (see below). Mark each one _Contacted_ or
+   _Closed_ after you have called the person. The dashboard counts new ones.
 10. **Audit log** lists every action with admin, time, target and remarks. It cannot be edited.
 
 ### Plant owner
@@ -208,15 +208,15 @@ Test without hardware: `python manage.py simulate_gateway --key gw_...`.
 
 ## 8. Troubleshooting
 
-| Symptom | Cause and fix |
-|---|---|
-| Login page shows mock data / no `/api` calls | `VITE_USE_MOCK` is still true. Use `.env.development.local` and restart. |
-| "Wrong username or password" on the real backend | Demo accounts only exist in demo mode. Use the `seed_demo` or `createsuperuser` account. |
-| Create account does nothing | Check the message under the form; both the email (and phone, if given) must be verified first. |
-| OTP request returns 429 | Rate limit on OTP sending: wait a few minutes. |
-| OTP request returns 503 or `Name or service not known` | `EMAIL_HOST` is empty or wrong. |
-| Owner sees no machines | A gateway must be assigned **and connected** to them, and have sent data. |
-| Gateway data rejected | The gateway is disabled, or the key is old (issue a new key). |
-| Automatic report never arrives | The worker is not running, SMTP is not configured, or the owner has no connected machine. |
-| Admin opens `/` and is sent to `/admin` | By design: admins have no machine data. |
-| Contact-form enquiries are saved but no email arrives | `ENQUIRY_NOTIFY_EMAIL` is empty or SMTP is not set up. The enquiry is still in Admin Portal → Enquiries. |
+| Symptom                                                | Cause and fix                                                                                            |
+| ------------------------------------------------------ | -------------------------------------------------------------------------------------------------------- |
+| Login page shows mock data / no `/api` calls           | `VITE_USE_MOCK` is still true. Use `.env.development.local` and restart.                                 |
+| "Wrong username or password" on the real backend       | Demo accounts only exist in demo mode. Use the `seed_demo` or `createsuperuser` account.                 |
+| Create account does nothing                            | Check the message under the form; both the email (and phone, if given) must be verified first.           |
+| OTP request returns 429                                | Rate limit on OTP sending: wait a few minutes.                                                           |
+| OTP request returns 503 or `Name or service not known` | `EMAIL_HOST` is empty or wrong.                                                                          |
+| Owner sees no machines                                 | A gateway must be assigned **and connected** to them, and have sent data.                                |
+| Gateway data rejected                                  | The gateway is disabled, or the key is old (issue a new key).                                            |
+| Automatic report never arrives                         | The worker is not running, SMTP is not configured, or the owner has no connected machine.                |
+| Admin opens `/` and is sent to `/admin`                | By design: admins have no machine data.                                                                  |
+| Contact-form enquiries are saved but no email arrives  | `ENQUIRY_NOTIFY_EMAIL` is empty or SMTP is not set up. The enquiry is still in Admin Portal → Enquiries. |

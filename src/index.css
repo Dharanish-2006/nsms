@@ -2898,7 +2898,11 @@ h1 {
   margin: 2px 0 0;
 }
 
-.button-row { display: flex; gap: 10px; flex-wrap: wrap; }
+.button-row {
+  display: flex;
+  gap: 10px;
+  flex-wrap: wrap;
+}
 .secondary-button {
   border: 1px solid var(--line, #d8dde3);
   background: transparent;

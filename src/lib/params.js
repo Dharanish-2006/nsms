@@ -5,8 +5,7 @@ const motorLoad = (m) => {
   const out = mechanicalOutput(m.kw, kwToHp(m.ratedKw));
   return out ? out.loadPct : null;
 };
-const electrical = (m, field) =>
-  m.type === "sortex" || !m[field] ? null : m[field];
+const electrical = (m, field) => (m.type === "sortex" || !m[field] ? null : m[field]);
 
 // Every alert type has one limit. dir says which side of it raises the alert.
 export const PARAMS = {

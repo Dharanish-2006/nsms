@@ -47,7 +47,9 @@ function PlantNamePanel() {
     <section className="x-panel plant-name-panel">
       <h2>Plant name</h2>
       <p className="panel-desc">
-        {plants.length > 1 ? "Choose a plant, then set its name." : "Set your plant's name."}
+        {plants.length > 1
+          ? "Choose a plant, then set its name."
+          : "Set your plant's name."}
       </p>
       <div className="plant-name-form">
         {plants.length > 1 && (

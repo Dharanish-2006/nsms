@@ -28,10 +28,16 @@ endpoint is off. The backend must be reachable on a public HTTPS address with a 
    {
      "Version": "2012-10-17",
      "Statement": [
-       { "Effect": "Allow", "Action": "iot:Connect",
-         "Resource": "arn:aws:iot:REGION:ACCOUNT:client/${iot:Connection.Thing.ThingName}" },
-       { "Effect": "Allow", "Action": "iot:Publish",
-         "Resource": "arn:aws:iot:REGION:ACCOUNT:topic/mill/${iot:Connection.Thing.ThingName}/readings" }
+       {
+         "Effect": "Allow",
+         "Action": "iot:Connect",
+         "Resource": "arn:aws:iot:REGION:ACCOUNT:client/${iot:Connection.Thing.ThingName}"
+       },
+       {
+         "Effect": "Allow",
+         "Action": "iot:Publish",
+         "Resource": "arn:aws:iot:REGION:ACCOUNT:topic/mill/${iot:Connection.Thing.ThingName}/readings"
+       }
      ]
    }
    ```
@@ -55,11 +61,22 @@ endpoint is off. The backend must be reachable on a public HTTPS address with a 
 3. Payload (JSON). Only `meterId` and `kw` are required; `ts` is epoch milliseconds and is filled in
    by the server if missing:
    ```json
-   { "readings": [
-       { "meterId": "1", "kw": 26.1, "pf": 0.93, "kva": 28.1, "kvar": 10.4,
-         "current": 39.1, "voltage": 415, "frequency": 50.0, "kwh": 41250.4 },
+   {
+     "readings": [
+       {
+         "meterId": "1",
+         "kw": 26.1,
+         "pf": 0.93,
+         "kva": 28.1,
+         "kvar": 10.4,
+         "current": 39.1,
+         "voltage": 415,
+         "frequency": 50.0,
+         "kwh": 41250.4
+       },
        { "meterId": "2", "kw": 0, "pf": 0 }
-   ] }
+     ]
+   }
    ```
    `meterId` is the meter's Modbus slave address (a string). If the gateway's payload is fixed and
    looks different, tell me its shape: either the rule's SQL can reshape it, or the backend can accept it.
@@ -76,7 +93,7 @@ machine, so no IoT Rule or tunnel is needed.
 tools/mqtt_gateway_sim.py ──MQTT/TLS──▶ AWS IoT Core ◀──MQTT/TLS── manage.py iot_bridge ──▶ your backend
 ```
 
-**1. Find your endpoint.** AWS Console → IoT Core → *Settings* → *Device data endpoint*
+**1. Find your endpoint.** AWS Console → IoT Core → _Settings_ → _Device data endpoint_
 (`xxxxxxxx-ats.iot.<region>.amazonaws.com`). Use the same region everywhere.
 
 **2. Create the two policies** (IoT Core → Security → Policies → Create). Replace `REGION` and `ACCOUNT`
@@ -85,36 +102,48 @@ tools/mqtt_gateway_sim.py ──MQTT/TLS──▶ AWS IoT Core ◀──MQTT/TLS
 `nsms-gateway-policy` is the policy shown in section 2 above.
 
 `nsms-bridge-policy`:
+
 ```json
 {
   "Version": "2012-10-17",
   "Statement": [
-    { "Effect": "Allow", "Action": "iot:Connect",
-      "Resource": "arn:aws:iot:REGION:ACCOUNT:client/nsms-bridge" },
-    { "Effect": "Allow", "Action": "iot:Subscribe",
-      "Resource": "arn:aws:iot:REGION:ACCOUNT:topicfilter/mill/+/readings" },
-    { "Effect": "Allow", "Action": "iot:Receive",
-      "Resource": "arn:aws:iot:REGION:ACCOUNT:topic/mill/*/readings" }
+    {
+      "Effect": "Allow",
+      "Action": "iot:Connect",
+      "Resource": "arn:aws:iot:REGION:ACCOUNT:client/nsms-bridge"
+    },
+    {
+      "Effect": "Allow",
+      "Action": "iot:Subscribe",
+      "Resource": "arn:aws:iot:REGION:ACCOUNT:topicfilter/mill/+/readings"
+    },
+    {
+      "Effect": "Allow",
+      "Action": "iot:Receive",
+      "Resource": "arn:aws:iot:REGION:ACCOUNT:topic/mill/*/readings"
+    }
   ]
 }
 ```
+
 Note the difference: `Subscribe` names the filter exactly as the bridge subscribes (`mill/+/readings`), but
 `Receive` is checked against each real topic, where `+` is **not** a wildcard in a policy. Use `*` there. With
 `+` the bridge connects normally and subscribes, but AWS silently delivers nothing.
 
-**3. Create the simulated gateway.** IoT Core → Manage → All devices → Things → *Create things* → one thing,
-named **`SIM-GW-0001`** (the name is the serial), no shadow, *Auto-generate a new certificate*, attach
-`nsms-gateway-policy`. Download the *device certificate* and *private key* (the page is your only chance),
-and the *Amazon root CA 1*. Rename them `SIM-GW-0001.cert.pem`, `SIM-GW-0001.private.key`,
+**3. Create the simulated gateway.** IoT Core → Manage → All devices → Things → _Create things_ → one thing,
+named **`SIM-GW-0001`** (the name is the serial), no shadow, _Auto-generate a new certificate_, attach
+`nsms-gateway-policy`. Download the _device certificate_ and _private key_ (the page is your only chance),
+and the _Amazon root CA 1_. Rename them `SIM-GW-0001.cert.pem`, `SIM-GW-0001.private.key`,
 `AmazonRootCA1.pem`.
 
-**4. Create the bridge certificate.** Security → Certificates → *Add certificate* → *Create certificate*
+**4. Create the bridge certificate.** Security → Certificates → _Add certificate_ → _Create certificate_
 (auto-generated), activate it, attach `nsms-bridge-policy`, download the certificate and key as
 `bridge.cert.pem` and `bridge.private.key`. It does not need a Thing.
 
 Keep all these files out of git (the repository already ignores `*.pem` and `*.private.key`).
 
 **5. Start the backend and the bridge** (in `backend/`, with your virtualenv active):
+
 ```bash
 pip install -r requirements.txt
 python manage.py migrate
@@ -122,15 +151,18 @@ daphne -b 127.0.0.1 -p 8000 config.asgi:application          # terminal 1
 python manage.py iot_bridge --endpoint <your endpoint> \
     --cert bridge.cert.pem --key bridge.private.key --ca AmazonRootCA1.pem   # terminal 2
 ```
+
 It prints `Connected … listening on mill/+/readings`.
 
 **6. Run the simulated gateway** (terminal 3):
+
 ```bash
 pip install paho-mqtt
 python tools/mqtt_gateway_sim.py --endpoint <your endpoint> --serial SIM-GW-0001 \
     --cert SIM-GW-0001.cert.pem --key SIM-GW-0001.private.key --ca AmazonRootCA1.pem --interval 10
 ```
-It prints `published #1 …`. To see the messages in AWS itself, open IoT Core → *MQTT test client* and
+
+It prints `published #1 …`. To see the messages in AWS itself, open IoT Core → _MQTT test client_ and
 subscribe to `mill/#`.
 
 **7. Assign it in the app.** The first message registers and approves the gateway automatically, and the
@@ -153,18 +185,18 @@ The bridge only sees messages published while it is running, so keep it supervis
 One MQTT message per poll, to the topic `mill/<serial>/readings` (the serial is the Thing name). The
 topic carries the gateway's identity; the body carries one entry per meter:
 
-| Field | Required | Unit | Meaning |
-|---|---|---|---|
-| `meterId` | yes | text | The meter's Modbus slave address (`"1"`, `"2"`…). Same id = same machine. |
-| `kw` | yes | kW | Active power now. |
-| `ts` | no | epoch ms | When it was measured. Filled in by the server if missing; send it when you buffer data offline. |
-| `pf` | no | 0 to 1 | Power factor (the sign is ignored). |
-| `kva`, `kvar` | no | kVA, kvar | Apparent and reactive power. |
-| `current` | no | A | Average current. |
-| `voltage` | no | V | Line voltage. Without it the server assumes `NOMINAL_VOLTAGE`. |
-| `frequency` | no | Hz | Line frequency. |
-| `kwh`, `kvarh`, `kvah` | no | kWh, kvarh, kVAh | Lifetime energy counters. Without `kwh` the server integrates `kw` over time. |
-| `on` | no | true/false | Whether the motor is running. Without it, a machine is "on" at or above its ON threshold. |
+| Field                  | Required | Unit             | Meaning                                                                                         |
+| ---------------------- | -------- | ---------------- | ----------------------------------------------------------------------------------------------- |
+| `meterId`              | yes      | text             | The meter's Modbus slave address (`"1"`, `"2"`…). Same id = same machine.                       |
+| `kw`                   | yes      | kW               | Active power now.                                                                               |
+| `ts`                   | no       | epoch ms         | When it was measured. Filled in by the server if missing; send it when you buffer data offline. |
+| `pf`                   | no       | 0 to 1           | Power factor (the sign is ignored).                                                             |
+| `kva`, `kvar`          | no       | kVA, kvar        | Apparent and reactive power.                                                                    |
+| `current`              | no       | A                | Average current.                                                                                |
+| `voltage`              | no       | V                | Line voltage. Without it the server assumes `NOMINAL_VOLTAGE`.                                  |
+| `frequency`            | no       | Hz               | Line frequency.                                                                                 |
+| `kwh`, `kvarh`, `kvah` | no       | kWh, kvarh, kVAh | Lifetime energy counters. Without `kwh` the server integrates `kw` over time.                   |
+| `on`                   | no       | true/false       | Whether the motor is running. Without it, a machine is "on" at or above its ON threshold.       |
 
 Nothing else is needed: no machine name, type or HP. The `meterId` is the machine's permanent identity (its
 history and reports hang on it), and the name is only a label the **plant owner** sets (Rename on the machine page).
@@ -188,14 +220,14 @@ registers each, big-endian). Registers (offsets from a third-party register tabl
 30000 + offset, check whether your gateway wants the 1-based or 0-based form against the meter manual
 before trusting it):
 
-| Value | Offset | JSON field |
-|---|---|---|
-| Total active power (kW) | 42 | `kw` |
-| Total apparent power (kVA) | 44 | `kva` |
-| Total reactive power (kvar) | 46 | `kvar` |
-| Average current (A) | 22 | `current` |
-| Average power factor | 54 | `pf` |
-| Frequency (Hz) | 56 | `frequency` |
+| Value                       | Offset | JSON field  |
+| --------------------------- | ------ | ----------- |
+| Total active power (kW)     | 42     | `kw`        |
+| Total apparent power (kVA)  | 44     | `kva`       |
+| Total reactive power (kvar) | 46     | `kvar`      |
+| Average current (A)         | 22     | `current`   |
+| Average power factor        | 54     | `pf`        |
+| Frequency (Hz)              | 56     | `frequency` |
 
 The energy counters (kWh, kvarh, kvah) are also on the meter, but I could not confirm their registers
 from a reliable source: take them from the MFM384 manual. They are optional. Without `kwh` the backend

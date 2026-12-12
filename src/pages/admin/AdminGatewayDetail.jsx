@@ -28,9 +28,9 @@ function PlantEditor({ gateway, onSaved }) {
     <section className="adm-card">
       <h2>Plant</h2>
       <p className="adm-note">
-        The mill this gateway belongs to. Give two gateways of one owner the same plant name to
-        show them as one mill, or different names to keep the mills separate (the owner then
-        switches between them on the dashboard).
+        The mill this gateway belongs to. Give two gateways of one owner the same plant
+        name to show them as one mill, or different names to keep the mills separate (the
+        owner then switches between them on the dashboard).
       </p>
       <div className="adm-field">
         <input
@@ -48,7 +48,11 @@ function PlantEditor({ gateway, onSaved }) {
           Save plant
         </button>
       </div>
-      {msg && <p role="status" className={msg.ok ? "adm-ok" : "adm-error"}>{msg.text}</p>}
+      {msg && (
+        <p role="status" className={msg.ok ? "adm-ok" : "adm-error"}>
+          {msg.text}
+        </p>
+      )}
     </section>
   );
 }
