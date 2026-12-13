@@ -20,7 +20,7 @@ const clock = (
 );
 const loadClass = (pct) =>
   pct >= 75 ? "output-high" : pct >= 50 ? "output-medium" : "output-low";
-
+// machine card
 function MachineCard({ m, now }) {
   const status = statusOf(m, now);
   const on = status === "on";
