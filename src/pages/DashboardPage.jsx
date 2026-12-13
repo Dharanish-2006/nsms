@@ -6,6 +6,7 @@ import { statusOf } from "../lib/status";
 import { hpText, machinePhoto } from "../redesign/photo";
 import "../redesign/dashboard.css";
 
+
 const clock = (
   <svg
     viewBox="0 0 24 24"
