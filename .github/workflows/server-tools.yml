@@ -1,0 +1,71 @@
+name: Server tools
+
+# Manual only (Actions tab > Server tools > Run workflow). Uses the same SSH deploy secrets as the
+# deploy job. NOTE: this repository is public, so backups are encrypted before they are uploaded.
+on:
+  workflow_dispatch:
+    inputs:
+      action:
+        description: "What to do on the server"
+        type: choice
+        required: true
+        options:
+          - fix-ssh-key
+          - backup
+
+jobs:
+  run:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Prepare SSH
+        env:
+          DEPLOY_SSH_KEY: ${{ secrets.DEPLOY_SSH_KEY }}
+          DEPLOY_KNOWN_HOSTS: ${{ secrets.DEPLOY_KNOWN_HOSTS }}
+        run: |
+          install -m 700 -d ~/.ssh
+          printf '%s\n' "$DEPLOY_SSH_KEY" > ~/.ssh/deploy_key
+          chmod 600 ~/.ssh/deploy_key
+          printf '%s\n' "$DEPLOY_KNOWN_HOSTS" > ~/.ssh/known_hosts
+
+      # Puts the Lightsail default key (public half only, safe to publish) back into
+      # ~/.ssh/authorized_keys so `ssh sms` works from the owner's computer again.
+      - name: Restore the Lightsail default public key
+        if: inputs.action == 'fix-ssh-key'
+        env:
+          DEPLOY_HOST: ${{ secrets.DEPLOY_HOST }}
+          DEPLOY_USER: ${{ secrets.DEPLOY_USER }}
+        run: |
+          KEY='ssh-rsa AAAAB3NzaC1yc2EAAAADAQABAAABAQDDtFyeHp2eldKVZPfbJL2hIO2tT8Xlno5nhDXoJHjYyrqrDMSw1gz4B/77E+mextPMBtscsUppGYLTQV3BaN9Iql4j7Y0D10DudotKcs2NCeh/WwAQorEPiwFLqC2rSuraRn1ftaqVA/0dSiSrTlf3aQVWU2wAAVa+ZHO8izWejETgGy8744ohWsGGMMaEN3fued4UOqXLi4AzVP6pA/GbEmos/jyjB/5nylRdni5D4d4i+pBMsFGvZF4jTDBZMLRlD6AhY2R5Xw/1ofW17YqDrkzFEXekTu13r0fYANPa7dKvugNzAeWsGaJL556gmbLwdVLM5KrJ7B4BIxO/rSqn'
+          ssh -i ~/.ssh/deploy_key -o StrictHostKeyChecking=yes "$DEPLOY_USER@$DEPLOY_HOST" \
+            "mkdir -p ~/.ssh && chmod 700 ~/.ssh && touch ~/.ssh/authorized_keys && (grep -qF '$KEY' ~/.ssh/authorized_keys || echo '$KEY' >> ~/.ssh/authorized_keys) && chmod 600 ~/.ssh/authorized_keys && ls -ld ~ ~/.ssh ~/.ssh/authorized_keys && cut -c1-30 ~/.ssh/authorized_keys"
+
+      - name: Back up database and settings (encrypted)
+        if: inputs.action == 'backup'
+        env:
+          DEPLOY_HOST: ${{ secrets.DEPLOY_HOST }}
+          DEPLOY_USER: ${{ secrets.DEPLOY_USER }}
+          BACKUP_PASSPHRASE: ${{ secrets.BACKUP_PASSPHRASE }}
+        run: |
+          if [ "${#BACKUP_PASSPHRASE}" -lt 24 ]; then
+            echo "Add a repository secret BACKUP_PASSPHRASE of at least 24 random characters first." >&2
+            exit 1
+          fi
+          SSH="ssh -i $HOME/.ssh/deploy_key -o StrictHostKeyChecking=yes $DEPLOY_USER@$DEPLOY_HOST"
+          mkdir backup
+          $SSH 'cd ~/nsms && docker compose --env-file deploy/prod.env -f deploy/docker-compose.prod.yml exec -T db pg_dump -U nsms | gzip' > backup/db.sql.gz
+          gunzip -t backup/db.sql.gz
+          test "$(stat -c %s backup/db.sql.gz)" -gt 1000
+          $SSH 'cat ~/nsms/deploy/prod.env' > backup/prod.env
+          tar czf - -C backup db.sql.gz prod.env \
+            | gpg --batch --yes --pinentry-mode loopback --passphrase "$BACKUP_PASSPHRASE" \
+                --symmetric --cipher-algo AES256 -o nsms-backup.tar.gz.gpg
+          rm -rf backup
+          ls -l nsms-backup.tar.gz.gpg
+
+      - name: Upload encrypted backup
+        if: inputs.action == 'backup'
+        uses: actions/upload-artifact@v4
+        with:
+          name: nsms-backup-encrypted
+          path: nsms-backup.tar.gz.gpg
+          retention-days: 3
