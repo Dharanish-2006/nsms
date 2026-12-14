@@ -71,7 +71,7 @@ function rowsFor(m, period) {
   const today = periodOf(m, period);
   const rows = [["clock", "Running time", fmtRuntime(today ? today.runSec : m.todaySec)]];
   if (!hasEnergyMetrics(m)) return rows;
-  rows.push(["bolt", "Energy used", today ? `${fmt(today.energyKwh)} kWh` : "N/A"]);
+  rows.push(["bolt", "Total energy used", today ? `${fmt(today.energyKwh)} kWh` : "N/A"]);
   const v = verdictOf(today?.standard);
   const range = rangeValue(today);
   rows.push([

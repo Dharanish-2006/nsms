@@ -108,7 +108,7 @@ def test_pdf_has_the_report_rows(owner, machines):
     hours(machines["sheller-1"], date(2026, 10, 12), 40)
     rows = owner_report_rows(owner, at(2026, 10, 1, 6), at(2026, 11, 1, 6), [machines["sheller-1"]])
     labels = [m for m, _ in report_lines(machines["sheller-1"], rows[0])]
-    assert labels == ["Running time", "Energy used", "Industrial standard", "Average power factor", "Motor load"]
+    assert labels == ["Running time", "Total energy used", "Industrial standard", "Average power factor", "Motor load"]
 
 
 def test_only_the_owners_connected_hours_are_reported(owner, machines):

@@ -187,11 +187,11 @@ export default function ReportsPage() {
               <>
                 <article
                   className="x-metric metric-pair"
-                  aria-label="Energy used and industrial standard"
+                  aria-label="Total energy used and industrial standard"
                 >
                   <Metric
                     icon="ϟ"
-                    label="Energy used"
+                    label="Total energy used"
                     value={p ? fmt(p.energyKwh) : "N/A"}
                     unit={p ? "kWh" : ""}
                   />

@@ -100,7 +100,7 @@ def report_lines(machine, row):
     lines = [("Running time", _hm(row["runSeconds"]))]
     if machine.type == "sortex":
         return lines
-    lines.append(("Energy used", f"{row['runKwh']:.1f} kWh"))
+    lines.append(("Total energy used", f"{row['runKwh']:.1f} kWh"))
     if machine.rated_kw and hours > 0:
         low, high = (kw * hours for kw in metrics.expected_power_range(machine.rated_kw))
         verdict = "Below range" if row["runKwh"] < low else "Above range" if row["runKwh"] > high else "Within range"
