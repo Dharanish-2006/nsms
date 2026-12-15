@@ -246,7 +246,8 @@ export function RepeatedProblemsChart({ machines = [], timeline = [], totals }) 
                 const count = m.problemCounts?.[key] ?? 0;
                 const width = (count / maxCount) * barW;
                 const before = PROBLEM_TYPES.slice(0, typeIndex).reduce(
-                  (sum, type) => sum + ((m.problemCounts?.[type.key] ?? 0) / maxCount) * barW,
+                  (sum, type) =>
+                    sum + ((m.problemCounts?.[type.key] ?? 0) / maxCount) * barW,
                   0,
                 );
                 const x = labelW + before;
@@ -298,7 +299,8 @@ export function RepeatedProblemsChart({ machines = [], timeline = [], totals }) 
                     const count = pt.problemCounts?.[key] ?? 0;
                     const height = (count / tlMax) * chartH;
                     const before = PROBLEM_TYPES.slice(0, typeIndex).reduce(
-                      (sum, type) => sum + ((pt.problemCounts?.[type.key] ?? 0) / tlMax) * chartH,
+                      (sum, type) =>
+                        sum + ((pt.problemCounts?.[type.key] ?? 0) / tlMax) * chartH,
                       0,
                     );
                     const y = base - before - height;

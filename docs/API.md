@@ -1,6 +1,5 @@
 # Backend API contract
 
-
 The frontend talks to the backend only through `src/api/http.js`. This file is the
 contract that backend must meet. A runnable reference that answers every endpoint
 with fake data is in `scripts/dev-api.mjs` (`pnpm dev:api`).

@@ -269,7 +269,10 @@ export function reportsAnalytics(plant, range = "today", machineId = null) {
       motorOverload: isMotor && idx === 1 ? Math.max(0, Math.round(scale / 4)) : 0,
       noPaddyRunning: isMotor && idx === 1 ? Math.max(0, Math.round(scale / 3)) : 0,
     };
-    const problemCount = Object.values(problemCounts).reduce((sum, count) => sum + count, 0);
+    const problemCount = Object.values(problemCounts).reduce(
+      (sum, count) => sum + count,
+      0,
+    );
 
     const underloadSec = isMotor ? Math.round(runSec * (idx === 1 ? 0.34 : 0.14)) : 0;
     const overloadSec = isMotor ? Math.round(runSec * (idx === 0 ? 0.12 : 0.06)) : 0;

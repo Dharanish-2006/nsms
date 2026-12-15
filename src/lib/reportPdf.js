@@ -346,7 +346,8 @@ function drawAnalyticsSection(doc, analytics, { M, tw, header, startY }) {
         let offset = 0;
         for (const [key, _label, color] of PROBLEM_TYPES) {
           const width = ((m.problemCounts?.[key] ?? 0) / maxProb) * barW;
-          if (width > 0) doc.setFillColor(...color).rect(barX + offset, ry + 1.8, width, 4.6, "F");
+          if (width > 0)
+            doc.setFillColor(...color).rect(barX + offset, ry + 1.8, width, 4.6, "F");
           offset += width;
         }
         doc
