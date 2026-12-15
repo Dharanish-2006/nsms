@@ -28,7 +28,7 @@ from .ingest import ingest
 from .iot import gateway_for_serial
 from .models import HourlyReport, Reading
 from .payloads import build_payloads
-from .reports import owner_report_rows
+from .reports import ANALYTICS_RANGES, owner_report_rows, reports_analytics
 from .publish import publish_ingest, publish_machine_change
 
 logger = logging.getLogger(__name__)
@@ -311,3 +311,17 @@ class DailyReportView(APIView):
                 "machines": rows,
             }
         )
+
+
+class ReportAnalyticsView(APIView):
+    permission_classes = [IsPlantOwner]
+
+    """GET /api/reports/analytics?plant=&range=today|yesterday|last7|month&machineId="""
+
+    def get(self, request):
+        range_id = request.query_params.get("range", "today")
+        if range_id not in ANALYTICS_RANGES:
+            raise ApiError("range must be one of today, yesterday, last7, month.", 422, "validation")
+        plant = request.query_params.get("plant") or None
+        machine_id = request.query_params.get("machineId") or None
+        return Response(reports_analytics(request.user, plant=plant, range_id=range_id, machine_id=machine_id))

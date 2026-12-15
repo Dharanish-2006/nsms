@@ -114,3 +114,79 @@ def test_today_run_kwh_is_in_the_machine_payload(anon, owner_client, gateway, ma
     m = next(x for x in owner_client.get("/api/machines").json()["machines"] if x["id"] == "sheller-1")
     assert m["todayRunKwh"] == pytest.approx(4.0, abs=0.2)
     assert owner_client.get("/api/machines/usage?range=day").status_code == 200
+
+
+def test_reports_analytics_covers_idle_problems_load_energy_and_kva(
+    anon, owner_client, gateway, machines, pf_threshold, operator
+):
+    # Sheller (36 kW) runs at low load (4 kW -> ~12% -> idle), plus a normal 24 kW run
+    t0 = timezone.now() - timedelta(minutes=25)
+    rows = []
+    for i in range(11):
+        rows.append(
+            {
+                "meterId": "1",
+                "ts": ms(t0 + timedelta(minutes=i)),
+                "kw": 4.0,
+                "pf": 0.94,
+                "kva": 4.26,
+                "kwh": 100.0 + 4.0 * i / 60,
+            }
+        )
+    # Sortex runs too: should never produce motor load bands, kVA demand, or PF problems
+    rows.append({"meterId": "4", "ts": ms(t0), "kw": 12.0, "pf": 0.70, "kva": 17.1, "kwh": 50.0})
+    rows.append({"meterId": "4", "ts": ms(t0 + timedelta(minutes=5)), "kw": 12.0, "pf": 0.70, "kva": 17.1, "kwh": 51.0})
+    assert push(anon, gateway, rows).status_code == 202
+
+    # Whitener 2 (22 kW) breaches the low-PF limit, recovers, then breaches it again.
+    for i, pf in enumerate([0.75, 0.95, 0.75]):
+        assert (
+            push(
+                anon,
+                gateway,
+                [
+                    {
+                        "meterId": "3",
+                        "ts": ms(t0 + timedelta(minutes=i * 2)),
+                        "kw": 15.0,
+                        "pf": pf,
+                        "kva": round(15.0 / pf, 2),
+                        "kwh": 200.0 + i * 0.5,
+                    }
+                ],
+            ).status_code
+            == 202
+        )
+
+    r = owner_client.get("/api/reports/analytics?range=today&machineId=sheller-1")
+    assert r.status_code == 200
+    body = r.json()
+    assert body["range"] == "today"
+    assert len(body["machines"]) == 3
+
+    sheller = next(m for m in body["machines"] if m["machineId"] == "sheller-1")
+    assert sheller["idleSec"] >= 500
+    assert sheller["idlePct"] > 50
+    assert sheller["idleKwh"] > 0
+    assert sheller["loadBands"]["available"] is True
+    assert sheller["loadBands"]["idleSec"] == sheller["idleSec"]
+    assert sheller["peakDemandKva"] > 0
+    assert sheller["demandKvaSource"] == "SOFTWARE"
+
+    whitener = next(m for m in body["machines"] if m["machineId"] == "whitener-2")
+    assert whitener["problemCount"] == 2
+    assert whitener["problemCounts"]["powerFactor"] == 2
+
+    sortex = next(m for m in body["machines"] if m["machineId"] == "sortex-1")
+    assert sortex["problemCount"] == 0
+    assert sortex["peakDemandKva"] is None
+    assert sortex["loadBands"]["available"] is False
+
+    assert body["selectedMachine"]["machineId"] == "sheller-1"
+    assert len(body["selectedMachine"]["kvaDemand"]["series"]) >= 1
+    assert body["totals"]["totalProblems"] == 2
+
+    # All 4 ranges succeed and invalid range returns 422
+    for rng in ("yesterday", "last7", "month"):
+        assert owner_client.get(f"/api/reports/analytics?range={rng}").status_code == 200
+    assert owner_client.get("/api/reports/analytics?range=bogus").status_code == 422

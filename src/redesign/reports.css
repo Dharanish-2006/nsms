@@ -1958,3 +1958,56 @@
     font-size: 12px;
   }
 }
+
+/* Pictorial report charts */
+.rm-reports .analytics-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;margin-bottom:8px}
+.rm-reports .chart-card{min-width:0;padding:16px 18px;border:1px solid var(--line);border-radius:var(--radius-card);background:var(--white);box-shadow:var(--shadow);display:flex;flex-direction:column;gap:12px}
+.rm-reports .chart-head h3{margin:0;font-size:15px;font-weight:750;letter-spacing:-.02em;color:var(--ink)}
+.rm-reports .chart-head p{margin:3px 0 0;font-size:12px;color:var(--muted)}
+.rm-reports .chart-body{display:flex;flex-direction:column;gap:10px}
+.rm-reports .report-svg{display:block;width:100%;height:auto;overflow:visible}
+.rm-reports .chart-kpis{display:flex;flex-wrap:wrap;gap:6px}
+.rm-reports .chart-kpi{display:inline-flex;align-items:center;gap:5px;padding:4px 9px;border-radius:999px;background:#f4f7f2;color:var(--muted);font-size:11.5px;font-weight:600}
+.rm-reports .chart-kpi strong{color:var(--ink);font-weight:750}
+.rm-reports .chart-kpi.ok{background:var(--green-soft);color:var(--green-dark)}
+.rm-reports .chart-kpi.ok strong{color:var(--green-dark)}
+.rm-reports .chart-kpi.warn{background:var(--amber-soft);color:var(--amber)}
+.rm-reports .chart-kpi.warn strong{color:var(--amber)}
+.rm-reports .chart-kpi.bad{background:var(--red-soft);color:var(--red)}
+.rm-reports .chart-kpi.bad strong{color:var(--red)}
+.rm-reports .chart-legend{display:flex;flex-wrap:wrap;gap:12px;padding-top:4px;border-top:1px solid #eef2ec;font-size:11.5px;color:var(--muted);font-weight:600}
+.rm-reports .chart-legend span{display:inline-flex;align-items:center;gap:5px}
+.rm-reports .chart-legend i{display:inline-block;width:10px;height:10px;border-radius:3px}
+.rm-reports .subchart-wrap{margin-top:2px;padding-top:8px;border-top:1px dashed var(--line)}
+.rm-reports .subchart-title{font-size:11px;font-weight:700;color:var(--muted);margin-bottom:4px}
+.rm-reports .share-strip{display:flex;height:9px;width:100%;border-radius:999px;overflow:hidden;background:#eef2ec;gap:1px}
+.rm-reports .share-strip span{display:block;height:100%}
+.rm-reports .insight-callout{padding:10px 12px;border-radius:11px;border:1px solid var(--line);background:#f6f8f5;display:flex;flex-direction:column;gap:2px}
+.rm-reports .insight-callout strong{font-size:13px;color:var(--ink)}
+.rm-reports .insight-callout span{font-size:12px;color:var(--muted)}
+.rm-reports .insight-callout.ok{background:var(--green-soft);border-color:#c6e2c8}
+.rm-reports .insight-callout.ok strong{color:var(--green-dark)}
+.rm-reports .insight-callout.warn{background:var(--amber-soft);border-color:#f3dca1}
+.rm-reports .insight-callout.warn strong{color:var(--amber)}
+.rm-reports .insight-callout.bad{background:var(--red-soft);border-color:#efc2bd}
+.rm-reports .insight-callout.bad strong{color:var(--red)}
+.rm-reports .donut-layout{display:grid;grid-template-columns:126px minmax(0,1fr);align-items:center;gap:14px}
+.rm-reports .donut-svg{width:120px;height:120px;justify-self:center}
+.rm-reports .band-bars{display:flex;flex-direction:column;gap:7px;min-width:0}
+.rm-reports .band-row{display:flex;flex-direction:column;gap:3px}
+.rm-reports .band-row-head{display:flex;justify-content:space-between;align-items:center;gap:8px;font-size:11.5px;color:var(--muted);font-weight:600}
+.rm-reports .band-row-head span{display:inline-flex;align-items:center;gap:6px}
+.rm-reports .band-row-head i{width:8px;height:8px;border-radius:2px;display:inline-block}
+.rm-reports .band-row-head strong{color:var(--ink);font-weight:750;white-space:nowrap}
+.rm-reports .band-track{height:7px;border-radius:999px;background:#eef2ec;overflow:hidden}
+.rm-reports .band-track.tall{height:10px;margin-top:4px}
+.rm-reports .band-track span{display:block;height:100%;border-radius:999px}
+.rm-reports .hp-capacity-box{padding-top:8px;border-top:1px solid #eef2ec}
+.rm-reports .chart-empty{padding:18px 12px;border-radius:11px;background:#f7f9f6;border:1px dashed var(--line);text-align:center}
+.rm-reports .chart-empty p{margin:0;font-size:12.5px;color:var(--muted)}
+.rm-reports .analytics-status.error{margin:12px 0;padding:12px 14px;border-radius:12px;background:var(--red-soft);color:var(--red);font-size:13px;font-weight:650}
+@media(max-width:960px){.rm-reports .analytics-grid{grid-template-columns:1fr}}
+@media(max-width:620px){
+  .rm-reports .chart-card{padding:13px 12px;border-radius:14px}
+   .rm-reports .donut-layout{grid-template-columns:1fr;gap:10px}
+}

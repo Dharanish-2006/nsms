@@ -1,5 +1,6 @@
 # Backend API contract
 
+
 The frontend talks to the backend only through `src/api/http.js`. This file is the
 contract that backend must meet. A runnable reference that answers every endpoint
 with fake data is in `scripts/dev-api.mjs` (`pnpm dev:api`).
@@ -248,6 +249,11 @@ plants and alerts of gateways connected to them, and rename a machine or change 
 
 **Reports.** `GET /reports/daily?plant=&date=YYYY-MM-DD` returns the consolidated per-machine day
 (energy, running energy, runtime, average/max power, average power factor).
+`GET /reports/analytics?plant=&range=today|yesterday|last7|month&machineId=` returns plant-wide
+idle runtime, repeated alert occurrences by alert type, motor load overview, energy consumption
+ranking, and selected-machine load-band insight & kVA demand series. Repeated-problem history
+starts accumulating after the alert-event migration is applied; older alert occurrences are not
+backfilled.
 `usage`: `consumedKwh` is all metered energy over the last 7 / 30 IST days (today included);
 `actualKwh` is the part used while the machine was running.
 

@@ -226,3 +226,21 @@ def test_yesterday_and_last7_come_from_hourly_reports(settings):
 
     sortex = metrics.past_periods(rows, now, rated_kw=0, with_standard=False)
     assert set(sortex["yesterday"]) == {"runSec", "energyKwh", "avgPf"}
+
+
+def test_load_band_classification_and_peak_kva_fallback():
+    # 10 HP motor => 7.457 kW, eff 0.85
+    assert metrics.classify_load_band(1.0, 7.457) == "idle"
+    assert metrics.classify_load_band(3.0, 7.457) == "underload"
+    assert metrics.classify_load_band(5.8, 7.457) == "optimal"
+    assert metrics.classify_load_band(8.0, 7.457) == "overload"
+    # > 50 HP motor falls back to kw / rated_kw * 100
+    assert metrics.load_pct(30.0, 60.0) == pytest.approx(50.0)
+
+    c = metrics.new_calc()
+    t = ts(2026, 12, 7, 10)
+    for i, kva in enumerate([10.0, 14.0, 12.0]):
+        metrics.update_max_kva_demand(c, kva, t + i * 60)
+    assert metrics.peak_kva(c) == (pytest.approx(12.0), "SOFTWARE")
+    c["demand_kva_meter"] = 18.5
+    assert metrics.peak_kva(c) == (18.5, "METER")

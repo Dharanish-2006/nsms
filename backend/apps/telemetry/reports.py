@@ -1,14 +1,120 @@
+from collections import defaultdict
+from datetime import timedelta
+
 from django.db.models import Max, Sum
+from django.utils import timezone
 
+from apps.alerts.models import AlertEvent
+from apps.common.timeutil import day_start_at, local_hour_start, shift_date, to_ms
 from apps.plants.access import accessible_machines, window_q
+from apps.plants.models import Machine
 
+from . import metrics
 from .models import HourlyReport
 
-KW_PER_HP = 0.7457  # 1 mechanical horsepower in kW (a physical constant, not a setting)
+KW_PER_HP = metrics.KW_PER_HP
+ANALYTICS_RANGES = ("today", "yesterday", "last7", "month")
+PROBLEM_TYPES = (
+    "powerFactor",
+    "overVoltage",
+    "underVoltage",
+    "overCurrent",
+    "motorOverload",
+    "noPaddyRunning",
+)
 
 
 def rated_hp(machine):
     return round(machine.rated_kw / KW_PER_HP, 1) if machine.rated_kw else None
+
+
+def _range_bounds(range_id, now):
+    local_now = timezone.localtime(now)
+    today = shift_date(local_now)
+    if range_id == "today":
+        return day_start_at(today), local_now, "hour"
+    if range_id == "yesterday":
+        yday = today - timedelta(days=1)
+        return day_start_at(yday), day_start_at(today), "hour"
+    if range_id == "last7":
+        return day_start_at(today - timedelta(days=6)), local_now, "day"
+    if range_id == "month":
+        return day_start_at(today.replace(day=1)), local_now, "day"
+    raise ValueError(f"Unknown range: {range_id}")
+
+
+def _time_slots(start, end, mode):
+    slots = []
+    if mode == "hour":
+        cursor = local_hour_start(start)
+        limit = end
+        # Include at least the start hour, up to the hour containing `end`
+        while (cursor < limit or not slots) and len(slots) < 48:
+            slots.append((cursor, cursor.strftime("%H:00")))
+            cursor += timedelta(hours=1)
+    else:
+        day = shift_date(start)
+        last_day = shift_date(end - timedelta(seconds=1)) if end > start else day
+        while day <= last_day and len(slots) < 62:
+            slots.append((day, day.strftime("%d %b")))
+            day += timedelta(days=1)
+    return slots
+
+
+def _machine_insight(is_motor, rated_hp_val, run_sec, idle_pct, idle_kwh, avg_load_pct, bands, available):
+    if not is_motor:
+        return {
+            "tone": "idle",
+            "headline": "Non-motor equipment",
+            "detail": "Motor load insight and kVA demand apply to motor-driven machines only.",
+        }
+    if not rated_hp_val:
+        return {
+            "tone": "warn",
+            "headline": "Motor rating not set",
+            "detail": "Set the motor HP in Settings to unlock load bands and sizing insights.",
+        }
+    if run_sec <= 0:
+        return {
+            "tone": "idle",
+            "headline": "No runtime recorded",
+            "detail": "This motor has not run during the selected period.",
+        }
+    if not available:
+        return {
+            "tone": "idle",
+            "headline": f"Average load {avg_load_pct:.0f}%",
+            "detail": "Detailed time-in-band breakdown collects as new readings arrive.",
+        }
+    band_total = max(
+        1,
+        bands["idleSec"] + bands["underloadSec"] + bands["optimalSec"] + bands["overloadSec"],
+    )
+    overload_pct = bands["overloadSec"] / band_total * 100
+    optimal_pct = bands["optimalSec"] / band_total * 100
+    if overload_pct >= 25:
+        return {
+            "tone": "bad",
+            "headline": "Frequent overload operation",
+            "detail": f"{overload_pct:.0f}% of runtime exceeded 85% load. Inspect feed rate or motor sizing.",
+        }
+    if idle_pct >= 25:
+        return {
+            "tone": "warn",
+            "headline": "High suspected idle runtime",
+            "detail": f"{idle_pct:.0f}% of runtime ran below 25% load ({idle_kwh:.1f} kWh wasted).",
+        }
+    if avg_load_pct < 50:
+        return {
+            "tone": "warn",
+            "headline": "Underloaded operation",
+            "detail": f"Averaged {avg_load_pct:.0f}% of {rated_hp_val} HP. Motor may be running lightly or oversized.",
+        }
+    return {
+        "tone": "ok",
+        "headline": "Healthy operating load",
+        "detail": f"{optimal_pct:.0f}% of runtime stayed in the 50–85% optimal load band.",
+    }
 
 
 def owner_report_rows(user, start, end, machines=None):
@@ -49,3 +155,256 @@ def owner_report_rows(user, start, end, machines=None):
             }
         )  # fmt: skip
     return rows
+
+
+def reports_analytics(user, plant=None, range_id="today", machine_id=None, now=None):
+    now = now or timezone.now()
+    start, end, mode = _range_bounds(range_id, now)
+
+    machines_qs = accessible_machines(user).select_related("gateway__plant", "state")
+    if plant:
+        machines_qs = machines_qs.filter(gateway__plant__name=plant)
+    machines = list(machines_qs)
+    ids = [m.pk for m in machines]
+
+    hourly_qs = HourlyReport.objects.filter(
+        window_q(user), machine_id__in=ids, hour__gte=start, hour__lt=end
+    ).order_by("hour")
+    hourly_by_machine = defaultdict(list)
+    for hr in hourly_qs:
+        hourly_by_machine[hr.machine_id].append(hr)
+
+    events_qs = AlertEvent.objects.filter(
+        window_q(user, gateway_field="machine__gateway", time_field="occurred_at"),
+        owner=user,
+        machine_id__in=ids,
+        kind=AlertEvent.Kind.RAISED,
+        occurred_at__gte=start,
+        occurred_at__lt=end,
+    ).order_by("occurred_at")
+
+    problems_by_machine = defaultdict(lambda: {"counts": defaultdict(int), "last": None})
+    slots = _time_slots(start, end, mode)
+    problem_buckets = {k: defaultdict(int) for k, _ in slots}
+    for ev in events_qs:
+        pm = problems_by_machine[ev.machine_id]
+        pm["counts"][ev.param] += 1
+        pm["last"] = to_ms(ev.occurred_at)
+        slot_key = local_hour_start(ev.occurred_at) if mode == "hour" else shift_date(ev.occurred_at)
+        if slot_key in problem_buckets:
+            problem_buckets[slot_key][ev.param] += 1
+
+    total_plant_kwh = sum(sum(r.kwh for r in hourly_by_machine[m.pk]) for m in machines)
+    machine_rows = []
+    selected_obj = None
+
+    for m in machines:
+        m_rows = hourly_by_machine[m.pk]
+        is_motor = m.type != Machine.Type.SORTEX
+        hp = rated_hp(m) if is_motor else None
+
+        run_sec = int(sum(r.run_seconds for r in m_rows))
+        idle_sec = min(int(sum(r.idle_seconds for r in m_rows)), run_sec) if is_motor else 0
+        loaded_sec = max(0, run_sec - idle_sec)
+        idle_pct = round(idle_sec / run_sec * 100, 1) if (is_motor and run_sec > 0) else 0.0
+        idle_kwh = round(sum(r.idle_kwh for r in m_rows), 2) if is_motor else 0.0
+
+        kwh = round(sum(r.kwh for r in m_rows), 2)
+        run_kwh_raw = sum(r.run_kwh for r in m_rows)
+        run_kwh = round(run_kwh_raw, 2)
+        samples = sum(r.samples for r in m_rows)
+        avg_kw = round(sum(r.sum_kw for r in m_rows) / samples, 2) if samples > 0 else 0.0
+        max_kw = round(max((r.max_kw for r in m_rows), default=0.0), 2)
+
+        avg_run_kw = (run_kwh_raw / (run_sec / 3600)) if run_sec > 0 else 0.0
+        avg_load_pct = (
+            round(metrics.load_pct(avg_run_kw, m.rated_kw), 1)
+            if (is_motor and m.rated_kw > 0 and run_sec > 0)
+            else 0.0
+        )
+        peak_load_pct = (
+            round(metrics.load_pct(max_kw, m.rated_kw), 1)
+            if (is_motor and m.rated_kw > 0 and max_kw > 0)
+            else 0.0
+        )
+
+        avg_kva = round(sum(r.sum_kva for r in m_rows) / samples, 2) if samples > 0 else 0.0
+        max_kva = round(max((r.max_kva for r in m_rows), default=0.0), 2)
+
+        state = getattr(m, "state", None)
+        calc = metrics.get_calc(state) if state is not None else {}
+        live_peak_kva, live_kva_src = metrics.peak_kva(calc) if (state is not None and is_motor) else (0.0, None)
+        hr_demand_kva = max((r.max_demand_kva for r in m_rows), default=0.0)
+        if not is_motor:
+            peak_demand_kva, demand_source = None, None
+        elif hr_demand_kva > 0:
+            peak_demand_kva = round(hr_demand_kva, 2)
+            demand_source = "METER" if calc.get("demand_kva_meter") is not None else "SOFTWARE"
+        elif range_id == "today" and live_peak_kva > 0:
+            peak_demand_kva = round(live_peak_kva, 2)
+            demand_source = live_kva_src
+        elif max_kva > 0:
+            peak_demand_kva = max_kva
+            demand_source = "SOFTWARE"
+        else:
+            peak_demand_kva, demand_source = None, None
+
+        hours = run_sec / 3600
+        if is_motor and m.rated_kw > 0:
+            low, high = metrics.expected_power_range(m.rated_kw)
+            expected_min = round(low * hours, 2)
+            expected_max = round(high * hours, 2)
+            standard = metrics.energy_vs_standard(run_kwh_raw, hours, m.rated_kw)
+        else:
+            expected_min = expected_max = standard = None
+
+        underload_sec = int(sum(r.underload_seconds for r in m_rows)) if is_motor else 0
+        optimal_sec = int(sum(r.optimal_seconds for r in m_rows)) if is_motor else 0
+        overload_sec = int(sum(r.overload_seconds for r in m_rows)) if is_motor else 0
+        bands_available = is_motor and m.rated_kw > 0 and (idle_sec + underload_sec + optimal_sec + overload_sec) > 0
+
+        pm = problems_by_machine[m.pk]
+        problem_counts = {key: pm["counts"][key] for key in PROBLEM_TYPES}
+        problem_count = sum(problem_counts.values())
+        row = {
+            "machineId": m.pk,
+            "machineName": m.name,
+            "type": m.type,
+            "ratedKw": 0 if not is_motor else m.rated_kw,
+            "ratedHp": hp,
+            "runSec": run_sec,
+            "loadedSec": loaded_sec,
+            "idleSec": idle_sec,
+            "idlePct": idle_pct,
+            "idleKwh": idle_kwh,
+            "kwh": kwh,
+            "runKwh": run_kwh,
+            "energySharePct": round(kwh / total_plant_kwh * 100, 1) if total_plant_kwh > 0 else 0.0,
+            "expectedMinKwh": expected_min,
+            "expectedMaxKwh": expected_max,
+            "standard": standard,
+            "avgKw": avg_kw,
+            "maxKw": max_kw,
+            "avgLoadPct": avg_load_pct,
+            "peakLoadPct": peak_load_pct,
+            "avgKva": avg_kva,
+            "maxKva": max_kva,
+            "peakDemandKva": peak_demand_kva,
+            "demandKvaSource": demand_source,
+            "problemCount": problem_count,
+            "problemCounts": problem_counts,
+            "lastProblemAt": pm["last"],
+            "loadBands": {
+                "available": bands_available,
+                "idleSec": idle_sec,
+                "underloadSec": underload_sec,
+                "optimalSec": optimal_sec,
+                "overloadSec": overload_sec,
+            },
+        }
+        machine_rows.append(row)
+        if machine_id and m.pk == machine_id:
+            selected_obj = (m, row)
+
+    if selected_obj is None and machine_rows:
+        first_motor = next(
+            ((m, r) for m, r in zip(machines, machine_rows) if m.type != Machine.Type.SORTEX),
+            (machines[0], machine_rows[0]),
+        )
+        selected_obj = first_motor
+
+    selected_payload = None
+    if selected_obj is not None:
+        sm, srow = selected_obj
+        is_motor = sm.type != Machine.Type.SORTEX
+        eff = metrics.efficiency_for_hp(srow["ratedHp"]) if srow["ratedHp"] else None
+        avg_run_kw = (srow["runKwh"] / (srow["runSec"] / 3600)) if srow["runSec"] > 0 else 0.0
+        eff_used = eff if eff is not None else 0.90
+        avg_output_hp = round(avg_run_kw * eff_used / 0.746, 1) if (is_motor and avg_run_kw > 0) else 0.0
+
+        slot_data = {
+            k: {"samples": 0, "sum_kva": 0.0, "max_kva": 0.0, "demand_kva": 0.0, "sum_kw": 0.0}
+            for k, _ in slots
+        }
+        for hr in hourly_by_machine[sm.pk]:
+            k = local_hour_start(hr.hour) if mode == "hour" else shift_date(hr.hour)
+            if k in slot_data:
+                sd = slot_data[k]
+                sd["samples"] += hr.samples
+                sd["sum_kva"] += hr.sum_kva
+                sd["max_kva"] = max(sd["max_kva"], hr.max_kva)
+                sd["demand_kva"] = max(sd["demand_kva"], hr.max_demand_kva or hr.max_kva)
+                sd["sum_kw"] += hr.sum_kw
+
+        series = []
+        for k, label in slots:
+            sd = slot_data[k]
+            ts_dt = k if mode == "hour" else day_start_at(k)
+            n = sd["samples"]
+            series.append(
+                {
+                    "t": to_ms(ts_dt),
+                    "label": label,
+                    "avgKva": round(sd["sum_kva"] / n, 2) if n else 0.0,
+                    "peakKva": round(sd["max_kva"], 2),
+                    "demandKva": round(sd["demand_kva"], 2),
+                    "avgKw": round(sd["sum_kw"] / n, 2) if n else 0.0,
+                }
+            )
+
+        selected_payload = {
+            "machineId": sm.pk,
+            "machineName": sm.name,
+            "type": sm.type,
+            "ratedKw": srow["ratedKw"],
+            "ratedHp": srow["ratedHp"],
+            "avgEfficiency": eff,
+            "avgOutputHp": avg_output_hp,
+            "avgLoadPct": srow["avgLoadPct"],
+            "peakLoadPct": srow["peakLoadPct"],
+            "loadBands": srow["loadBands"],
+            "insight": _machine_insight(
+                is_motor,
+                srow["ratedHp"],
+                srow["runSec"],
+                srow["idlePct"],
+                srow["idleKwh"],
+                srow["avgLoadPct"],
+                srow["loadBands"],
+                srow["loadBands"]["available"],
+            ),
+            "kvaDemand": {
+                "peakDemandKva": srow["peakDemandKva"],
+                "source": srow["demandKvaSource"],
+                "avgKva": srow["avgKva"],
+                "maxKva": srow["maxKva"],
+                "avgKw": srow["avgKw"],
+                "series": series,
+            },
+        }
+
+    problem_timeline = [
+        {
+            "t": to_ms(k if mode == "hour" else day_start_at(k)),
+            "label": label,
+            "problemCounts": {key: problem_buckets[k][key] for key in PROBLEM_TYPES},
+        }
+        for k, label in slots
+    ]
+
+    return {
+        "range": range_id,
+        "plant": plant or (machines[0].gateway.plant.name if machines else None),
+        "startMs": to_ms(start),
+        "endMs": to_ms(end),
+        "totals": {
+            "totalKwh": round(total_plant_kwh, 2),
+            "totalRunSec": sum(r["runSec"] for r in machine_rows),
+            "totalIdleSec": sum(r["idleSec"] for r in machine_rows),
+            "totalIdleKwh": round(sum(r["idleKwh"] for r in machine_rows), 2),
+            "totalProblems": sum(r["problemCount"] for r in machine_rows),
+        },
+        "machines": machine_rows,
+        "problemTimeline": problem_timeline,
+        "selectedMachine": selected_payload,
+    }

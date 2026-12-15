@@ -1,6 +1,8 @@
 import { ApiError } from "../client";
 import { sortAlerts } from "../../lib/alerts";
 import { PARAMS } from "../../lib/params";
+import { istHour } from "../../lib/format";
+import { kwToHp, mechanicalOutput } from "../../lib/motor";
 import { evaluate } from "./alertEngine";
 import { createInitial, MACHINES, PLANTS, tick } from "./sim";
 import { load, save } from "./storage";
@@ -49,13 +51,48 @@ export const setThresholds = (list) => save(TH_KEY, list);
 export const getPhones = () => load(PH_KEY, DEFAULT_PHONES);
 export const setPhones = (list) => save(PH_KEY, list);
 
+function mockPeriodStats(m, scale, stdFactor = 1) {
+  const isMotor = m.def.type !== "sortex";
+  const todayKwh = m.hourlyKwh.reduce((a, b) => a + b, 0);
+  const runSec = Math.round(m.todaySec * scale);
+  const energyKwh = Number((todayKwh * scale * stdFactor).toFixed(2));
+  if (!isMotor) return { runSec, energyKwh };
+  const hours = runSec / 3600;
+  const low = m.def.ratedKw * (1 / 0.9);
+  const high = m.def.ratedKw * (1 / 0.8);
+  const expectedMinKwh = m.def.ratedKw ? Number((low * hours).toFixed(2)) : null;
+  const expectedMaxKwh = m.def.ratedKw ? Number((high * hours).toFixed(2)) : null;
+  let standard = "NO_RUN";
+  if (runSec > 0 && runSec < 600) standard = "INSUFFICIENT";
+  else if (runSec > 0 && expectedMinKwh != null) {
+    standard =
+      energyKwh < expectedMinKwh
+        ? "BELOW_RANGE"
+        : energyKwh > expectedMaxKwh
+          ? "ABOVE_RANGE"
+          : "WITHIN_RANGE";
+  }
+  return {
+    runSec,
+    energyKwh,
+    avgPf: m.pfRunN ? Number((m.pfRunSum / m.pfRunN).toFixed(3)) : m.def.basePf,
+    expectedMinKwh,
+    expectedMaxKwh,
+    standard,
+  };
+}
+
 function snapshot(m) {
+  const isMotor = m.def.type !== "sortex";
+  const maxDemandKva = isMotor
+    ? Number(((m.def.baseKw * 1.12) / Math.max(m.def.basePf, 0.7)).toFixed(2))
+    : null;
   return {
     id: m.def.id,
     name: m.def.name,
     plant: m.def.plant,
     type: m.def.type,
-    ratedKw: m.def.ratedKw,
+    ratedKw: isMotor ? m.def.ratedKw : 0,
     on: m.on,
     updatedAt: m.updatedAt,
     kw: m.kw,
@@ -78,6 +115,14 @@ function snapshot(m) {
     avgPfRun: m.pfRunN ? m.pfRunSum / m.pfRunN : null,
     hourlyKwh: m.hourlyKwh,
     hourOn: m.hourOn,
+    maxDemandKva,
+    maxDemandKvaSource: isMotor ? "SOFTWARE" : null,
+    periods: {
+      today: mockPeriodStats(m, 1, 1),
+      yesterday: mockPeriodStats(m, 1.05, 0.98),
+      last7: mockPeriodStats(m, 6.4, 1.01),
+      month: mockPeriodStats(m, 14.5, 1.0),
+    },
   };
 }
 
@@ -172,4 +217,235 @@ export function machineSummary(id, hours) {
 export function listAlerts(plant) {
   advance();
   return sortAlerts([...alertMap.values()].filter((a) => !plant || a.plant === plant));
+}
+
+const RANGE_SCALES = { today: 1, yesterday: 1.05, last7: 6.4, month: 14.5 };
+
+export function reportsAnalytics(plant, range = "today", machineId = null) {
+  advance();
+  const scale = RANGE_SCALES[range] ?? 1;
+  const now = Date.now();
+  const list = machines.filter((m) => !plant || m.def.plant === plant);
+  const rawTotalKwh = list.reduce(
+    (sum, m) => sum + m.hourlyKwh.reduce((a, b) => a + b, 0) * scale,
+    0,
+  );
+
+  const machineRows = list.map((m, idx) => {
+    const isMotor = m.def.type !== "sortex";
+    const ratedKw = isMotor ? m.def.ratedKw : 0;
+    const ratedHp = ratedKw ? kwToHp(ratedKw) : null;
+    const period = mockPeriodStats(m, scale, 1);
+    const runSec = period.runSec;
+    // Realistic varied profiles across demo machines
+    const idleShare = !isMotor ? 0 : idx === 1 ? 0.28 : idx === 0 ? 0.08 : 0.14;
+    const idleSec = isMotor ? Math.round(runSec * idleShare) : 0;
+    const loadedSec = Math.max(0, runSec - idleSec);
+    const idleKwh = isMotor ? Number(((ratedKw * 0.18 * idleSec) / 3600).toFixed(2)) : 0;
+    const avgRunKw = runSec > 0 ? period.energyKwh / (runSec / 3600) : m.def.baseKw;
+    const mech = ratedHp ? mechanicalOutput(avgRunKw, ratedHp) : null;
+    const avgLoadPct = isMotor
+      ? Number(
+          (mech ? mech.loadPct : ratedKw ? (avgRunKw / ratedKw) * 100 : 0).toFixed(1),
+        )
+      : 0;
+    const peakLoadPct = isMotor ? Number(Math.min(115, avgLoadPct * 1.18).toFixed(1)) : 0;
+    const avgKva = Number((avgRunKw / Math.max(m.def.basePf, 0.7)).toFixed(2));
+    const maxKva = Number((avgKva * 1.14).toFixed(2));
+    const peakDemandKva = isMotor ? Number((avgKva * 1.1).toFixed(2)) : null;
+
+    const pfProblemCount = !isMotor
+      ? 0
+      : m.def.basePf < 0.85
+        ? Math.round(2 * scale)
+        : idx === 0
+          ? Math.round(1 * Math.min(scale, 3))
+          : 0;
+    const problemCounts = {
+      powerFactor: pfProblemCount,
+      overVoltage: 0,
+      underVoltage: 0,
+      overCurrent: isMotor && idx === 0 ? Math.max(0, Math.round(scale / 3)) : 0,
+      motorOverload: isMotor && idx === 1 ? Math.max(0, Math.round(scale / 4)) : 0,
+      noPaddyRunning: isMotor && idx === 1 ? Math.max(0, Math.round(scale / 3)) : 0,
+    };
+    const problemCount = Object.values(problemCounts).reduce((sum, count) => sum + count, 0);
+
+    const underloadSec = isMotor ? Math.round(runSec * (idx === 1 ? 0.34 : 0.14)) : 0;
+    const overloadSec = isMotor ? Math.round(runSec * (idx === 0 ? 0.12 : 0.06)) : 0;
+    const optimalSec = isMotor
+      ? Math.max(0, runSec - idleSec - underloadSec - overloadSec)
+      : 0;
+
+    return {
+      machineId: m.def.id,
+      machineName: m.def.name,
+      type: m.def.type,
+      ratedKw,
+      ratedHp,
+      runSec,
+      loadedSec,
+      idleSec,
+      idlePct: runSec > 0 && isMotor ? Number(((idleSec / runSec) * 100).toFixed(1)) : 0,
+      idleKwh,
+      kwh: period.energyKwh,
+      runKwh: period.energyKwh,
+      energySharePct:
+        rawTotalKwh > 0 ? Number(((period.energyKwh / rawTotalKwh) * 100).toFixed(1)) : 0,
+      expectedMinKwh: period.expectedMinKwh ?? null,
+      expectedMaxKwh: period.expectedMaxKwh ?? null,
+      standard: period.standard ?? null,
+      avgKw: Number(avgRunKw.toFixed(2)),
+      maxKw: Number((avgRunKw * 1.16).toFixed(2)),
+      avgLoadPct,
+      peakLoadPct,
+      avgKva,
+      maxKva,
+      peakDemandKva,
+      demandKvaSource: isMotor ? "SOFTWARE" : null,
+      problemCount,
+      problemCounts,
+      lastProblemAt: problemCount > 0 ? now - 45 * 60000 : null,
+      loadBands: {
+        available: isMotor && ratedKw > 0 && runSec > 0,
+        idleSec,
+        underloadSec,
+        optimalSec,
+        overloadSec,
+      },
+    };
+  });
+
+  const hourlyMode = range === "today" || range === "yesterday";
+  const slotCount = hourlyMode
+    ? range === "today"
+      ? Math.max(6, istHour(now) - 5)
+      : 24
+    : range === "last7"
+      ? 7
+      : 15;
+  const selectedRow =
+    machineRows.find((r) => r.machineId === machineId) ??
+    machineRows.find((r) => r.type !== "sortex") ??
+    machineRows[0] ??
+    null;
+  const selectedSim = selectedRow
+    ? list.find((m) => m.def.id === selectedRow.machineId)
+    : null;
+
+  const series = Array.from({ length: slotCount }, (_, i) => {
+    const t = hourlyMode
+      ? now - (slotCount - 1 - i) * 3600000
+      : now - (slotCount - 1 - i) * 86400000;
+    const label = hourlyMode
+      ? `${String((6 + i) % 24).padStart(2, "0")}:00`
+      : new Date(t).toLocaleDateString("en-GB", {
+          timeZone: "Asia/Kolkata",
+          day: "2-digit",
+          month: "short",
+        });
+    const wave = 0.88 + 0.2 * Math.sin(i * 0.7);
+    const baseKw = selectedRow ? selectedRow.avgKw * wave : 0;
+    const baseKva = selectedRow ? selectedRow.avgKva * wave : 0;
+    return {
+      t,
+      label,
+      avgKva: Number(baseKva.toFixed(2)),
+      peakKva: Number((baseKva * 1.12).toFixed(2)),
+      demandKva: Number((baseKva * 1.07).toFixed(2)),
+      avgKw: Number(baseKw.toFixed(2)),
+    };
+  });
+
+  const problemTimeline = series.map((s, i) => ({
+    t: s.t,
+    label: s.label,
+    problemCounts: {
+      powerFactor: i % 3 === 1 ? 1 : 0,
+      overVoltage: 0,
+      underVoltage: 0,
+      overCurrent: i % 5 === 2 ? 1 : 0,
+      motorOverload: i % 7 === 3 ? 1 : 0,
+      noPaddyRunning: i % 6 === 4 ? 1 : 0,
+    },
+  }));
+
+  let selectedMachine = null;
+  if (selectedRow && selectedSim) {
+    const isMotor = selectedRow.type !== "sortex";
+    const bands = selectedRow.loadBands;
+    const bandTotal = Math.max(
+      1,
+      bands.idleSec + bands.underloadSec + bands.optimalSec + bands.overloadSec,
+    );
+    const optimalPct = Math.round((bands.optimalSec / bandTotal) * 100);
+    const mech = selectedRow.ratedHp
+      ? mechanicalOutput(selectedRow.avgKw, selectedRow.ratedHp)
+      : null;
+    let insight;
+    if (!isMotor) {
+      insight = {
+        tone: "idle",
+        headline: "Non-motor equipment",
+        detail: "Motor load insight and kVA demand apply to motor-driven machines only.",
+      };
+    } else if (selectedRow.idlePct >= 25) {
+      insight = {
+        tone: "warn",
+        headline: "High suspected idle runtime",
+        detail: `${selectedRow.idlePct.toFixed(0)}% of runtime ran below 25% load (${selectedRow.idleKwh.toFixed(1)} kWh wasted).`,
+      };
+    } else if (selectedRow.avgLoadPct < 50) {
+      insight = {
+        tone: "warn",
+        headline: "Underloaded operation",
+        detail: `Averaged ${selectedRow.avgLoadPct.toFixed(0)}% of ${selectedRow.ratedHp} HP.`,
+      };
+    } else {
+      insight = {
+        tone: "ok",
+        headline: "Healthy operating load",
+        detail: `${optimalPct}% of runtime stayed in the 50–85% optimal load band.`,
+      };
+    }
+
+    selectedMachine = {
+      machineId: selectedRow.machineId,
+      machineName: selectedRow.machineName,
+      type: selectedRow.type,
+      ratedKw: selectedRow.ratedKw,
+      ratedHp: selectedRow.ratedHp,
+      avgEfficiency: mech?.efficiency ?? 0.9,
+      avgOutputHp: mech ? Number(mech.outputHp.toFixed(1)) : 0,
+      avgLoadPct: selectedRow.avgLoadPct,
+      peakLoadPct: selectedRow.peakLoadPct,
+      loadBands: bands,
+      insight,
+      kvaDemand: {
+        peakDemandKva: selectedRow.peakDemandKva,
+        source: selectedRow.demandKvaSource,
+        avgKva: selectedRow.avgKva,
+        maxKva: selectedRow.maxKva,
+        avgKw: selectedRow.avgKw,
+        series,
+      },
+    };
+  }
+
+  return {
+    range,
+    plant: plant || machineRows[0]?.plant || "Plant 1",
+    startMs: now - (hourlyMode ? slotCount * 3600000 : slotCount * 86400000),
+    endMs: now,
+    totals: {
+      totalKwh: Number(rawTotalKwh.toFixed(2)),
+      totalRunSec: machineRows.reduce((s, r) => s + r.runSec, 0),
+      totalIdleSec: machineRows.reduce((s, r) => s + r.idleSec, 0),
+      totalIdleKwh: Number(machineRows.reduce((s, r) => s + r.idleKwh, 0).toFixed(2)),
+      totalProblems: machineRows.reduce((s, r) => s + r.problemCount, 0),
+    },
+    machines: machineRows,
+    problemTimeline,
+    selectedMachine,
+  };
 }

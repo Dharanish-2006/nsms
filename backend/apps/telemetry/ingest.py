@@ -211,6 +211,9 @@ def apply_sample(machine, state, s, hourly):
         if s.max_demand_kva is not None:
             c["demand_kva_meter"] = s.max_demand_kva
         metrics.update_max_demand(c, s.kw, now)
+        metrics.update_max_kva_demand(c, s.kva, now)
+        kva_peak, _ = metrics.peak_kva(c)
+        hr.max_demand_kva = max(hr.max_demand_kva, kva_peak)
 
     # kVAr is derived from kVA and kW when the gateway does not send it, so the triangle
     # check only means something when kVAr was measured.
@@ -227,6 +230,17 @@ def apply_sample(machine, state, s, hourly):
     if credited > 0:
         hr.run_seconds += credited
         hr.run_kwh += max(s.kw, 0.0) * credited / 3600
+        if not sorter and machine.rated_kw > 0:
+            band = metrics.classify_load_band(s.kw, machine.rated_kw)
+            if band == "idle":
+                hr.idle_seconds += credited
+                hr.idle_kwh += max(s.kw, 0.0) * credited / 3600
+            elif band == "underload":
+                hr.underload_seconds += credited
+            elif band == "optimal":
+                hr.optimal_seconds += credited
+            else:
+                hr.overload_seconds += credited
     if running and s.pf:
         hr.sum_pf += s.pf
         hr.pf_samples += 1
@@ -237,6 +251,8 @@ def apply_sample(machine, state, s, hourly):
     hr.samples += 1
     hr.sum_kw += s.kw
     hr.max_kw = max(hr.max_kw, s.kw)
+    hr.sum_kva += s.kva
+    hr.max_kva = max(hr.max_kva, s.kva)
     hr.sum_current += s.current
     hr.max_current = max(hr.max_current, s.current)
 

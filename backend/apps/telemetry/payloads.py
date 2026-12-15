@@ -70,7 +70,8 @@ def machine_payload(machine, state, hourly_rows, now):
                 **metrics.periods_view(metrics.new_calc(), machine.rated_kw, now, machine.type != Machine.Type.SORTEX),
                 **metrics.past_periods(hourly_rows, now, machine.rated_kw, machine.type != Machine.Type.SORTEX),
             },
-            "maxDemandKw": 0, "maxDemandSource": None, "instantLoad": 0, "maxDemandKva": None,
+            "maxDemandKw": 0, "maxDemandSource": None, "instantLoad": 0,
+            "maxDemandKva": None, "maxDemandKvaSource": None,
             "standardKw": _standard_kw(machine) if machine.type != Machine.Type.SORTEX else None,
             "lastRun": None, "readingCheck": None,
         }  # fmt: skip
@@ -88,6 +89,7 @@ def machine_payload(machine, state, hourly_rows, now):
     c = metrics.get_calc(state)
     with_standard = machine.type != Machine.Type.SORTEX
     peak, peak_source = metrics.peak_kw(c)
+    kva_peak, kva_source = metrics.peak_kva(c)
     last_run = None
     if c.get("last_run_sec"):
         last_run = {
@@ -138,7 +140,8 @@ def machine_payload(machine, state, hourly_rows, now):
         "maxDemandKw": round(peak, 2) if with_standard else 0,
         "maxDemandSource": peak_source if with_standard else None,
         "instantLoad": round(load_factor, 1),
-        "maxDemandKva": round(c["demand_kva_meter"], 2) if with_standard and c.get("demand_kva_meter") else None,
+        "maxDemandKva": round(kva_peak, 2) if with_standard and kva_peak > 0 else None,
+        "maxDemandKvaSource": kva_source if with_standard and kva_peak > 0 else None,
         "standardKw": _standard_kw(machine) if with_standard else None,
         "lastRun": last_run,
         "readingCheck": None if ok is None else ("OK" if ok else "CHECK"),

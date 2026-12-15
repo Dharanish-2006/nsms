@@ -72,6 +72,14 @@ class HourlyReport(models.Model):
     max_current = models.FloatField(default=0)
     pf_samples = models.PositiveIntegerField(default=0)
     sum_pf = models.FloatField(default=0)
+    idle_seconds = models.FloatField(default=0)
+    idle_kwh = models.FloatField(default=0)
+    underload_seconds = models.FloatField(default=0)
+    optimal_seconds = models.FloatField(default=0)
+    overload_seconds = models.FloatField(default=0)
+    sum_kva = models.FloatField(default=0)
+    max_kva = models.FloatField(default=0)
+    max_demand_kva = models.FloatField(default=0)
 
     class Meta:
         constraints = [models.UniqueConstraint(fields=["machine", "hour"], name="unique_hourly_report")]
@@ -95,6 +103,14 @@ class DailyReport(models.Model):
     avg_pf = models.FloatField(null=True, blank=True)
     max_current = models.FloatField(default=0)
     samples = models.PositiveIntegerField(default=0)
+    idle_seconds = models.FloatField(default=0)
+    idle_kwh = models.FloatField(default=0)
+    underload_seconds = models.FloatField(default=0)
+    optimal_seconds = models.FloatField(default=0)
+    overload_seconds = models.FloatField(default=0)
+    avg_kva = models.FloatField(default=0)
+    max_kva = models.FloatField(default=0)
+    max_demand_kva = models.FloatField(default=0)
     updated_at = models.DateTimeField(auto_now=True)
 
     class Meta:

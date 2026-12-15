@@ -10,6 +10,7 @@ import {
   machineSummary,
   plants,
   renamePlant,
+  reportsAnalytics,
   reevaluate,
   setMachineDetails,
   setPhones,
@@ -305,6 +306,15 @@ export const mockApi = {
     async list(plant) {
       await currentUser();
       return listAlerts(plant);
+    },
+  },
+
+  reports: {
+    async analytics(plant, range, machineId) {
+      await currentUser();
+      if (!["today", "yesterday", "last7", "month"].includes(range ?? "today"))
+        fail(422, "Unknown range.", "validation");
+      return reportsAnalytics(plant, range ?? "today", machineId ?? null);
     },
   },
 

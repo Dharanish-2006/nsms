@@ -28,6 +28,7 @@ from apps.common.timeutil import day_start_at, shift_date
 
 PERIODS = ("today", "week", "month", "total")
 HISTORY_LIMIT = 4000
+KW_PER_HP = 0.7457
 
 
 def _local(ts):
@@ -59,7 +60,9 @@ def new_calc():
         "integrated": 0.0,
         "last_off": None,
         "history": [],
+        "history_kva": [],
         "demand_calc": 0.0,
+        "demand_kva_calc": 0.0,
         "demand_meter": None,
         "demand_kva_meter": None,
         "triangle_warned": False,
@@ -282,16 +285,26 @@ def update_energy(c, kwh_now, now, kw_now, kw_prev, rated_kw, contiguous, count=
 # ---------------------------------------------------------------- demand
 
 
+def _update_rolling_peak(c, history_key, demand_key, value, now):
+    """Highest average over the last DEMAND_WINDOW_MINUTES; it never goes down."""
+    cutoff = now - settings.DEMAND_WINDOW_MINUTES * 60
+    history = [h for h in c.get(history_key, []) if h[0] >= cutoff]
+    history.append([now, max(value, 0.0)])
+    c[history_key] = history[-HISTORY_LIMIT:]
+    average = sum(p for _, p in c[history_key]) / len(c[history_key])
+    if average > c.get(demand_key, 0.0):
+        c[demand_key] = average
+    return c[demand_key]
+
+
 def update_max_demand(c, kw, now):
     """Highest average kW over the last DEMAND_WINDOW_MINUTES; it never goes down."""
-    cutoff = now - settings.DEMAND_WINDOW_MINUTES * 60
-    history = [h for h in c["history"] if h[0] >= cutoff]
-    history.append([now, max(kw, 0.0)])
-    c["history"] = history[-HISTORY_LIMIT:]
-    average = sum(p for _, p in c["history"]) / len(c["history"])
-    if average > c["demand_calc"]:
-        c["demand_calc"] = average
-    return c["demand_calc"]
+    return _update_rolling_peak(c, "history", "demand_calc", kw, now)
+
+
+def update_max_kva_demand(c, kva, now):
+    """Highest average kVA over the last DEMAND_WINDOW_MINUTES; it never goes down."""
+    return _update_rolling_peak(c, "history_kva", "demand_kva_calc", kva, now)
 
 
 def peak_kw(c):
@@ -301,6 +314,49 @@ def peak_kw(c):
     if c["demand_calc"] > 0:
         return c["demand_calc"], "SOFTWARE"
     return 0.0, None
+
+
+def peak_kva(c):
+    """(peak kVA, source): the meter's value when it reports one, else the software 15-min value."""
+    if c.get("demand_kva_meter") is not None:
+        return c["demand_kva_meter"], "METER"
+    if c.get("demand_kva_calc", 0.0) > 0:
+        return c["demand_kva_calc"], "SOFTWARE"
+    return 0.0, None
+
+
+def efficiency_for_hp(hp):
+    """Assumed motor efficiency by rated HP (matches frontend motor.js)."""
+    if not hp or hp < 1 or hp > 50:
+        return None
+    if hp <= 5:
+        return 0.80
+    if hp <= 15:
+        return 0.85
+    return 0.90
+
+
+def load_pct(kw, rated_kw):
+    """Motor load % using efficiency-adjusted output HP for 1-50 HP, else electrical kW/rated_kw."""
+    if not rated_kw or rated_kw <= 0 or kw is None or kw < 0:
+        return 0.0
+    rated_hp = rated_kw / KW_PER_HP
+    eff = efficiency_for_hp(rated_hp)
+    if eff is not None:
+        return (kw * eff / 0.746) / rated_hp * 100
+    return (kw / rated_kw) * 100
+
+
+def classify_load_band(kw, rated_kw):
+    """Classify running load % into idle / underload / optimal / overload."""
+    pct = load_pct(kw, rated_kw)
+    if pct < settings.IDLE_LOAD_THRESHOLD_RATIO * 100:
+        return "idle"
+    if pct < settings.LOAD_BAND_UNDERLOAD_PCT:
+        return "underload"
+    if pct <= settings.LOAD_BAND_OVERLOAD_PCT:
+        return "optimal"
+    return "overload"
 
 
 # ---------------------------------------------------------------- standard range

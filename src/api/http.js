@@ -115,6 +115,11 @@ export const httpApi = {
     list: (plant, opts) => request("/alerts", { ...opts, query: { plant } }),
   },
 
+  reports: {
+    analytics: (plant, range, machineId, opts) =>
+      request("/reports/analytics", { ...opts, query: { plant, range, machineId } }),
+  },
+
   thresholds: {
     list: () => request("/thresholds"),
     save: (t) =>

@@ -12,4 +12,5 @@ urlpatterns = [
     path("machines/<slug:pk>/trend", views.TrendView.as_view()),
     path("machines/<slug:pk>/summary", views.MachineSummaryView.as_view()),
     path("reports/daily", views.DailyReportView.as_view()),
+    path("reports/analytics", views.ReportAnalyticsView.as_view()),
 ]

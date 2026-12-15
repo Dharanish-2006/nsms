@@ -9,6 +9,22 @@ import {
 } from "./machine";
 
 const GREEN = [22, 128, 57];
+const AMBER = [217, 119, 6];
+const RED = [185, 59, 54];
+const TEAL = [15, 118, 110];
+const TEAL_SOFT = [153, 246, 228];
+const BLUE = [59, 130, 246];
+const PURPLE = [124, 58, 237];
+const ORANGE = [234, 88, 12];
+const PROBLEM_TYPES = [
+  ["powerFactor", "Low PF", AMBER],
+  ["overVoltage", "Over voltage", RED],
+  ["underVoltage", "Under voltage", BLUE],
+  ["overCurrent", "Overcurrent", PURPLE],
+  ["motorOverload", "Motor overload", ORANGE],
+  ["noPaddyRunning", "No paddy", GREEN],
+];
+const TRACK = [238, 242, 237];
 const HEAD_BG = [220, 240, 214];
 const INK = [24, 30, 38];
 const MUTED = [90, 100, 112];
@@ -67,8 +83,9 @@ const ICONS = {
   },
 };
 
-function rowsFor(m, period) {
+function rowsFor(m, period, analytics) {
   const today = periodOf(m, period);
+  const am = analytics?.machines?.find((x) => x.machineId === m.id);
   const rows = [["clock", "Running time", fmtRuntime(today ? today.runSec : m.todaySec)]];
   if (!hasEnergyMetrics(m)) return rows;
   rows.push(["bolt", "Total energy used", today ? `${fmt(today.energyKwh)} kWh` : "N/A"]);
@@ -98,10 +115,356 @@ function rowsFor(m, period) {
       ? `${fmt(load.loadPct, 0)} %  (${fmt(load.outputHp, 1)} of ${fmt(hp, 1)} HP)`
       : "N/A",
   ]);
+  if (am) {
+    rows.push([
+      "clock",
+      "Suspected idle runtime",
+      am.runSec > 0
+        ? `${fmtRuntime(am.idleSec)} (${am.idlePct.toFixed(0)}% · ${fmt(am.idleKwh)} kWh)`
+        : "N/A",
+    ]);
+    rows.push([
+      "bars",
+      "Peak kVA demand",
+      am.peakDemandKva != null
+        ? `${fmt(am.peakDemandKva)} kVA (${am.demandKvaSource === "METER" ? "Meter" : "15m calc"})`
+        : "N/A",
+    ]);
+  }
   return rows;
 }
 
-export async function downloadReportPdf({ machines, now, filename, period = "today" }) {
+function drawHorizontalChartCard(doc, { x, y, w, title, subtitle, rows, drawRow }) {
+  const rowH = 9.5;
+  const headerH = 14;
+  const totalH = headerH + Math.max(rows.length, 1) * rowH + 6;
+  doc
+    .setDrawColor(...LINE)
+    .setLineWidth(0.3)
+    .roundedRect(x, y, w, totalH, 3, 3, "S");
+  doc.setFillColor(...HEAD_BG).roundedRect(x + 0.15, y + 0.15, w - 0.3, 10, 3, 3, "F");
+  doc.rect(x + 0.15, y + 5, w - 0.3, 5.2, "F");
+  doc
+    .setFont("helvetica", "bold")
+    .setFontSize(10.5)
+    .setTextColor(...GREEN);
+  doc.text(title, x + 5, y + 6.8);
+  if (subtitle) {
+    doc
+      .setFont("helvetica", "normal")
+      .setFontSize(8)
+      .setTextColor(...MUTED);
+    doc.text(subtitle, x + w - 5, y + 6.8, { align: "right" });
+  }
+  if (!rows.length) {
+    doc
+      .setFont("helvetica", "normal")
+      .setFontSize(9)
+      .setTextColor(...MUTED);
+    doc.text("No motor data available for this period.", x + 5, y + headerH + 5);
+    return totalH;
+  }
+  rows.forEach((row, i) => {
+    const ry = y + headerH + i * rowH;
+    drawRow(row, ry, i);
+  });
+  return totalH;
+}
+
+function drawAnalyticsSection(doc, analytics, { M, tw, header, startY }) {
+  const machines = analytics?.machines ?? [];
+  if (!machines.length) return startY;
+  const motors = machines.filter((m) => m.type !== "sortex");
+  const labelW = 42;
+  const rightW = 42;
+  const barW = tw - labelW - rightW - 10;
+  const barX = M + 5 + labelW;
+  const short = (s) => (s && s.length > 18 ? `${s.slice(0, 17)}…` : s || "");
+
+  let y = startY;
+  const ensureSpace = (need) => {
+    if (y + need > 282) {
+      doc.addPage();
+      y = header();
+    }
+  };
+
+  doc.addPage();
+  y = header();
+  doc
+    .setFont("helvetica", "bold")
+    .setFontSize(13)
+    .setTextColor(...INK);
+  doc.text("Pictorial Plant & Motor Analytics", M, y + 2);
+  y += 8;
+
+  // 1. High Energy Consuming Motors
+  const rankedEnergy = machines.slice().sort((a, b) => b.kwh - a.kwh);
+  const maxKwh = Math.max(...rankedEnergy.map((m) => m.kwh), 1);
+  ensureSpace(22 + rankedEnergy.length * 9.5);
+  y +=
+    drawHorizontalChartCard(doc, {
+      x: M,
+      y,
+      w: tw,
+      title: "High Energy Consuming Motors",
+      subtitle: `Total: ${fmt(analytics.totals?.totalKwh ?? 0)} kWh`,
+      rows: rankedEnergy,
+      drawRow: (m, ry, idx) => {
+        doc
+          .setFont("helvetica", "bold")
+          .setFontSize(8.5)
+          .setTextColor(...INK);
+        doc.text(`${idx + 1}. ${short(m.machineName)}`, M + 5, ry + 5.2);
+        doc.setFillColor(...TRACK).roundedRect(barX, ry + 1.8, barW, 4.6, 1.2, 1.2, "F");
+        const bw = (m.kwh / maxKwh) * barW;
+        if (bw > 0) {
+          const c =
+            m.standard === "ABOVE_RANGE"
+              ? RED
+              : m.standard === "BELOW_RANGE"
+                ? AMBER
+                : GREEN;
+          doc.setFillColor(...c).roundedRect(barX, ry + 1.8, bw, 4.6, 1.2, 1.2, "F");
+        }
+        doc
+          .setFont("helvetica", "normal")
+          .setFontSize(8.5)
+          .setTextColor(...INK);
+        doc.text(
+          `${fmt(m.kwh)} kWh (${m.energySharePct.toFixed(0)}%)`,
+          barX + barW + 4,
+          ry + 5.2,
+        );
+      },
+    }) + 7;
+
+  // 2. Suspected Idle Runtime
+  const idleMotors = motors.slice().sort((a, b) => b.idleSec - a.idleSec);
+  const maxRun = Math.max(...idleMotors.map((m) => m.runSec), 1);
+  ensureSpace(22 + Math.max(idleMotors.length, 1) * 9.5);
+  y +=
+    drawHorizontalChartCard(doc, {
+      x: M,
+      y,
+      w: tw,
+      title: "Suspected Idle Runtime (<25% load)",
+      subtitle: `Idle kWh: ${fmt(analytics.totals?.totalIdleKwh ?? 0)} kWh`,
+      rows: idleMotors,
+      drawRow: (m, ry) => {
+        doc
+          .setFont("helvetica", "bold")
+          .setFontSize(8.5)
+          .setTextColor(...INK);
+        doc.text(short(m.machineName), M + 5, ry + 5.2);
+        doc.setFillColor(...TRACK).roundedRect(barX, ry + 1.8, barW, 4.6, 1.2, 1.2, "F");
+        const totW = (m.runSec / maxRun) * barW;
+        const loadW = m.runSec > 0 ? (m.loadedSec / m.runSec) * totW : 0;
+        const idleW = Math.max(0, totW - loadW);
+        if (loadW > 0) doc.setFillColor(...GREEN).rect(barX, ry + 1.8, loadW, 4.6, "F");
+        if (idleW > 0)
+          doc.setFillColor(...AMBER).rect(barX + loadW, ry + 1.8, idleW, 4.6, "F");
+        doc
+          .setFont("helvetica", "normal")
+          .setFontSize(8.5)
+          .setTextColor(...INK);
+        doc.text(
+          m.runSec > 0
+            ? `${(m.idleSec / 3600).toFixed(2)}h (${m.idlePct.toFixed(0)}%)`
+            : "No run",
+          barX + barW + 4,
+          ry + 5.2,
+        );
+      },
+    }) + 7;
+
+  // 3. Motor Load Overview
+  const maxPct = Math.max(100, ...motors.map((m) => m.peakLoadPct || 0));
+  ensureSpace(22 + Math.max(motors.length, 1) * 9.5);
+  y +=
+    drawHorizontalChartCard(doc, {
+      x: M,
+      y,
+      w: tw,
+      title: "Motor Load Overview",
+      subtitle: "Shaded zone: 50-85% optimal | Tick: Peak %",
+      rows: motors,
+      drawRow: (m, ry) => {
+        doc
+          .setFont("helvetica", "bold")
+          .setFontSize(8.5)
+          .setTextColor(...INK);
+        doc.text(short(m.machineName), M + 5, ry + 5.2);
+        doc.setFillColor(...TRACK).roundedRect(barX, ry + 1.8, barW, 4.6, 1.2, 1.2, "F");
+        // Optimal 50-85% guide band
+        const optX = barX + (50 / maxPct) * barW;
+        const optW = ((85 - 50) / maxPct) * barW;
+        doc.setFillColor(220, 252, 231).rect(optX, ry + 1.3, optW, 5.6, "F");
+        if (m.ratedKw > 0 && m.avgLoadPct > 0) {
+          const bw = (Math.min(m.avgLoadPct, maxPct) / maxPct) * barW;
+          const c = m.avgLoadPct > 85 ? RED : m.avgLoadPct >= 50 ? GREEN : AMBER;
+          doc.setFillColor(...c).rect(barX, ry + 2.2, bw, 3.8, "F");
+          const px = barX + (Math.min(m.peakLoadPct, maxPct) / maxPct) * barW;
+          doc
+            .setDrawColor(...INK)
+            .setLineWidth(0.6)
+            .line(px, ry + 1.1, px, ry + 7.1);
+        }
+        doc
+          .setFont("helvetica", "normal")
+          .setFontSize(8.5)
+          .setTextColor(...INK);
+        doc.text(
+          m.ratedKw > 0
+            ? `${m.avgLoadPct.toFixed(0)}% avg / ${m.peakLoadPct.toFixed(0)}% pk`
+            : "Set HP",
+          barX + barW + 4,
+          ry + 5.2,
+        );
+      },
+    }) + 7;
+
+  // 4. Repeated Problems (alert threshold transitions)
+  const probMotors = motors.slice().sort((a, b) => b.problemCount - a.problemCount);
+  const maxProb = Math.max(...probMotors.map((m) => m.problemCount), 1);
+  ensureSpace(22 + Math.max(probMotors.length, 1) * 9.5);
+  y +=
+    drawHorizontalChartCard(doc, {
+      x: M,
+      y,
+      w: tw,
+      title: "Repeated Problems (Alert Occurrences)",
+      subtitle: `Total occurrences: ${analytics.totals?.totalProblems ?? 0}`,
+      rows: probMotors,
+      drawRow: (m, ry) => {
+        doc
+          .setFont("helvetica", "bold")
+          .setFontSize(8.5)
+          .setTextColor(...INK);
+        doc.text(short(m.machineName), M + 5, ry + 5.2);
+        doc.setFillColor(...TRACK).roundedRect(barX, ry + 1.8, barW, 4.6, 1.2, 1.2, "F");
+        let offset = 0;
+        for (const [key, _label, color] of PROBLEM_TYPES) {
+          const width = ((m.problemCounts?.[key] ?? 0) / maxProb) * barW;
+          if (width > 0) doc.setFillColor(...color).rect(barX + offset, ry + 1.8, width, 4.6, "F");
+          offset += width;
+        }
+        doc
+          .setFont("helvetica", "normal")
+          .setFontSize(8.5)
+          .setTextColor(...INK);
+        doc.text(
+          `${m.problemCount} occurrence${m.problemCount === 1 ? "" : "s"}`,
+          barX + barW + 4,
+          ry + 5.2,
+        );
+      },
+    }) + 7;
+
+  // 5 & 6. Selected Machine Deep Dive (Motor Load Insight + KVA Demand)
+  const sm = analytics.selectedMachine;
+  if (sm && sm.type !== "sortex") {
+    ensureSpace(64);
+    const boxH = 58;
+    doc
+      .setDrawColor(...LINE)
+      .setLineWidth(0.3)
+      .roundedRect(M, y, tw, boxH, 3, 3, "S");
+    doc.setFillColor(...HEAD_BG).roundedRect(M + 0.15, y + 0.15, tw - 0.3, 10, 3, 3, "F");
+    doc.rect(M + 0.15, y + 5, tw - 0.3, 5.2, "F");
+    doc
+      .setFont("helvetica", "bold")
+      .setFontSize(10.5)
+      .setTextColor(...GREEN);
+    doc.text(`${sm.machineName} · Motor Load Insight & KVA Demand`, M + 5, y + 6.8);
+
+    const bands = sm.loadBands ?? {};
+    const bandTotal =
+      (bands.idleSec || 0) +
+      (bands.underloadSec || 0) +
+      (bands.optimalSec || 0) +
+      (bands.overloadSec || 0);
+    doc
+      .setFont("helvetica", "bold")
+      .setFontSize(9)
+      .setTextColor(...INK);
+    doc.text(sm.insight?.headline || "Load Insight", M + 5, y + 16);
+    doc
+      .setFont("helvetica", "normal")
+      .setFontSize(8)
+      .setTextColor(...MUTED);
+    doc.text(sm.insight?.detail || "", M + 5, y + 20.5);
+
+    const bandBarW = tw - 10;
+    doc.setFillColor(...TRACK).roundedRect(M + 5, y + 23, bandBarW, 5.5, 1.5, 1.5, "F");
+    if (bandTotal > 0) {
+      let cx = M + 5;
+      for (const [val, col] of [
+        [bands.idleSec || 0, AMBER],
+        [bands.underloadSec || 0, BLUE],
+        [bands.optimalSec || 0, GREEN],
+        [bands.overloadSec || 0, RED],
+      ]) {
+        const w = (val / bandTotal) * bandBarW;
+        if (w > 0) {
+          doc.setFillColor(...col).rect(cx, y + 23, w, 5.5, "F");
+          cx += w;
+        }
+      }
+    }
+
+    const kd = sm.kvaDemand ?? {};
+    const series = kd.series ?? [];
+    doc
+      .setFont("helvetica", "bold")
+      .setFontSize(8.5)
+      .setTextColor(...INK);
+    doc.text(
+      `Peak 15m kVA Demand: ${kd.peakDemandKva != null ? `${fmt(kd.peakDemandKva)} kVA` : "N/A"}` +
+        `   |   Avg kVA: ${fmt(kd.avgKva ?? 0)}   |   Avg kW: ${fmt(kd.avgKw ?? 0)}`,
+      M + 5,
+      y + 34,
+    );
+
+    if (series.length) {
+      const gx = M + 5;
+      const gy = y + 37;
+      const gw = tw - 10;
+      const gh = 16;
+      const maxKva = Math.max(
+        kd.peakDemandKva || 0,
+        ...series.map((s) => s.peakKva || 0),
+        1,
+      );
+      const step = gw / series.length;
+      const cw = Math.max(1.5, Math.min(6, step * 0.6));
+      series.forEach((pt, idx) => {
+        const px = gx + idx * step + (step - cw) / 2;
+        const pkH = (pt.peakKva / maxKva) * gh;
+        const avH = (pt.avgKva / maxKva) * gh;
+        if (pkH > 0) doc.setFillColor(...TEAL_SOFT).rect(px, gy + gh - pkH, cw, pkH, "F");
+        if (avH > 0) doc.setFillColor(...TEAL).rect(px, gy + gh - avH, cw, avH, "F");
+      });
+      if (kd.peakDemandKva > 0) {
+        const dy = gy + gh - (kd.peakDemandKva / maxKva) * gh;
+        doc
+          .setDrawColor(...RED)
+          .setLineWidth(0.4)
+          .line(gx, dy, gx + gw, dy);
+      }
+    }
+    y += boxH + 6;
+  }
+  return y;
+}
+
+export async function downloadReportPdf({
+  machines,
+  analytics = null,
+  now,
+  filename,
+  period = "today",
+}) {
   const title =
     {
       today: "Daily",
@@ -141,11 +504,12 @@ export async function downloadReportPdf({ machines, now, filename, period = "tod
       align: "center",
     });
     y += 12;
+    return y;
   };
   header();
 
   machines.forEach((m) => {
-    const rows = rowsFor(m, period);
+    const rows = rowsFor(m, period, analytics);
     const heights = rows.map((r) => (r[3] ? 24 : 15));
     const need = 22 + heights.reduce((a, b) => a + b, 0);
     if (y + need > 285) {
@@ -207,6 +571,10 @@ export async function downloadReportPdf({ machines, now, filename, period = "tod
     });
     y = top + total + 9;
   });
+
+  if (analytics) {
+    y = drawAnalyticsSection(doc, analytics, { M, tw, header, startY: y });
+  }
 
   doc
     .setFont("helvetica", "normal")

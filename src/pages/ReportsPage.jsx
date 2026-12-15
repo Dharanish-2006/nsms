@@ -1,4 +1,13 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
+import { api } from "../api";
+import {
+  HighEnergyMotorsChart,
+  IdleRuntimeChart,
+  MotorKvaDemandChart,
+  MotorLoadInsightChart,
+  MotorLoadOverviewChart,
+  RepeatedProblemsChart,
+} from "../components/ReportCharts";
 import { useData } from "../context/DataContext";
 import { fmt, fmtRuntime, istDate, istDayKey } from "../lib/format";
 import {
@@ -70,6 +79,38 @@ export default function ReportsPage() {
   const [range, setRange] = useState("today");
   const [picked, setPicked] = useState(null);
   const m = machines.find((x) => x.id === picked) ?? machines[0];
+  const [analyticsState, setAnalyticsState] = useState({
+    key: "",
+    data: null,
+    error: "",
+  });
+  const analyticsKey = `${plant}:${range}:${m?.id ?? ""}`;
+  useEffect(() => {
+    if (!plant) return undefined;
+    const controller = new AbortController();
+    api.reports
+      .analytics(plant, range, m?.id, { signal: controller.signal })
+      .then((data) => {
+        setAnalyticsState({
+          key: analyticsKey,
+          data,
+          error: "",
+        });
+      })
+      .catch((err) => {
+        if (controller.signal.aborted) return;
+        setAnalyticsState((prev) => ({
+          ...prev,
+          error: err.message || "Could not load report charts.",
+        }));
+      });
+    return () => controller.abort();
+  }, [plant, range, m?.id, analyticsKey]);
+  const analytics =
+    analyticsState.key === analyticsKey || analyticsState.data?.range === range
+      ? analyticsState.data
+      : null;
+
   const p = m ? periodOf(m, range) : null;
   const rangeLabel = RANGES.find((r) => r.id === range).label;
   const motor = m ? hasEnergyMetrics(m) : false;
@@ -82,9 +123,15 @@ export default function ReportsPage() {
   const verdict = p ? verdictOf(p.standard) : null;
   const subline = rangeSubline(range, lastUpdate);
   const pf = range === "yesterday" || range === "last7" ? p?.avgPf : m?.avgPfRun;
+  const summaryKva =
+    m?.maxDemandKva ??
+    (analytics?.selectedMachine?.machineId === m?.id
+      ? analytics?.selectedMachine?.kvaDemand?.peakDemandKva
+      : null);
   const download = () =>
     downloadReportPdf({
       machines,
+      analytics,
       now: lastUpdate,
       period: range,
       filename: `${range}-report-${istDayKey(lastUpdate)}.pdf`,
@@ -228,10 +275,8 @@ export default function ReportsPage() {
                     <span className="metric-icon">▤</span>Average maximum kVA demand
                   </div>
                   <div className="metric-value">
-                    {m.maxDemandKva != null ? fmt(m.maxDemandKva) : "N/A"}{" "}
-                    {m.maxDemandKva != null ? (
-                      <span className="metric-unit">kVA</span>
-                    ) : null}
+                    {summaryKva != null ? fmt(summaryKva) : "N/A"}{" "}
+                    {summaryKva != null ? <span className="metric-unit">kVA</span> : null}
                   </div>
                 </article>
               </>
@@ -239,6 +284,125 @@ export default function ReportsPage() {
           </section>
         </>
       )}
+
+      {analyticsState.error && !analytics && (
+        <div className="analytics-status error" role="alert">
+          {analyticsState.error}
+        </div>
+      )}
+
+      {analytics && (
+        <>
+          <div className="section-title">
+            <div>
+              <h2>{rangeLabel} · Plant pictorial insights</h2>
+              <p>
+                Energy ranking, load balance, idle runtime, and power factor issues across{" "}
+                {plant}
+              </p>
+            </div>
+            <span className="subline">{subline}</span>
+          </div>
+
+          <section className="analytics-grid" aria-label="Plant-wide pictorial reports">
+            <article className="chart-card">
+              <div className="chart-head">
+                <div>
+                  <h3>High Energy Consuming Motors</h3>
+                  <p>Ranked electricity consumption vs. industrial standard</p>
+                </div>
+              </div>
+              <HighEnergyMotorsChart
+                machines={analytics.machines}
+                totals={analytics.totals}
+              />
+            </article>
+
+            <article className="chart-card">
+              <div className="chart-head">
+                <div>
+                  <h3>Motor Load Overview</h3>
+                  <p>Average &amp; peak motor load % against the 50–85% optimal band</p>
+                </div>
+              </div>
+              <MotorLoadOverviewChart machines={analytics.machines} />
+            </article>
+
+            <article className="chart-card">
+              <div className="chart-head">
+                <div>
+                  <h3>Suspected Idle Runtime</h3>
+                  <p>Motor ON hours running below 25% load vs. productive loaded hours</p>
+                </div>
+              </div>
+              <IdleRuntimeChart machines={analytics.machines} totals={analytics.totals} />
+            </article>
+
+            <article className="chart-card">
+              <div className="chart-head">
+                <div>
+                  <h3>Repeated Problems</h3>
+                  <p>
+                    Historical Power Factor threshold breaches per motor &amp; timeline
+                  </p>
+                </div>
+              </div>
+              <RepeatedProblemsChart
+                machines={analytics.machines}
+                timeline={analytics.problemTimeline}
+                totals={analytics.totals}
+              />
+            </article>
+          </section>
+
+          {analytics.selectedMachine && (
+            <>
+              <div className="section-title">
+                <div>
+                  <h2>
+                    {rangeLabel} · {analytics.selectedMachine.machineName} deep dive
+                  </h2>
+                  <p>
+                    Load-band time breakdown, efficiency sizing, and apparent kVA demand
+                    profile
+                  </p>
+                </div>
+                <span className="subline">{subline}</span>
+              </div>
+
+              <section
+                className="analytics-grid"
+                aria-label="Selected machine pictorial insights"
+              >
+                <article className="chart-card">
+                  <div className="chart-head">
+                    <div>
+                      <h3>Motor Load Insight</h3>
+                      <p>
+                        Time spent across idle, underload, optimal, and overload bands
+                      </p>
+                    </div>
+                  </div>
+                  <MotorLoadInsightChart machine={analytics.selectedMachine} />
+                </article>
+
+                <article className="chart-card">
+                  <div className="chart-head">
+                    <div>
+                      <h3>Motor KVA Demand</h3>
+                      <p>
+                        Apparent power (kVA) vs. active power (kW) and 15-min peak demand
+                      </p>
+                    </div>
+                  </div>
+                  <MotorKvaDemandChart machine={analytics.selectedMachine} />
+                </article>
+              </section>
+            </>
+          )}
+        </>
+      )}
+
       <div className="download-end">
         <button className="x-download" id="download" type="button" onClick={download}>
           <span aria-hidden="true">↓</span> Download report

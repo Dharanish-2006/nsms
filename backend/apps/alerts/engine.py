@@ -9,7 +9,7 @@ from apps.plants.access import connected_owner
 from apps.plants.models import Machine
 
 from .defaults import ensure_default_thresholds
-from .models import Alert, Threshold
+from .models import Alert, AlertEvent as AlertEventRecord, Threshold
 
 # Alerts that fire when the reading rises ABOVE the limit; every other type fires when it falls BELOW.
 ABOVE = {"overVoltage", "overCurrent", "motorOverload"}
@@ -116,6 +116,24 @@ def evaluate_machine(machine, state, now=None):
             alert.recovered_at = now
             alert.save(update_fields=["status", "recovered_at"])
             events.append(AlertEvent("recovered", alert))
+
+    if events:
+        records = [
+            AlertEventRecord(
+                owner_id=ev.alert.threshold.owner_id,
+                threshold_id=ev.alert.threshold_id,
+                machine_id=ev.alert.machine_id,
+                param=ev.alert.param,
+                kind=ev.kind,
+                reading=ev.alert.reading,
+                limit_value=ev.alert.limit_value,
+                occurred_at=now,
+            )
+            for ev in events
+            if ev.alert.threshold_id and ev.alert.threshold.owner_id
+        ]
+        if records:
+            AlertEventRecord.objects.bulk_create(records)
     return events
 
 

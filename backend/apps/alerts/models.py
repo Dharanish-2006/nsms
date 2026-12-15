@@ -59,6 +59,29 @@ class Alert(models.Model):
         return f"t{self.threshold_id}:{self.machine_id}"
 
 
+class AlertEvent(models.Model):
+    class Kind(models.TextChoices):
+        RAISED = "raised"
+        ESCALATED = "escalated"
+        DEESCALATED = "deescalated"
+        RECOVERED = "recovered"
+
+    owner = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name="alert_events")
+    threshold = models.ForeignKey(Threshold, null=True, blank=True, on_delete=models.SET_NULL, related_name="events")
+    machine = models.ForeignKey(Machine, on_delete=models.CASCADE, related_name="alert_events")
+    param = models.CharField(max_length=24)
+    kind = models.CharField(max_length=12, choices=Kind.choices)
+    reading = models.FloatField()
+    limit_value = models.FloatField()
+    occurred_at = models.DateTimeField(default=timezone.now, db_index=True)
+
+    class Meta:
+        indexes = [
+            models.Index(fields=["owner", "machine", "occurred_at"]),
+            models.Index(fields=["machine", "param", "occurred_at"]),
+        ]
+
+
 class NotificationSettings(models.Model):
     class Frequency(models.TextChoices):
         DAY = "day"

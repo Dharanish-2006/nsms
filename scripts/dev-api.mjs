@@ -211,6 +211,114 @@ async function api(req, res, url) {
     case "GET /alerts":
       if (failing) return json(res, 500, { message: "boom" });
       return json(res, 200, alerts());
+    case "GET /reports/analytics": {
+      const range = url.searchParams.get("range") || "today";
+      const machineId = url.searchParams.get("machineId") || defs[0].id;
+      const now = Date.now();
+      const rows = defs.map((d, i) => ({
+        machineId: d.id,
+        machineName: d.name,
+        type: d.type,
+        ratedKw: d.rated,
+        ratedHp: Math.round((d.rated / 0.7457) * 10) / 10,
+        runSec: 28800,
+        loadedSec: 25200,
+        idleSec: i === 1 ? 5400 : 1800,
+        idlePct: i === 1 ? 18.8 : 6.3,
+        idleKwh: i === 1 ? 8.1 : 3.2,
+        kwh: d.kw * 8,
+        runKwh: d.kw * 8,
+        energySharePct: i === 0 ? 63.4 : 36.6,
+        expectedMinKwh: d.rated * 8,
+        expectedMaxKwh: d.rated * 10,
+        standard: "WITHIN_RANGE",
+        avgKw: d.kw,
+        maxKw: d.kw * 1.15,
+        avgLoadPct: Math.round((d.kw / d.rated) * 1000) / 10,
+        peakLoadPct: Math.round(((d.kw * 1.15) / d.rated) * 1000) / 10,
+        avgKva: Math.round((d.kw / d.pf) * 100) / 100,
+        maxKva: Math.round(((d.kw * 1.15) / d.pf) * 100) / 100,
+        peakDemandKva: Math.round(((d.kw * 1.1) / d.pf) * 100) / 100,
+        demandKvaSource: "SOFTWARE",
+        problemCount: (d.pf < 0.85 ? 3 : 0) + (i === 0 ? 1 : 0),
+        problemCounts: {
+          powerFactor: d.pf < 0.85 ? 3 : 0,
+          overVoltage: 0,
+          underVoltage: 0,
+          overCurrent: i === 0 ? 1 : 0,
+          motorOverload: 0,
+          noPaddyRunning: 0,
+        },
+        lastProblemAt: d.pf < 0.85 ? now - 1800e3 : null,
+        loadBands: {
+          available: true,
+          idleSec: i === 1 ? 5400 : 1800,
+          underloadSec: 3600,
+          optimalSec: 18000,
+          overloadSec: 1800,
+        },
+      }));
+      const sel = rows.find((r) => r.machineId === machineId) || rows[0];
+      const series = Array.from({ length: 8 }, (_, h) => ({
+        t: now - (7 - h) * 3600e3,
+        label: `${String(6 + h).padStart(2, "0")}:00`,
+        avgKva: sel.avgKva,
+        peakKva: sel.maxKva,
+        demandKva: sel.peakDemandKva,
+        avgKw: sel.avgKw,
+      }));
+      return json(res, 200, {
+        range,
+        plant: "Plant 1",
+        startMs: now - 8 * 3600e3,
+        endMs: now,
+        totals: {
+          totalKwh: rows.reduce((s, r) => s + r.kwh, 0),
+          totalRunSec: rows.reduce((s, r) => s + r.runSec, 0),
+          totalIdleSec: rows.reduce((s, r) => s + r.idleSec, 0),
+          totalIdleKwh: rows.reduce((s, r) => s + r.idleKwh, 0),
+          totalProblems: rows.reduce((s, r) => s + r.problemCount, 0),
+        },
+        machines: rows,
+        problemTimeline: series.map((s, h) => ({
+          t: s.t,
+          label: s.label,
+          problemCounts: {
+            powerFactor: h % 3 === 0 ? 1 : 0,
+            overVoltage: 0,
+            underVoltage: 0,
+            overCurrent: h === 4 ? 1 : 0,
+            motorOverload: 0,
+            noPaddyRunning: 0,
+          },
+        })),
+        selectedMachine: {
+          machineId: sel.machineId,
+          machineName: sel.machineName,
+          type: sel.type,
+          ratedKw: sel.ratedKw,
+          ratedHp: sel.ratedHp,
+          avgEfficiency: 0.9,
+          avgOutputHp: Math.round(((sel.avgKw * 0.9) / 0.746) * 10) / 10,
+          avgLoadPct: sel.avgLoadPct,
+          peakLoadPct: sel.peakLoadPct,
+          loadBands: sel.loadBands,
+          insight: {
+            tone: "ok",
+            headline: "Healthy operating load",
+            detail: "62% of runtime stayed in the 50–85% optimal load band.",
+          },
+          kvaDemand: {
+            peakDemandKva: sel.peakDemandKva,
+            source: "SOFTWARE",
+            avgKva: sel.avgKva,
+            maxKva: sel.maxKva,
+            avgKw: sel.avgKw,
+            series,
+          },
+        },
+      });
+    }
     case "GET /thresholds":
       return json(res, 200, thresholds);
     case "POST /thresholds": {
