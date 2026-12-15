@@ -7,8 +7,10 @@ import "./index.css";
 import "./app.css";
 import "./mobile.css";
 import { registerServiceWorker } from "./pwa";
+import { initNativePush } from "./lib/push";
 
 registerServiceWorker();
+initNativePush();
 
 createRoot(document.getElementById("root")).render(
   <StrictMode>

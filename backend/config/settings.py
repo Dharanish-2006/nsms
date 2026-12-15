@@ -211,6 +211,14 @@ INGEST_MAX_READINGS = env_int("INGEST_MAX_READINGS", 500)
 ALERT_SMS_COOLDOWN_MIN = env_int("ALERT_SMS_COOLDOWN_MIN", 30)
 ALERT_SMS_ASYNC = True
 
+# Phone notifications for alerts. "webpush" (browser/PWA), "fcm" (Android app) or both are used
+# when their keys are set; "locmem" keeps messages in memory for tests; "off" disables them.
+PUSH_BACKEND = os.environ.get("PUSH_BACKEND", "auto")
+VAPID_PUBLIC_KEY = os.environ.get("VAPID_PUBLIC_KEY", "")
+VAPID_PRIVATE_KEY = os.environ.get("VAPID_PRIVATE_KEY", "")
+VAPID_SUBJECT = os.environ.get("VAPID_SUBJECT", "mailto:admin@ricemillmart.com")
+FCM_CREDENTIALS_FILE = os.environ.get("FCM_CREDENTIALS_FILE", "")
+
 LOGGING = {
     "version": 1,
     "disable_existing_loggers": False,

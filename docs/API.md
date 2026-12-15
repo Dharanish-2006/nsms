@@ -175,6 +175,20 @@ Every owner starts with the five default limits in the table above, created auto
 machines the first time the owner's data arrives or the owner opens thresholds. Owners can edit
 or delete them; a deleted default is not re-created.
 
+## Phone notifications (push)
+
+All need a signed-in plant owner. An alert that is raised (not one that only gets worse) sends one
+notification to every device of the owner, unless alerts are switched off in the notification settings.
+
+| Method and path              | Body                                                                                                  | Result                                                         |
+| ---------------------------- | ----------------------------------------------------------------------------------------------------- | -------------------------------------------------------------- |
+| `GET /api/push/config`       |                                                                                                       | `{ enabled, publicKey, fcm, devices }`                         |
+| `POST /api/push/subscribe`   | `{ kind: "webpush", subscription: { endpoint, keys: { p256dh, auth } } }` or `{ kind: "fcm", token }` | `201 { ok, devices }`. Saving the same endpoint again is fine. |
+| `POST /api/push/unsubscribe` | `{ endpoint }` or `{ token }`                                                                         | `204`                                                          |
+| `POST /api/push/test`        |                                                                                                       | `{ sent }`: how many of your devices received a test message   |
+
+A device whose browser or app has been uninstalled is removed automatically the first time sending fails.
+
 ## Notification settings
 
 | Method | Path                      | Body          | Response              |

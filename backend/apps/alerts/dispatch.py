@@ -3,6 +3,7 @@ from concurrent.futures import ThreadPoolExecutor
 
 from django.conf import settings
 
+from apps.common import push
 from apps.common.realtime import gateway_group, group_send
 from apps.common.sms import send_sms
 
@@ -49,11 +50,31 @@ def _send_all(numbers, text):
             logger.exception("SMS to %s failed", digits)
 
 
-def _numbers_for(owner_id):
+def _alerts_enabled(owner_id):
     prefs = NotificationSettings.objects.filter(owner_id=owner_id).first()
-    if prefs is not None and not prefs.alerts_enabled:
+    return prefs is None or prefs.alerts_enabled
+
+
+def _numbers_for(owner_id):
+    if not _alerts_enabled(owner_id):
         return []
     return list(PhoneNumber.objects.filter(owner_id=owner_id).values_list("digits", flat=True))
+
+
+def _push_alert(owner_id, alert):
+    """Phone notification (browser / Android app). Quiet when the owner switched alerts off."""
+    if not _alerts_enabled(owner_id):
+        return
+    what = _TITLE.get(alert.param, alert.param)
+    try:
+        push.send_to_owner(
+            owner_id,
+            f"{what}: {alert.machine.name}",
+            _message(alert).removeprefix("ALERT - "),
+            tag=f"alert-{alert.key}",
+        )
+    except Exception:  # noqa: BLE001
+        logger.exception("Push notification failed")
 
 
 def dispatch(events):
@@ -66,8 +87,12 @@ def dispatch(events):
         group_send([gateway_group(gateway_id)], {"type": "alert.event", "kind": event.kind, "alert": alert_json(alert)})
 
         if event.notify:
+            owner_id = alert.threshold.owner_id
+            if settings.ALERT_SMS_ASYNC:
+                _sms_pool.submit(_push_alert, owner_id, alert)
+            else:
+                _push_alert(owner_id, alert)
             if gateway_id not in numbers_by_gateway:
-                owner_id = alert.threshold.owner_id
                 numbers_by_gateway[gateway_id] = _numbers_for(owner_id)
             numbers = numbers_by_gateway[gateway_id]
             if numbers:

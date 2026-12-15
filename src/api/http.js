@@ -133,6 +133,13 @@ export const httpApi = {
     remove: (id) => request(`/phones/${enc(id)}`, { method: "DELETE" }),
   },
 
+  push: {
+    config: () => request("/push/config"),
+    subscribe: (body) => request("/push/subscribe", { method: "POST", body }),
+    unsubscribe: (body) => request("/push/unsubscribe", { method: "POST", body }),
+    test: () => request("/push/test", { method: "POST" }),
+  },
+
   notifications: {
     get: () => request("/settings/notifications"),
     save: (n) => request("/settings/notifications", { method: "PUT", body: n }),

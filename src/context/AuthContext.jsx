@@ -8,6 +8,7 @@ import {
 } from "react";
 import { api, setUnauthorizedHandler, tokenStore } from "../api";
 import { config } from "../config";
+import { disablePush } from "../lib/push";
 
 const Ctx = createContext(null);
 
@@ -82,6 +83,12 @@ export function AuthProvider({ children }) {
   }, []);
 
   const logout = useCallback(async () => {
+    try {
+      // This phone must stop receiving the previous owner's alerts.
+      await disablePush();
+    } catch {
+      // ignore
+    }
     try {
       await api.auth.logout();
     } catch {

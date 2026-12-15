@@ -329,6 +329,21 @@ export const mockApi = {
     },
   },
 
+  // Phone notifications need a real server, so the demo only reports them as unavailable.
+  push: {
+    async config() {
+      await currentUser();
+      return { enabled: false, publicKey: "", fcm: false, devices: 0 };
+    },
+    async subscribe() {
+      fail(503, "Notifications are not available in demo mode.", "unavailable");
+    },
+    async unsubscribe() {},
+    async test() {
+      return { sent: 0 };
+    },
+  },
+
   phones: {
     async list() {
       await currentUser();

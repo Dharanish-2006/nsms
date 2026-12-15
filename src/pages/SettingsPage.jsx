@@ -1,7 +1,9 @@
-import { useState } from "react";
+import { useCallback, useEffect, useState } from "react";
+import { api } from "../api";
 import { useAuth } from "../context/AuthContext";
 import { useData } from "../context/DataContext";
 import { fmtPhone } from "../lib/format";
+import { disablePush, enablePush, pushState, pushSupport } from "../lib/push";
 import { hpToKw, kwToHp, parseHp } from "../lib/motor";
 import { PARAMS, fmtParam } from "../lib/params";
 import { machinePhoto } from "../redesign/photo";
@@ -340,6 +342,137 @@ function MachinesPanel() {
   );
 }
 
+function PushPanel() {
+  const [config, setConfig] = useState(null);
+  const [state, setState] = useState(null);
+  const [busy, setBusy] = useState(false);
+  const [msg, setMsg] = useState(null); // { ok, text }
+
+  const load = useCallback(async () => {
+    try {
+      const [c, st] = await Promise.all([api.push.config(), pushState()]);
+      return [c, st];
+    } catch {
+      return [
+        { enabled: false },
+        { support: pushSupport(), permission: "default", subscribed: false },
+      ];
+    }
+  }, []);
+  const apply = ([c, st]) => {
+    setConfig(c);
+    setState(st);
+  };
+  const refresh = async () => apply(await load());
+  useEffect(() => {
+    let live = true;
+    load().then((r) => live && apply(r));
+    return () => {
+      live = false;
+    };
+  }, [load]);
+
+  const run = async (fn, okText) => {
+    setBusy(true);
+    setMsg(null);
+    try {
+      await fn();
+      setMsg(okText ? { ok: true, text: okText } : null);
+    } catch (err) {
+      setMsg({ ok: false, text: err.message || "Something went wrong." });
+    }
+    setBusy(false);
+    refresh();
+  };
+  const test = () =>
+    run(async () => {
+      const r = await api.push.test();
+      if (!r.sent)
+        throw new Error("Nothing was sent. Turn notifications on for this phone first.");
+    }, "Test sent. It should arrive in a few seconds.");
+
+  let body;
+  if (!config || !state) {
+    body = <p className="panel-desc">Checking…</p>;
+  } else if (state.support === "needs-install") {
+    body = (
+      <p className="panel-desc">
+        On iPhone, first tap Share, then Add to Home Screen, and open RicemillMart from
+        the new icon. Then come back here to turn notifications on.
+      </p>
+    );
+  } else if (state.support === "unsupported") {
+    body = <p className="panel-desc">This browser cannot show notifications.</p>;
+  } else if (!config.enabled) {
+    body = (
+      <p className="panel-desc">
+        Phone notifications are not switched on for this site yet.
+      </p>
+    );
+  } else if (state.permission === "denied") {
+    body = (
+      <p className="panel-desc">
+        Notifications are blocked. Allow them for this site in your browser settings, then
+        come back.
+      </p>
+    );
+  } else {
+    body = (
+      <>
+        <p className="panel-desc">
+          {state.subscribed
+            ? "This phone gets an alert as soon as a machine goes past a limit, even when the app is closed."
+            : "Get an alert on this phone as soon as a machine goes past a limit, even when the app is closed."}
+        </p>
+        <div className="push-actions">
+          {state.subscribed ? (
+            <>
+              <button
+                className="secondary-btn"
+                type="button"
+                disabled={busy}
+                onClick={test}
+              >
+                Send a test
+              </button>
+              <button
+                className="secondary-btn"
+                type="button"
+                disabled={busy}
+                onClick={() => run(disablePush, "Notifications are off for this phone.")}
+              >
+                Turn off
+              </button>
+            </>
+          ) : (
+            <button
+              className="primary-btn"
+              type="button"
+              disabled={busy}
+              onClick={() =>
+                run(() => enablePush(config), "Notifications are on for this phone.")
+              }
+            >
+              Turn on for this phone
+            </button>
+          )}
+        </div>
+      </>
+    );
+  }
+  return (
+    <section className="x-panel push-panel">
+      <h2>Phone notifications</h2>
+      {body}
+      {msg && (
+        <p className={msg.ok ? "push-ok" : "push-err"} role="status">
+          {msg.text}
+        </p>
+      )}
+    </section>
+  );
+}
+
 function PhonePanel() {
   const { phones, savePhone, removePhone } = useData();
   const [editId, setEditId] = useState(null);
@@ -651,6 +784,7 @@ export default function SettingsPage() {
           <MachinesPanel />
         </div>
         <div className="stack">
+          <PushPanel />
           <PhonePanel />
           <ThresholdPanel />
           <section className="x-panel logout-card">

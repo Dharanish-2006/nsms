@@ -69,7 +69,45 @@ Not set up: it needs a Mac with Xcode and an Apple developer account (99 USD a y
 `pnpm add -D @capacitor/ios@8 && npx cap add ios`, then `pnpm build:app` with `cap sync ios`.
 Until then, iPhone users can install the PWA from Safari.
 
+## 3. Push notifications (alerts when the app is closed)
+
+When an alert is raised, the server sends a notification to every phone or browser the owner turned
+notifications on for (Settings > Phone notifications > Turn on for this phone). It uses the same rule as
+SMS: one notification per alert, not one per reading, and nothing if alerts are switched off. Logging out
+turns notifications off for that phone.
+
+- **Browsers and the installed PWA** use Web Push. It is free and needs only two keys.
+- **The Android app** (a WebView, which cannot do Web Push) uses Firebase Cloud Messaging (free).
+
+### Server setup for Web Push (once)
+
+```
+nsms exec web python manage.py generate_vapid
+```
+
+Paste the two lines it prints into `deploy/prod.env` (the private key is a secret: never commit it or
+paste it into chat), set `VAPID_SUBJECT=mailto:<your email>`, then `nsms up -d` (and rebuild the bridge
+as usual). Open Settings on a phone and turn notifications on, then press "Send a test".
+
+On an iPhone it works only after Add to Home Screen (iOS 16.4 or newer), then open the app from that icon.
+
+### Android app setup (Firebase, once)
+
+1. Go to the Firebase console, create a project, and add an **Android app** with the package name
+   `com.ricemillmart.app`. Download `google-services.json` and put it in `android/app/`.
+   It holds only public app settings, so it may be committed.
+2. Firebase console > Project settings > Service accounts > **Generate new private key**. Save the file as
+   `deploy/certs/fcm-service-account.json` on the server (it is a secret: never commit it).
+3. In `deploy/prod.env` set `FCM_CREDENTIALS_FILE=/certs/fcm-service-account.json` and run `nsms up -d`.
+4. Rebuild the app (`pnpm build:app`, run it from Android Studio). In the app, Settings > Phone
+   notifications > Turn on for this phone. Android 13+ asks for permission once.
+
+### Checking it
+
+- `POST /api/push/test` (the "Send a test" button) sends to your own devices and reports how many got it.
+- A device that no longer exists is deleted automatically.
+- Sending errors are logged by the `web` container: `nsms logs web | grep -i push`.
+
 ### Not included yet
 
-Push notifications to the phone (alerts when the app is closed). The website cannot do that without a
-push service: it needs `web-push` on the backend for the PWA and Firebase for the Android app.
+Notifications for alerts that recover, a daily summary, and per-machine mute. iPhone store app (see above).

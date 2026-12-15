@@ -9,4 +9,8 @@ urlpatterns = [
     path("phones", views.PhoneListView.as_view()),
     path("phones/<int:pk>", views.PhoneDetailView.as_view()),
     path("settings/notifications", views.NotificationSettingsView.as_view()),
+    path("push/config", views.PushConfigView.as_view()),
+    path("push/subscribe", views.PushSubscribeView.as_view()),
+    path("push/unsubscribe", views.PushUnsubscribeView.as_view()),
+    path("push/test", views.PushTestView.as_view()),
 ]

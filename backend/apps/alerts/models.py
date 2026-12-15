@@ -72,3 +72,24 @@ class NotificationSettings(models.Model):
     last_report_key = models.CharField(max_length=20, blank=True)
     # True once the default alert limits were created for this owner (so a deleted one stays deleted).
     defaults_seeded = models.BooleanField(default=False)
+
+
+class PushDevice(models.Model):
+    """A phone or browser that receives alert notifications for its owner."""
+
+    class Kind(models.TextChoices):
+        WEBPUSH = "webpush"  # browser / installed PWA
+        FCM = "fcm"  # Android app (Firebase Cloud Messaging)
+
+    owner = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name="push_devices")
+    kind = models.CharField(max_length=10, choices=Kind.choices)
+    # The browser's push endpoint URL, or the FCM registration token.
+    endpoint = models.TextField(unique=True)
+    p256dh = models.CharField(max_length=200, blank=True)
+    auth = models.CharField(max_length=100, blank=True)
+    label = models.CharField(max_length=120, blank=True)
+    created_at = models.DateTimeField(default=timezone.now)
+    last_sent_at = models.DateTimeField(null=True, blank=True)
+
+    def __str__(self):
+        return f"{self.kind} device of {self.owner_id}"

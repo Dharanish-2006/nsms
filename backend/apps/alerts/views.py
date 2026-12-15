@@ -2,16 +2,18 @@ from django.db import transaction
 from django.db.models import Case, IntegerField, Value, When
 from django.shortcuts import get_object_or_404
 from django.utils import timezone
+from rest_framework.exceptions import ValidationError
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
+from apps.common import push
 from apps.common.permissions import IsPlantOwner
 from apps.plants.access import accessible_machines
 
 from . import autoreport, engine
 from .dispatch import dispatch, refresh_all_dashboards
 from .defaults import ensure_default_thresholds
-from .models import Alert, NotificationSettings, PhoneNumber, Threshold
+from .models import Alert, NotificationSettings, PhoneNumber, PushDevice, Threshold
 from .serializers import (
     NotificationsSerializer,
     PhoneSerializer,
@@ -137,3 +139,60 @@ class NotificationSettingsView(OwnerView):
             n.last_report_key = autoreport.current_period(n.report_frequency).key
         n.save()
         return Response(notifications_json(n))
+
+
+class PushConfigView(OwnerView):
+    """What the app needs to subscribe this device."""
+
+    def get(self, request):
+        return Response({**push.public_config(), "devices": PushDevice.objects.filter(owner=request.user).count()})
+
+
+class PushSubscribeView(OwnerView):
+    def post(self, request):
+        d = request.data
+        kind = d.get("kind", PushDevice.Kind.WEBPUSH)
+        if kind == PushDevice.Kind.FCM:
+            endpoint, p256dh, auth = str(d.get("token") or ""), "", ""
+        elif kind == PushDevice.Kind.WEBPUSH:
+            sub = d.get("subscription") or {}
+            keys = sub.get("keys") or {}
+            endpoint, p256dh, auth = str(sub.get("endpoint") or ""), str(keys.get("p256dh") or ""), str(keys.get("auth") or "")
+            if not (p256dh and auth):
+                raise ValidationError({"subscription": "Missing keys."})
+        else:
+            raise ValidationError({"kind": "Unknown kind."})
+        if not endpoint.startswith("https://") and kind == PushDevice.Kind.WEBPUSH:
+            raise ValidationError({"subscription": "Invalid endpoint."})
+        if not endpoint or len(endpoint) > 2000:
+            raise ValidationError({"subscription": "Invalid endpoint."})
+        # A browser keeps one endpoint: if another account used it before, it moves to this one.
+        PushDevice.objects.update_or_create(
+            endpoint=endpoint,
+            defaults={
+                "owner": request.user,
+                "kind": kind,
+                "p256dh": p256dh,
+                "auth": auth,
+                "label": str(d.get("label") or request.META.get("HTTP_USER_AGENT", ""))[:120],
+            },
+        )
+        return Response({"ok": True, "devices": PushDevice.objects.filter(owner=request.user).count()}, status=201)
+
+
+class PushUnsubscribeView(OwnerView):
+    def post(self, request):
+        endpoint = str(request.data.get("endpoint") or request.data.get("token") or "")
+        PushDevice.objects.filter(owner=request.user, endpoint=endpoint).delete()
+        return Response(status=204)
+
+
+class PushTestView(OwnerView):
+    def post(self, request):
+        sent = push.send_to_owner(
+            request.user.pk,
+            "Test notification",
+            "Alerts from your mill will appear like this.",
+            tag="test",
+        )
+        return Response({"sent": sent})

@@ -41,7 +41,7 @@ export default defineConfig(({ mode }) => {
           // Only the app shell is cached (so the app opens instantly and offline).
           // Live data is never cached: /api and the Django pages always go to the network.
           globPatterns: ["**/*.{js,css,html,svg,png,ico,woff2}"],
-          globIgnores: ["og-image.png"],
+          globIgnores: ["og-image.png", "push-sw.js"],
           maximumFileSizeToCacheInBytes: 3 * 1024 * 1024,
           navigateFallback: "/index.html",
           navigateFallbackDenylist: [
@@ -50,6 +50,7 @@ export default defineConfig(({ mode }) => {
             /^\/static\//,
             /^\/(sitemap\.xml|robots\.txt)$/,
           ],
+          importScripts: ["/push-sw.js"], // alert notifications (public/push-sw.js)
           cleanupOutdatedCaches: true,
           clientsClaim: true,
           skipWaiting: true,
