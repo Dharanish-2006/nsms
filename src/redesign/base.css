@@ -41,3 +41,37 @@
     height: 38px;
   }
 }
+
+.rm .banner.install {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  color: #14452a;
+  background: var(--green-soft, #e6f2ea);
+}
+.rm .banner.install > span {
+  flex: 1;
+  min-width: 0;
+}
+.rm .install-go {
+  min-height: 36px;
+  padding: 0 16px;
+  border: 0;
+  border-radius: 999px;
+  font: inherit;
+  font-weight: 600;
+  color: #fff;
+  background: #1e6b3c;
+  cursor: pointer;
+}
+.rm .install-x {
+  width: 36px;
+  height: 36px;
+  border: 0;
+  border-radius: 50%;
+  font-size: 22px;
+  line-height: 1;
+  color: inherit;
+  background: transparent;
+  cursor: pointer;
+}

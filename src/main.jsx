@@ -6,6 +6,9 @@ import App from "./App";
 import "./index.css";
 import "./app.css";
 import "./mobile.css";
+import { registerServiceWorker } from "./pwa";
+
+registerServiceWorker();
 
 createRoot(document.getElementById("root")).render(
   <StrictMode>
