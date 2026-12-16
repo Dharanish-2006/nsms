@@ -1,5 +1,5 @@
 import { lazy, Suspense } from "react";
-import { Route, Routes } from "react-router-dom";
+import { Navigate, Route, Routes } from "react-router-dom";
 import { ErrorBoundary } from "./components/ErrorBoundary";
 import { Layout } from "./components/Layout";
 import { PageLoader } from "./components/PageState";
@@ -7,7 +7,6 @@ import { AuthProvider } from "./context/AuthContext";
 
 const AuthPage = lazy(() => import("./pages/AuthPage"));
 const DashboardPage = lazy(() => import("./pages/DashboardPage"));
-const ProcessPage = lazy(() => import("./pages/ProcessPage"));
 const AlertsPage = lazy(() => import("./pages/AlertsPage"));
 const ReportsPage = lazy(() => import("./pages/ReportsPage"));
 const SettingsPage = lazy(() => import("./pages/SettingsPage"));
@@ -44,8 +43,8 @@ export default function App() {
             </Route>
             <Route element={<Layout />}>
               <Route index element={<DashboardPage />} />
-              <Route path="machines" element={<ProcessPage />} />
-              <Route path="machines/:id" element={<ProcessPage />} />
+              {/* The old per-machine page was retired; keep old links working. */}
+              <Route path="machines/*" element={<Navigate to="/" replace />} />
               <Route path="alerts" element={<AlertsPage />} />
               <Route path="reports" element={<ReportsPage />} />
               <Route path="settings" element={<SettingsPage />} />

@@ -35,6 +35,9 @@ function LoginForm() {
   const [busy, setBusy] = useState(false);
   const submit = async (e) => {
     e.preventDefault();
+    if (!username.trim() || !password) {
+      return setError("Enter your username and password.");
+    }
     setBusy(true);
     const err = await login(username, password);
     setBusy(false);

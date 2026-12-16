@@ -7,6 +7,7 @@ from django.core.management.base import BaseCommand
 from django.utils import timezone
 
 from apps.alerts.autoreport import send_due_reports
+from apps.alerts.models import AlertEvent
 from apps.accounts.models import AuthToken, OtpChallenge, OtpProof
 from apps.telemetry.consolidate import consolidate_day
 from apps.telemetry.models import Reading
@@ -31,6 +32,8 @@ def run_once(days=2):
     AuthToken.objects.filter(expires_at__lte=now).delete()
     OtpChallenge.objects.filter(expires_at__lte=now).delete()
     OtpProof.objects.filter(expires_at__lte=now).delete()
+    # Alert history feeds the reports (at most a month back); keep a year and a bit.
+    AlertEvent.objects.filter(occurred_at__lt=now - timedelta(days=400)).delete()
     reports = send_due_reports()
     return rows, pruned, reports
 

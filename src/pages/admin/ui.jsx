@@ -33,7 +33,7 @@ export const Stat = ({ label, value, tone }) => (
 export function Table({ head, rows, empty = "Nothing to show." }) {
   if (!rows.length) return <p className="adm-empty">{empty}</p>;
   return (
-    <div className="adm-table-wrap">
+    <div className="adm-table-wrap" tabIndex={0} role="region" aria-label="Table">
       <table className="adm-table">
         <thead>
           <tr>

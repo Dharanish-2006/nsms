@@ -44,3 +44,23 @@ def test_django_admin_is_off_by_default_in_production(client):
 
     if not s.ADMIN_ENABLED:
         assert client.get("/django-admin/login/").status_code == 404
+
+
+def test_maintenance_prunes_old_alert_history(operator, gateway, machines):
+    from datetime import timedelta
+
+    from django.utils import timezone
+
+    from apps.alerts.models import AlertEvent
+    from apps.telemetry.management.commands.run_maintenance import run_once
+
+    def event(days):
+        return AlertEvent.objects.create(
+            owner=operator, machine=machines["sheller-1"], param="overVoltage", kind="raised",
+            reading=260, limit_value=250, occurred_at=timezone.now() - timedelta(days=days),
+        )  # fmt: skip
+
+    old, recent = event(450), event(10)
+    run_once()
+    assert list(AlertEvent.objects.values_list("pk", flat=True)) == [recent.pk]
+    assert old.pk != recent.pk

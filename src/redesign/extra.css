@@ -173,3 +173,11 @@
 .rm-settings .push-err {
   color: #b3261e;
 }
+
+/* Comfortable tap targets on phones. */
+@media (max-width: 620px) {
+  .rm-settings .text-btn {
+    min-height: 40px;
+    padding-inline: 12px;
+  }
+}
