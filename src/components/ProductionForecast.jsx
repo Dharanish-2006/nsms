@@ -117,8 +117,9 @@ export default function ProductionForecast({ plant }) {
   const machines = data?.machines ?? [];
   const loads = scaleLoads(machines, pick?.id ?? null, pick?.target ?? 0);
   const nudge = (id, from, step) => choose(id, clampLoad(Math.round(from) + step));
-  const phrase =
-    range === "last7" ? "the last 7 days" : (data?.period.label ?? "last month");
+  // Name the period the server really used, not just the one selected.
+  const usedLast7 = data ? data.period.label === "Last 7 days" : range === "last7";
+  const phrase = usedLast7 ? "the last 7 days" : (data?.period.label ?? "last month");
   const sum = machines.length ? totals(machines, loads) : null;
 
   const body = () => {
@@ -141,12 +142,6 @@ export default function ProductionForecast({ plant }) {
           )}
         </>
       );
-    return (
-      <p className="fc-note">
-        There is no running data for {phrase} yet, so there is nothing to forecast from.
-        Set the motor HP in Settings and check back once the machines have run.
-      </p>
-    );
     return (
       <>
         <ul className="fc-list">
