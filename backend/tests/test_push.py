@@ -13,7 +13,7 @@ from .conftest import push as ingest
 
 SUB = {
     "kind": "webpush",
-    "subscription": {"endpoint": "https://push.example.com/abc", "keys": {"p256dh": "BPkey", "auth": "authkey"}},
+    "subscription": {"endpoint": "https://fcm.googleapis.com/fcm/send/abc", "keys": {"p256dh": "BPkey", "auth": "authkey"}},
 }
 
 
@@ -52,9 +52,9 @@ def test_device_moves_to_the_account_that_signs_in_last(owner_client, operator, 
 
 def test_unsubscribe_only_removes_own_device(owner_client, operator, db):
     other = make_user("ravi")
-    PushDevice.objects.create(owner=other, kind="webpush", endpoint="https://push.example.com/theirs", p256dh="x", auth="y")
+    PushDevice.objects.create(owner=other, kind="webpush", endpoint="https://fcm.googleapis.com/fcm/send/theirs", p256dh="x", auth="y")
     owner_client.post("/api/push/subscribe", SUB, format="json")
-    owner_client.post("/api/push/unsubscribe", {"endpoint": "https://push.example.com/theirs"}, format="json")
+    owner_client.post("/api/push/unsubscribe", {"endpoint": "https://fcm.googleapis.com/fcm/send/theirs"}, format="json")
     assert PushDevice.objects.count() == 2
     assert owner_client.post("/api/push/unsubscribe", {"endpoint": SUB["subscription"]["endpoint"]}, format="json").status_code == 204
     assert PushDevice.objects.count() == 1
@@ -92,7 +92,7 @@ def test_alerts_switched_off_means_no_notification(anon, owner_client, operator,
 
 def test_other_owners_are_not_notified(anon, owner_client, gateway, machines, pf_threshold, db):
     other = make_user("ravi")
-    client_for(other).post("/api/push/subscribe", {**SUB, "subscription": {**SUB["subscription"], "endpoint": "https://push.example.com/z"}}, format="json")
+    client_for(other).post("/api/push/subscribe", {**SUB, "subscription": {**SUB["subscription"], "endpoint": "https://fcm.googleapis.com/fcm/send/z"}}, format="json")
     ingest(anon, gateway, [reading("3", timezone.now(), kw=15, pf=0.79)])
     assert push_service.outbox == []
 
@@ -139,3 +139,35 @@ def test_generated_vapid_keys_work_with_pywebpush(capsys):
     public = next(line for line in out.splitlines() if line.startswith("VAPID_PUBLIC_KEY=")).split("=", 1)[1]
     assert Vapid.from_string(private) is not None
     assert len(public) == 87  # 65-byte uncompressed point, base64url without padding
+
+
+@pytest.mark.parametrize(
+    "url",
+    [
+        "https://localhost/hook",
+        "https://169.254.169.254/latest",
+        "https://internal.service.local/x",
+        "https://evil.example.com/fcm.googleapis.com",
+        "https://fcm.googleapis.com.evil.com/x",
+        "https://user:pw@fcm.googleapis.com/x",
+        "https://fcm.googleapis.com:8443/x",
+        "http://fcm.googleapis.com/x",
+    ],
+)
+def test_push_endpoint_must_be_a_real_push_service(owner_client, url):
+    body = {"kind": "webpush", "subscription": {"endpoint": url, "keys": {"p256dh": "a", "auth": "b"}}}
+    assert owner_client.post("/api/push/subscribe", body, format="json").status_code == 422
+    assert PushDevice.objects.count() == 0
+
+
+@pytest.mark.parametrize(
+    "url",
+    [
+        "https://fcm.googleapis.com/fcm/send/x",
+        "https://updates.push.services.mozilla.com/wpush/v2/x",
+        "https://web.push.apple.com/x",
+        "https://wns2-par02p.notify.windows.com/w/?token=x",
+    ],
+)
+def test_real_push_services_are_accepted(url):
+    assert push_service.is_push_service_url(url)

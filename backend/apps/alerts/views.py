@@ -162,7 +162,9 @@ class PushSubscribeView(OwnerView):
                 raise ValidationError({"subscription": "Missing keys."})
         else:
             raise ValidationError({"kind": "Unknown kind."})
-        if not endpoint.startswith("https://") and kind == PushDevice.Kind.WEBPUSH:
+        if kind == PushDevice.Kind.WEBPUSH and not push.is_push_service_url(endpoint):
+            # The server POSTs to this address, so it must be a real browser push service
+            # (otherwise an owner could aim the server at internal addresses).
             raise ValidationError({"subscription": "Invalid endpoint."})
         if not endpoint or len(endpoint) > 2000:
             raise ValidationError({"subscription": "Invalid endpoint."})

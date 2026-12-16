@@ -1,8 +1,9 @@
 from django.contrib import admin
 from django.urls import include, path
 
+from django.conf import settings
+
 urlpatterns = [
-    path("django-admin/", admin.site.urls),
     path(
         "api/",
         include(
@@ -17,3 +18,8 @@ urlpatterns = [
         ),
     ),
 ]
+
+# The Django admin is a second login page that nobody needs day to day (the app has its own admin
+# portal) and nothing throttles it, so it is off unless DJANGO_ADMIN_ENABLED=1 (or DEBUG).
+if settings.ADMIN_ENABLED:
+    urlpatterns.append(path("django-admin/", admin.site.urls))

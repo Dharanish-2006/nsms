@@ -12,6 +12,30 @@ logger = logging.getLogger(__name__)
 outbox = []
 
 
+# Hosts of the push services that Chrome/Edge/Brave, Firefox, Safari and Samsung Internet use.
+PUSH_SERVICE_SUFFIXES = (
+    ".googleapis.com",
+    ".push.services.mozilla.com",
+    ".push.apple.com",
+    ".notify.windows.com",
+    ".push.samsungosp.com",
+)
+
+
+def is_push_service_url(url):
+    from urllib.parse import urlsplit
+
+    try:
+        parts = urlsplit(url)
+        host = (parts.hostname or "").lower()
+        port = parts.port
+    except ValueError:
+        return False
+    if parts.scheme != "https" or parts.username or parts.password or port not in (None, 443):
+        return False
+    return any(host == suffix[1:] or host.endswith(suffix) for suffix in PUSH_SERVICE_SUFFIXES)
+
+
 class Gone(Exception):
     """The device is no longer registered (uninstalled or permission withdrawn): forget it."""
 
