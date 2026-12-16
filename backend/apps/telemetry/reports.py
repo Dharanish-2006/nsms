@@ -408,3 +408,64 @@ def reports_analytics(user, plant=None, range_id="today", machine_id=None, now=N
         "problemTimeline": problem_timeline,
         "selectedMachine": selected_payload,
     }
+
+
+def forecast_inputs(user, plant=None, now=None):
+    """Last calendar month's average motor load per machine: the starting point of the
+    Production Forecast. The page does the what-if arithmetic; this only supplies the facts.
+
+    Only motor machines with a rated HP and some running time can be forecast; the others are
+    listed under "unavailable" with the reason, so the page can explain their absence.
+    """
+    now = now or timezone.now()
+    today = shift_date(timezone.localtime(now))
+    first_this = today.replace(day=1)
+    first_prev = (first_this - timedelta(days=1)).replace(day=1)
+    start, end = day_start_at(first_prev), day_start_at(first_this)
+
+    machines_qs = accessible_machines(user).select_related("gateway__plant")
+    if plant:
+        machines_qs = machines_qs.filter(gateway__plant__name=plant)
+    machines = list(machines_qs.order_by("gateway_id", "meter_id", "name"))
+    hourly = defaultdict(lambda: {"run_sec": 0.0, "run_kwh": 0.0})
+    rows = HourlyReport.objects.filter(
+        window_q(user), machine_id__in=[m.pk for m in machines], hour__gte=start, hour__lt=end
+    )
+    for r in rows:
+        agg = hourly[r.machine_id]
+        agg["run_sec"] += r.run_seconds
+        agg["run_kwh"] += r.run_kwh
+
+    usable, unavailable = [], []
+    for m in machines:
+        if m.type == Machine.Type.SORTEX:
+            continue  # no motor rating, so no load to forecast
+        run_sec = hourly[m.pk]["run_sec"]
+        if m.rated_kw <= 0:
+            unavailable.append({"machineName": m.name, "reason": "Motor HP is not set."})
+            continue
+        if run_sec <= 0:
+            unavailable.append({"machineName": m.name, "reason": "It did not run last month."})
+            continue
+        hours = run_sec / 3600
+        avg_kw = hourly[m.pk]["run_kwh"] / hours
+        low, high = metrics.expected_power_range(m.rated_kw)
+        usable.append(
+            {
+                "machineId": m.pk,
+                "machineName": m.name,
+                "type": m.type,
+                "ratedHp": rated_hp(m),
+                "ratedKw": m.rated_kw,
+                "runHours": round(hours, 2),
+                "avgRunKw": round(avg_kw, 3),
+                "avgLoadPct": round(metrics.load_pct(avg_kw, m.rated_kw), 1),
+                "expectedMinKw": round(low, 3),
+                "expectedMaxKw": round(high, 3),
+            }
+        )
+    return {
+        "period": {"start": to_ms(start), "end": to_ms(end), "label": first_prev.strftime("%B %Y")},
+        "machines": usable,
+        "unavailable": unavailable,
+    }

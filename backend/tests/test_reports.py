@@ -190,3 +190,47 @@ def test_reports_analytics_covers_idle_problems_load_energy_and_kva(
     for rng in ("yesterday", "last7", "month"):
         assert owner_client.get(f"/api/reports/analytics?range={rng}").status_code == 200
     assert owner_client.get("/api/reports/analytics?range=bogus").status_code == 422
+
+
+def _last_month_hours(machine, hours, kw):
+    from apps.common.timeutil import day_start_at, shift_date
+    from apps.telemetry.models import HourlyReport
+    from apps.plants.models import ConnectionPeriod
+
+    today = shift_date(timezone.localtime(timezone.now()))
+    first_prev = (today.replace(day=1) - timedelta(days=1)).replace(day=1)
+    start = day_start_at(first_prev)
+    ConnectionPeriod.objects.update(start=start - timedelta(days=5))
+    for i in range(hours):
+        HourlyReport.objects.create(
+            machine=machine, hour=start + timedelta(hours=i + 1), run_seconds=3600, run_kwh=kw, kwh=kw
+        )
+    HourlyReport.objects.create(  # this month: must not be counted
+        machine=machine, hour=day_start_at(today.replace(day=1)) + timedelta(hours=1), run_seconds=3600, run_kwh=99, kwh=99
+    )
+
+
+def test_forecast_inputs_use_last_calendar_month_and_motors_only(owner_client, machines):
+    from apps.telemetry import metrics
+
+    sheller = machines["sheller-1"]  # 36 kW rated
+    _last_month_hours(sheller, hours=10, kw=18.0)
+    r = owner_client.get("/api/reports/forecast")
+    assert r.status_code == 200
+    body = r.json()
+    assert [m["machineName"] for m in body["machines"]] == ["Sheller"]
+    row = body["machines"][0]
+    assert row["runHours"] == 10 and row["avgRunKw"] == 18.0
+    assert row["avgLoadPct"] == pytest.approx(round(metrics.load_pct(18.0, 36), 1))
+    assert row["expectedMinKw"] < row["expectedMaxKw"]
+    assert body["period"]["label"]
+    # The others are explained, and the colour sorter is simply not a motor.
+    assert {u["machineName"] for u in body["unavailable"]} == {"Whitener 2"}
+    assert body["unavailable"][0]["reason"] == "It did not run last month."
+
+
+def test_forecast_needs_a_signed_in_owner_and_respects_plant(anon, owner_client, admin_client, machines):
+    assert anon.get("/api/reports/forecast").status_code in (401, 403)
+    assert admin_client.get("/api/reports/forecast").status_code == 403
+    r = owner_client.get("/api/reports/forecast?plant=Nowhere").json()
+    assert r["machines"] == [] and r["unavailable"] == []

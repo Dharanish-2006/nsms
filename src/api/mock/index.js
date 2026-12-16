@@ -310,6 +310,52 @@ export const mockApi = {
   },
 
   reports: {
+    async forecast(plant) {
+      await currentUser();
+      // The demo has no history, so "last month" is the demo's month-to-date figures.
+      const rows = reportsAnalytics(plant, "month", null).machines;
+      const prev = new Date();
+      prev.setMonth(prev.getMonth() - 1);
+      const machines = [];
+      const unavailable = [];
+      for (const r of rows) {
+        if (r.type === "sortex") continue;
+        if (!(r.ratedKw > 0)) {
+          unavailable.push({
+            machineName: r.machineName,
+            reason: "Motor HP is not set.",
+          });
+        } else if (!(r.runSec > 0)) {
+          unavailable.push({
+            machineName: r.machineName,
+            reason: "It did not run last month.",
+          });
+        } else {
+          const hours = r.runSec / 3600;
+          machines.push({
+            machineId: r.machineId,
+            machineName: r.machineName,
+            type: r.type,
+            ratedHp: r.ratedHp,
+            ratedKw: r.ratedKw,
+            runHours: Number(hours.toFixed(2)),
+            avgRunKw: r.runKwh / hours,
+            avgLoadPct: r.avgLoadPct,
+            expectedMinKw: r.expectedMinKwh / hours,
+            expectedMaxKw: r.expectedMaxKwh / hours,
+          });
+        }
+      }
+      return {
+        period: {
+          start: 0,
+          end: 0,
+          label: prev.toLocaleString("en-IN", { month: "long", year: "numeric" }),
+        },
+        machines,
+        unavailable,
+      };
+    },
     async analytics(plant, range, machineId) {
       await currentUser();
       if (!["today", "yesterday", "last7", "month"].includes(range ?? "today"))

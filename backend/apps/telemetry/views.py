@@ -28,7 +28,7 @@ from .ingest import ingest
 from .iot import gateway_for_serial
 from .models import HourlyReport, Reading
 from .payloads import build_payloads
-from .reports import ANALYTICS_RANGES, owner_report_rows, reports_analytics
+from .reports import ANALYTICS_RANGES, forecast_inputs, owner_report_rows, reports_analytics
 from .publish import publish_ingest, publish_machine_change
 
 logger = logging.getLogger(__name__)
@@ -325,3 +325,12 @@ class ReportAnalyticsView(APIView):
         plant = request.query_params.get("plant") or None
         machine_id = request.query_params.get("machineId") or None
         return Response(reports_analytics(request.user, plant=plant, range_id=range_id, machine_id=machine_id))
+
+
+class ReportForecastView(APIView):
+    """GET /api/reports/forecast?plant=  last month's average motor load per machine."""
+
+    permission_classes = [IsPlantOwner]
+
+    def get(self, request):
+        return Response(forecast_inputs(request.user, plant=request.query_params.get("plant") or None))

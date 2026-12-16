@@ -175,6 +175,35 @@ Every owner starts with the five default limits in the table above, created auto
 machines the first time the owner's data arrives or the owner opens thresholds. Owners can edit
 or delete them; a deleted default is not re-created.
 
+## Production forecast
+
+`GET /api/reports/forecast?plant=` (plant owner). Last calendar month's starting figures for the Production
+Forecast on the Reports page; the page does the what-if arithmetic (`src/lib/forecast.js`).
+
+```json
+{
+  "period": { "start": 1761935400000, "end": 1764527400000, "label": "November 2026" },
+  "machines": [
+    {
+      "machineId": "sheller-1",
+      "machineName": "Sheller",
+      "type": "sheller",
+      "ratedHp": 48.3,
+      "ratedKw": 36,
+      "runHours": 410.5,
+      "avgRunKw": 18.2,
+      "avgLoadPct": 31.5,
+      "expectedMinKw": 29.9,
+      "expectedMaxKw": 45
+    }
+  ],
+  "unavailable": [{ "machineName": "Whitener 2", "reason": "It did not run last month." }]
+}
+```
+
+Only motor machines with a rated HP and some running time appear in `machines`; the colour sorter is left out and
+the other motors are listed in `unavailable` with the reason. The month runs on the 06:00 production day.
+
 ## Phone notifications (push)
 
 All need a signed-in plant owner. An alert that is raised (not one that only gets worse) sends one

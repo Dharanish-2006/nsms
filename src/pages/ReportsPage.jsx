@@ -8,6 +8,7 @@ import {
   MotorLoadOverviewChart,
   RepeatedProblemsChart,
 } from "../components/ReportCharts";
+import ProductionForecast from "../components/ProductionForecast";
 import { useData } from "../context/DataContext";
 import { fmt, fmtRuntime, istDate, istDayKey } from "../lib/format";
 import {
@@ -402,6 +403,8 @@ export default function ReportsPage() {
           )}
         </>
       )}
+
+      <ProductionForecast plant={plant} />
 
       <div className="download-end">
         <button className="x-download" id="download" type="button" onClick={download}>

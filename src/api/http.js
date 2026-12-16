@@ -116,6 +116,8 @@ export const httpApi = {
   },
 
   reports: {
+    forecast: (plant, opts) =>
+      request("/reports/forecast", { ...opts, query: { plant } }),
     analytics: (plant, range, machineId, opts) =>
       request("/reports/analytics", { ...opts, query: { plant, range, machineId } }),
   },
