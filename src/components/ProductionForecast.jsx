@@ -126,11 +126,27 @@ export default function ProductionForecast({ plant }) {
     if (state.error) return <p className="fc-note fc-error">{state.error}</p>;
     if (!machines.length)
       return (
-        <p className="fc-note">
-          There is no running data for {phrase} yet, so there is nothing to forecast from.
-          Set the motor HP in Settings and check back once the machines have run.
-        </p>
+        <>
+          <p className="fc-note">
+            There is no running data for {phrase} to forecast from. Try the other period,
+            or check that each motor&apos;s HP is set in Settings.
+          </p>
+          {data.unavailable.length > 0 && (
+            <p className="fc-note">
+              Not included:{" "}
+              {data.unavailable
+                .map((u) => `${u.machineName} (${u.reason.toLowerCase()})`)
+                .join(" ")}
+            </p>
+          )}
+        </>
       );
+    return (
+      <p className="fc-note">
+        There is no running data for {phrase} yet, so there is nothing to forecast from.
+        Set the motor HP in Settings and check back once the machines have run.
+      </p>
+    );
     return (
       <>
         <ul className="fc-list">
