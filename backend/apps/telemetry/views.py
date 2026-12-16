@@ -28,7 +28,7 @@ from .ingest import ingest
 from .iot import gateway_for_serial
 from .models import HourlyReport, Reading
 from .payloads import build_payloads
-from .reports import ANALYTICS_RANGES, forecast_inputs, owner_report_rows, reports_analytics
+from .reports import ANALYTICS_RANGES, FORECAST_RANGES, forecast_inputs, owner_report_rows, reports_analytics
 from .publish import publish_ingest, publish_machine_change
 
 logger = logging.getLogger(__name__)
@@ -328,9 +328,13 @@ class ReportAnalyticsView(APIView):
 
 
 class ReportForecastView(APIView):
-    """GET /api/reports/forecast?plant=  last month's average motor load per machine."""
+    """GET /api/reports/forecast?plant=&range=month|last7  average motor load per machine."""
 
     permission_classes = [IsPlantOwner]
 
     def get(self, request):
-        return Response(forecast_inputs(request.user, plant=request.query_params.get("plant") or None))
+        range_id = request.query_params.get("range", "month")
+        if range_id not in FORECAST_RANGES:
+            raise ApiError("range must be month or last7.", 422, "validation")
+        plant = request.query_params.get("plant") or None
+        return Response(forecast_inputs(request.user, plant=plant, range_id=range_id))

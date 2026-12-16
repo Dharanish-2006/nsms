@@ -174,3 +174,36 @@
     align-items: baseline;
   }
 }
+
+.fc-card .chart-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+}
+.fc-switch {
+  display: inline-flex;
+  padding: 4px;
+  border-radius: 999px;
+  background: #eef1ec;
+}
+.rm .fc-switch button {
+  min-height: 40px;
+  padding: 0 16px;
+  border: 0;
+  border-radius: 999px;
+  font: inherit;
+  font-weight: 600;
+  color: #4a584d;
+  background: transparent;
+  cursor: pointer;
+}
+.rm .fc-switch button.on {
+  color: #fff;
+  background: #286b3d;
+}
+.rm .fc-switch button:focus-visible {
+  outline: 3px solid #1f6feb;
+  outline-offset: 2px;
+}

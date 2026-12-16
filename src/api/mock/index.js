@@ -310,10 +310,14 @@ export const mockApi = {
   },
 
   reports: {
-    async forecast(plant) {
+    async forecast(plant, range = "month") {
       await currentUser();
       // The demo has no history, so "last month" is the demo's month-to-date figures.
-      const rows = reportsAnalytics(plant, "month", null).machines;
+      const rows = reportsAnalytics(
+        plant,
+        range === "last7" ? "last7" : "month",
+        null,
+      ).machines;
       const prev = new Date();
       prev.setMonth(prev.getMonth() - 1);
       const machines = [];
@@ -328,7 +332,7 @@ export const mockApi = {
         } else if (!(r.runSec > 0)) {
           unavailable.push({
             machineName: r.machineName,
-            reason: "It did not run last month.",
+            reason: "It did not run in this period.",
           });
         } else {
           const hours = r.runSec / 3600;
@@ -350,7 +354,10 @@ export const mockApi = {
         period: {
           start: 0,
           end: 0,
-          label: prev.toLocaleString("en-IN", { month: "long", year: "numeric" }),
+          label:
+            range === "last7"
+              ? "Last 7 days"
+              : prev.toLocaleString("en-IN", { month: "long", year: "numeric" }),
         },
         machines,
         unavailable,

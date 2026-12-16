@@ -410,9 +410,12 @@ def reports_analytics(user, plant=None, range_id="today", machine_id=None, now=N
     }
 
 
-def forecast_inputs(user, plant=None, now=None):
-    """Last calendar month's average motor load per machine: the starting point of the
-    Production Forecast. The page does the what-if arithmetic; this only supplies the facts.
+FORECAST_RANGES = ("month", "last7")
+
+
+def forecast_inputs(user, plant=None, range_id="month", now=None):
+    """Average motor load per machine over last calendar month ("month") or the last 7 production
+    days ("last7"): the starting point of the Production Forecast. The page does the what-if arithmetic; this only supplies the facts.
 
     Only motor machines with a rated HP and some running time can be forecast; the others are
     listed under "unavailable" with the reason, so the page can explain their absence.
@@ -420,8 +423,13 @@ def forecast_inputs(user, plant=None, now=None):
     now = now or timezone.now()
     today = shift_date(timezone.localtime(now))
     first_this = today.replace(day=1)
-    first_prev = (first_this - timedelta(days=1)).replace(day=1)
-    start, end = day_start_at(first_prev), day_start_at(first_this)
+    if range_id == "last7":
+        start, end = day_start_at(today - timedelta(days=6)), timezone.localtime(now)
+        label = "Last 7 days"
+    else:
+        first_prev = (first_this - timedelta(days=1)).replace(day=1)
+        start, end = day_start_at(first_prev), day_start_at(first_this)
+        label = first_prev.strftime("%B %Y")
 
     machines_qs = accessible_machines(user).select_related("gateway__plant")
     if plant:
@@ -445,7 +453,7 @@ def forecast_inputs(user, plant=None, now=None):
             unavailable.append({"machineName": m.name, "reason": "Motor HP is not set."})
             continue
         if run_sec <= 0:
-            unavailable.append({"machineName": m.name, "reason": "It did not run last month."})
+            unavailable.append({"machineName": m.name, "reason": "It did not run in this period."})
             continue
         hours = run_sec / 3600
         avg_kw = hourly[m.pk]["run_kwh"] / hours
@@ -465,7 +473,7 @@ def forecast_inputs(user, plant=None, now=None):
             }
         )
     return {
-        "period": {"start": to_ms(start), "end": to_ms(end), "label": first_prev.strftime("%B %Y")},
+        "period": {"start": to_ms(start), "end": to_ms(end), "label": label},
         "machines": usable,
         "unavailable": unavailable,
     }

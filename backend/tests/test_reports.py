@@ -226,7 +226,7 @@ def test_forecast_inputs_use_last_calendar_month_and_motors_only(owner_client, m
     assert body["period"]["label"]
     # The others are explained, and the colour sorter is simply not a motor.
     assert {u["machineName"] for u in body["unavailable"]} == {"Whitener 2"}
-    assert body["unavailable"][0]["reason"] == "It did not run last month."
+    assert body["unavailable"][0]["reason"] == "It did not run in this period."
 
 
 def test_forecast_needs_a_signed_in_owner_and_respects_plant(anon, owner_client, admin_client, machines):
@@ -234,3 +234,21 @@ def test_forecast_needs_a_signed_in_owner_and_respects_plant(anon, owner_client,
     assert admin_client.get("/api/reports/forecast").status_code == 403
     r = owner_client.get("/api/reports/forecast?plant=Nowhere").json()
     assert r["machines"] == [] and r["unavailable"] == []
+
+
+def test_forecast_can_use_the_last_seven_days(owner_client, machines):
+    from apps.common.timeutil import day_start_at, shift_date
+    from apps.telemetry.models import HourlyReport
+
+    sheller = machines["sheller-1"]
+    today = shift_date(timezone.localtime(timezone.now()))
+    start = day_start_at(today - timedelta(days=3))
+    for i in range(4):
+        HourlyReport.objects.create(machine=sheller, hour=start + timedelta(hours=i), run_seconds=3600, run_kwh=12.0, kwh=12.0)
+    body = owner_client.get("/api/reports/forecast?range=last7").json()
+    assert body["period"]["label"] == "Last 7 days"
+    assert [m["machineName"] for m in body["machines"]] == ["Sheller"]
+    assert body["machines"][0]["runHours"] == 4 and body["machines"][0]["avgRunKw"] == 12.0
+    # nothing ran in last calendar month, so that range has no machines
+    assert owner_client.get("/api/reports/forecast?range=month").json()["machines"] == []
+    assert owner_client.get("/api/reports/forecast?range=year").status_code == 422

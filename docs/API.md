@@ -177,7 +177,7 @@ or delete them; a deleted default is not re-created.
 
 ## Production forecast
 
-`GET /api/reports/forecast?plant=` (plant owner). Last calendar month's starting figures for the Production
+`GET /api/reports/forecast?plant=&range=month|last7` (plant owner). Starting figures (last calendar month, or the last 7 days) for the Production
 Forecast on the Reports page; the page does the what-if arithmetic (`src/lib/forecast.js`).
 
 ```json

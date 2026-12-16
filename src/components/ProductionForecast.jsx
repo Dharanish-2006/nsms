@@ -89,15 +89,18 @@ function Bar({ m, load, capped, selected, onPick, onNudge }) {
 }
 
 export default function ProductionForecast({ plant }) {
-  const [state, setState] = useState({ plant: null, data: null, error: "" });
-  const [pick, setPick] = useState(null); // { id, target }
+  const [range, setRange] = useState("month");
+  const [state, setState] = useState({ key: "", data: null, error: "" });
+  const [picked, setPicked] = useState(null); // { key, id, target }
+  const key = `${plant}:${range}`;
+  const pick = picked?.key === key ? picked : null; // a new period has new starting loads
 
   useEffect(() => {
     if (!plant) return undefined;
     const controller = new AbortController();
     api.reports
-      .forecast(plant, { signal: controller.signal })
-      .then((data) => setState({ plant, data, error: "" }))
+      .forecast(plant, range, { signal: controller.signal })
+      .then((data) => setState({ key, data, error: "" }))
       .catch((err) => {
         if (err.name !== "AbortError")
           setState({
@@ -107,24 +110,25 @@ export default function ProductionForecast({ plant }) {
           });
       });
     return () => controller.abort();
-  }, [plant]);
+  }, [plant, range, key]);
 
-  const choose = useCallback((id, target) => setPick({ id, target }), []);
-  const data = state.plant === plant ? state.data : null;
+  const choose = useCallback((id, target) => setPicked({ key, id, target }), [key]);
+  const data = state.key === key ? state.data : null;
   const machines = data?.machines ?? [];
   const loads = scaleLoads(machines, pick?.id ?? null, pick?.target ?? 0);
   const nudge = (id, from, step) => choose(id, clampLoad(Math.round(from) + step));
+  const phrase =
+    range === "last7" ? "the last 7 days" : (data?.period.label ?? "last month");
   const sum = machines.length ? totals(machines, loads) : null;
 
   const body = () => {
-    if (state.plant !== plant) return <p className="fc-note">Loading…</p>;
+    if (state.key !== key) return <p className="fc-note">Loading…</p>;
     if (state.error) return <p className="fc-note fc-error">{state.error}</p>;
     if (!machines.length)
       return (
         <p className="fc-note">
-          There is no running data for {data.period.label} yet, so there is nothing to
-          forecast from. Set the motor HP in Settings and check back once the machines
-          have run.
+          There is no running data for {phrase} yet, so there is nothing to forecast from.
+          Set the motor HP in Settings and check back once the machines have run.
         </p>
       );
     return (
@@ -160,15 +164,15 @@ export default function ProductionForecast({ plant }) {
           <button
             type="button"
             className="fc-reset"
-            onClick={() => setPick(null)}
+            onClick={() => setPicked(null)}
             disabled={!pick}
           >
             Reset
           </button>
         </div>
         <p className="fc-note">
-          The thin line on each bar is the {data.period.label} average. Energy is
-          estimated from the hours each machine ran then, at the new load.
+          The thin line on each bar is the average over {phrase}. Energy is estimated from
+          the hours each machine ran in that time, at the new load.
         </p>
         {data.unavailable.length > 0 && (
           <p className="fc-note">
@@ -189,9 +193,24 @@ export default function ProductionForecast({ plant }) {
           <h3 id="fc-title">Production Forecast</h3>
           <p>
             Drag a machine&apos;s bar to a target load. The other machines scale by the
-            same factor, based on {data?.period.label ?? "last month"}&apos;s average
-            load.
+            same factor, based on the average load over {phrase}.
           </p>
+        </div>
+        <div className="fc-switch" role="group" aria-label="Forecast based on">
+          {[
+            ["last7", "Last 7 days"],
+            ["month", "Last month"],
+          ].map(([id, label]) => (
+            <button
+              key={id}
+              type="button"
+              aria-pressed={range === id}
+              className={range === id ? "on" : ""}
+              onClick={() => setRange(id)}
+            >
+              {label}
+            </button>
+          ))}
         </div>
       </div>
       {body()}
