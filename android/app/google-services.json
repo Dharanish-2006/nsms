@@ -1,0 +1,29 @@
+{
+  "project_info": {
+    "project_number": "252774998719",
+    "project_id": "ricemillmart",
+    "storage_bucket": "ricemillmart.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:252774998719:android:2cde5eb0146093896c5c0a",
+        "android_client_info": {
+          "package_name": "com.ricemillmart.app"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyDlt74LuH126Yw9pCqjMZbs2C_eH_jP7WU"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}
