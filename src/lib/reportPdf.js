@@ -582,7 +582,7 @@ export async function downloadReportPdf({
     .setFontSize(8.5)
     .setTextColor(...MUTED);
   doc.text(
-    "Industrial standard: lowest = HP × 0.746 ÷ 0.90 × hours, highest = HP × 0.746 ÷ 0.80 × hours.",
+    "Industrial standard: rated kW × average load ÷ efficiency × hours run (lowest at 90 % efficiency, highest at 80 %).",
     M,
     290,
   );
