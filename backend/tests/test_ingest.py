@@ -283,15 +283,21 @@ def test_impossible_values_are_rejected_not_stored(anon, gateway, machines):
     assert body["accepted"] == 1 and len(body["rejected"]) == 1
 
 
-def test_reset_history_keeps_setup_and_needs_confirmation(anon, gateway, machines):
+def test_reset_history_keeps_setup_and_needs_confirmation(anon, gateway, machines, operator):
     from django.core.management import call_command
     from django.core.management.base import CommandError
 
-    from apps.alerts.models import Alert
+    from django.utils import timezone
+
+    from apps.alerts.models import Alert, AlertEvent
     from apps.plants.models import Machine
     from apps.telemetry.models import MachineState, Reading
 
     sheller = machines["sheller-1"]
+    AlertEvent.objects.create(
+        owner=operator, machine=sheller, param="powerFactor", kind="raised", reading=0.5, limit_value=0.8,
+        occurred_at=timezone.now(),
+    )
     assert push(anon, gateway, [{"meterId": sheller.meter_id, "kw": 5, "current": 8, "voltage": 230}]).status_code == 202
     assert Reading.objects.exists()
     with pytest.raises(CommandError):
@@ -301,6 +307,7 @@ def test_reset_history_keeps_setup_and_needs_confirmation(anon, gateway, machine
     assert not Reading.objects.exists()
     assert not MachineState.objects.exists()
     assert not Alert.objects.exists()
+    assert not AlertEvent.objects.exists()  # the Repeated Problems history goes too
     assert Machine.objects.filter(pk=sheller.pk).exists()
 
 
