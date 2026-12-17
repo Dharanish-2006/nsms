@@ -132,6 +132,11 @@ export default function ProductionForecast({ plant }) {
             There is no running data for {phrase} to forecast from. Try the other period,
             or check that each motor&apos;s HP is set in Settings.
           </p>
+          <p className="fc-note">
+            {data.lastRunAt
+              ? `The latest running data we have is from ${new Date(data.lastRunAt).toLocaleDateString(undefined, { day: "numeric", month: "short", year: "numeric" })}.`
+              : "No running data has been recorded for these machines yet."}
+          </p>
           {data.unavailable.length > 0 && (
             <p className="fc-note">
               Not included:{" "}

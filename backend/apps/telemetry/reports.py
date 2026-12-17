@@ -472,8 +472,15 @@ def forecast_inputs(user, plant=None, range_id="month", now=None):
                 "expectedMaxKw": round(high, 3),
             }
         )
+    last_run = (
+        HourlyReport.objects.filter(window_q(user), machine_id__in=[m.pk for m in machines], run_seconds__gt=0)
+        .order_by("-hour")
+        .values_list("hour", flat=True)
+        .first()
+    )
     return {
         "period": {"start": to_ms(start), "end": to_ms(end), "label": label},
         "machines": usable,
         "unavailable": unavailable,
+        "lastRunAt": to_ms(last_run) if last_run else None,  # lets the page say when data last arrived
     }

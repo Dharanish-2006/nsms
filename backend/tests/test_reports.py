@@ -251,4 +251,5 @@ def test_forecast_can_use_the_last_seven_days(owner_client, machines):
     assert body["machines"][0]["runHours"] == 4 and body["machines"][0]["avgRunKw"] == 12.0
     # nothing ran in last calendar month, so that range has no machines
     assert owner_client.get("/api/reports/forecast?range=month").json()["machines"] == []
+    assert body["lastRunAt"] is not None
     assert owner_client.get("/api/reports/forecast?range=year").status_code == 422

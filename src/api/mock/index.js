@@ -361,6 +361,7 @@ export const mockApi = {
         },
         machines,
         unavailable,
+        lastRunAt: Date.now(),
       };
     },
     async analytics(plant, range, machineId) {
