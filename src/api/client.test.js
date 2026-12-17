@@ -1,5 +1,6 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { ApiError, request, setUnauthorizedHandler } from "./client";
+import { httpApi } from "./http";
 import { tokenStore } from "./token";
 
 const reply = (status, body) =>
@@ -79,5 +80,14 @@ describe("api client", () => {
       code: "network",
       message: "Cannot reach the server. Check your connection.",
     });
+  });
+
+  it("asks the forecast endpoint for the chosen period", async () => {
+    const fetchMock = vi.fn().mockResolvedValue(reply(200, {}));
+    vi.stubGlobal("fetch", fetchMock);
+    await httpApi.reports.forecast("Plant 1", "last7", {});
+    expect(String(fetchMock.mock.calls[0][0])).toBe(
+      "http://localhost/api/reports/forecast?plant=Plant+1&range=last7",
+    );
   });
 });
