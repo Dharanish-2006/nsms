@@ -172,6 +172,9 @@ def test_reports_analytics_covers_idle_problems_load_energy_and_kva(
     assert sheller["loadBands"]["idleSec"] == sheller["idleSec"]
     assert sheller["peakDemandKva"] > 0
     assert sheller["demandKvaSource"] == "SOFTWARE"
+    assert sheller["avgPf"] is None or 0 < sheller["avgPf"] <= 1  # power factor for the period
+    assert sheller["kwh"] == sheller["runKwh"]  # same energy figure as the report cards
+    assert body["totals"]["totalKwh"] == pytest.approx(sum(m["runKwh"] for m in body["machines"]), abs=0.05)
 
     whitener = next(m for m in body["machines"] if m["machineId"] == "whitener-2")
     assert whitener["problemCount"] == 2

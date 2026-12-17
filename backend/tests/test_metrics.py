@@ -242,7 +242,8 @@ def test_load_band_classification_and_peak_kva_fallback():
     assert metrics.classify_load_band(1.0, 7.457) == "idle"
     assert metrics.classify_load_band(3.0, 7.457) == "underload"
     assert metrics.classify_load_band(5.8, 7.457) == "optimal"
-    assert metrics.classify_load_band(8.0, 7.457) == "overload"
+    assert metrics.classify_load_band(8.0, 7.457) == "optimal"  # 91 % load
+    assert metrics.classify_load_band(8.4, 7.457) == "overload"  # above 95 %
     # > 50 HP motor falls back to kw / rated_kw * 100
     assert metrics.load_pct(30.0, 60.0) == pytest.approx(50.0)
 

@@ -1,5 +1,5 @@
 import { fmt, fmtRuntime, istDate } from "./format";
-import { kwToHp, mechanicalOutput } from "./motor";
+import { OPTIMAL_MIN_PCT, OVERLOAD_PCT, kwToHp, mechanicalOutput } from "./motor";
 import {
   hasEnergyMetrics,
   periodOf,
@@ -94,7 +94,7 @@ function rowsFor(m, period, analytics) {
   rows.push([
     "gear",
     "Industrial standard",
-    range ? `${range.replace(" – ", "–")} kWh` : "N/A",
+    range ? `${range.replace(" – ", "–")} kWh` : m.ratedKw ? "N/A" : "Set motor HP",
     {
       sub: powerRangeText(m)
         ? `Motor input: ${powerRangeText(m).replace(" – ", "–")}`
@@ -102,8 +102,13 @@ function rowsFor(m, period, analytics) {
       verdict: v,
     },
   ]);
-  const pfValue =
-    period === "yesterday" || period === "last7" ? today?.avgPf : m.avgPfRun;
+  const pfValue = am
+    ? am.avgPf
+    : period === "yesterday" || period === "last7"
+      ? today?.avgPf
+      : period === "today"
+        ? m.avgPfRun
+        : null;
   rows.push(["bars", "Average power factor", pfValue ? fmt(pfValue, 3) : "N/A"]);
   const hp = m.ratedKw ? kwToHp(m.ratedKw) : 0;
   const hrs = today ? today.runSec / 3600 : 0;
@@ -113,7 +118,9 @@ function rowsFor(m, period, analytics) {
     "Motor load",
     load
       ? `${fmt(load.loadPct, 0)} %  (${fmt(load.outputHp, 1)} of ${fmt(hp, 1)} HP)`
-      : "N/A",
+      : hp
+        ? "N/A"
+        : "Set motor HP",
   ]);
   if (am) {
     rows.push([
@@ -287,7 +294,7 @@ function drawAnalyticsSection(doc, analytics, { M, tw, header, startY }) {
       y,
       w: tw,
       title: "Motor Load Overview",
-      subtitle: "Shaded zone: 50-85% optimal | Tick: Peak %",
+      subtitle: `Shaded zone: ${OPTIMAL_MIN_PCT}-${OVERLOAD_PCT}% optimal | Tick: Peak %`,
       rows: motors,
       drawRow: (m, ry) => {
         doc
@@ -296,13 +303,18 @@ function drawAnalyticsSection(doc, analytics, { M, tw, header, startY }) {
           .setTextColor(...INK);
         doc.text(short(m.machineName), M + 5, ry + 5.2);
         doc.setFillColor(...TRACK).roundedRect(barX, ry + 1.8, barW, 4.6, 1.2, 1.2, "F");
-        // Optimal 50-85% guide band
-        const optX = barX + (50 / maxPct) * barW;
-        const optW = ((85 - 50) / maxPct) * barW;
+        // Optimal guide band
+        const optX = barX + (OPTIMAL_MIN_PCT / maxPct) * barW;
+        const optW = ((OVERLOAD_PCT - OPTIMAL_MIN_PCT) / maxPct) * barW;
         doc.setFillColor(220, 252, 231).rect(optX, ry + 1.3, optW, 5.6, "F");
         if (m.ratedKw > 0 && m.avgLoadPct > 0) {
           const bw = (Math.min(m.avgLoadPct, maxPct) / maxPct) * barW;
-          const c = m.avgLoadPct > 85 ? RED : m.avgLoadPct >= 50 ? GREEN : AMBER;
+          const c =
+            m.avgLoadPct > OVERLOAD_PCT
+              ? RED
+              : m.avgLoadPct >= OPTIMAL_MIN_PCT
+                ? GREEN
+                : AMBER;
           doc.setFillColor(...c).rect(barX, ry + 2.2, bw, 3.8, "F");
           const px = barX + (Math.min(m.peakLoadPct, maxPct) / maxPct) * barW;
           doc
@@ -465,6 +477,7 @@ export async function downloadReportPdf({
   now,
   filename,
   period = "today",
+  plant = "",
 }) {
   const title =
     {
@@ -495,7 +508,11 @@ export async function downloadReportPdf({
       .setFont("helvetica", "bold")
       .setFontSize(26)
       .setTextColor(...GREEN);
-    doc.text("PTR RICE AND DHALL MILL", W / 2, y, { align: "center" });
+    const millName = (plant || analytics?.plant || "Rice mill").toUpperCase();
+    // A long mill name gets a smaller title so it always fits the page.
+    for (let size = 26; size > 12 && doc.getTextWidth(millName) > W - 2 * M; size -= 1)
+      doc.setFontSize(size);
+    doc.text(millName, W / 2, y, { align: "center" });
     y += 9;
     doc
       .setFont("helvetica", "bold")

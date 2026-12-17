@@ -1,4 +1,5 @@
 import { fmt, fmtRuntime } from "../lib/format";
+import { OPTIMAL_MIN_PCT, OVERLOAD_PCT } from "../lib/motor";
 
 const COLOR = {
   green: "#176b3a",
@@ -22,8 +23,12 @@ const COLOR = {
 const BAND_META = [
   { key: "idleSec", label: "Idle (<25%)", color: COLOR.amber },
   { key: "underloadSec", label: "Underload (25–50%)", color: "#3b82f6" },
-  { key: "optimalSec", label: "Optimal (50–85%)", color: COLOR.green },
-  { key: "overloadSec", label: "Overload (>85%)", color: COLOR.red },
+  {
+    key: "optimalSec",
+    label: `Optimal (${OPTIMAL_MIN_PCT}–${OVERLOAD_PCT}%)`,
+    color: COLOR.green,
+  },
+  { key: "overloadSec", label: `Overload (>${OVERLOAD_PCT}%)`, color: COLOR.red },
 ];
 
 const SHARE_PALETTE = [
@@ -367,7 +372,7 @@ export function MotorLoadOverviewChart({ machines = [] }) {
   const px = (pct) => labelW + (Math.min(pct, scaleMax) / scaleMax) * barW;
 
   const loadColor = (pct) =>
-    pct > 85 ? COLOR.red : pct >= 50 ? COLOR.green : COLOR.amber;
+    pct > OVERLOAD_PCT ? COLOR.red : pct >= OPTIMAL_MIN_PCT ? COLOR.green : COLOR.amber;
 
   return (
     <div className="chart-body">
@@ -395,23 +400,23 @@ export function MotorLoadOverviewChart({ machines = [] }) {
           opacity="0.7"
         />
         <rect
-          x={px(50)}
+          x={px(OPTIMAL_MIN_PCT)}
           y={topPad - 4}
-          width={px(85) - px(50)}
+          width={px(OVERLOAD_PCT) - px(OPTIMAL_MIN_PCT)}
           height={motors.length * rowH}
           fill="#dcfce7"
           opacity="0.7"
         />
         <rect
-          x={px(85)}
+          x={px(OVERLOAD_PCT)}
           y={topPad - 4}
-          width={px(scaleMax) - px(85)}
+          width={px(scaleMax) - px(OVERLOAD_PCT)}
           height={motors.length * rowH}
           fill="#fee2e2"
           opacity="0.65"
         />
 
-        {[0, 25, 50, 85, 100].map(
+        {[0, 25, OPTIMAL_MIN_PCT, OVERLOAD_PCT].map(
           (tick) =>
             tick <= scaleMax && (
               <g key={tick}>
@@ -421,7 +426,9 @@ export function MotorLoadOverviewChart({ machines = [] }) {
                   y1={topPad - 4}
                   y2={topPad - 4 + motors.length * rowH}
                   stroke="#cbd5e1"
-                  strokeDasharray={tick === 50 || tick === 85 ? "3 2" : undefined}
+                  strokeDasharray={
+                    tick === OPTIMAL_MIN_PCT || tick === OVERLOAD_PCT ? "3 2" : undefined
+                  }
                 />
                 <text
                   x={px(tick)}
@@ -502,8 +509,8 @@ export function MotorLoadOverviewChart({ machines = [] }) {
           <i style={{ background: COLOR.ink, width: 3, height: 11 }} /> Peak load % (tick)
         </span>
         <span>
-          <i style={{ background: "#dcfce7", border: "1px solid #86efac" }} /> Optimal
-          50–85%
+          <i style={{ background: "#dcfce7", border: "1px solid #86efac" }} /> Optimal{" "}
+          {OPTIMAL_MIN_PCT}–{OVERLOAD_PCT}%
         </span>
       </div>
     </div>
@@ -655,7 +662,11 @@ export function MotorLoadInsightChart({ machine }) {
               style={{
                 width: `${Math.min(100, hpPct)}%`,
                 background:
-                  hpPct > 85 ? COLOR.red : hpPct >= 50 ? COLOR.green : COLOR.amber,
+                  hpPct > OVERLOAD_PCT
+                    ? COLOR.red
+                    : hpPct >= OPTIMAL_MIN_PCT
+                      ? COLOR.green
+                      : COLOR.amber,
               }}
             />
           </div>

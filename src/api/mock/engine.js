@@ -303,6 +303,7 @@ export function reportsAnalytics(plant, range = "today", machineId = null) {
       expectedMinKwh: period.expectedMinKwh ?? null,
       expectedMaxKwh: period.expectedMaxKwh ?? null,
       standard: period.standard ?? null,
+      avgPf: isMotor ? (period.avgPf ?? null) : null,
       avgKw: Number(avgRunKw.toFixed(2)),
       maxKw: Number((avgRunKw * 1.16).toFixed(2)),
       avgLoadPct,
@@ -413,7 +414,7 @@ export function reportsAnalytics(plant, range = "today", machineId = null) {
       insight = {
         tone: "ok",
         headline: "Healthy operating load",
-        detail: `${optimalPct}% of runtime stayed in the 50–85% optimal load band.`,
+        detail: `${optimalPct}% of runtime stayed in the 50–95% optimal load band.`,
       };
     }
 

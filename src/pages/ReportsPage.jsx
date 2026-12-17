@@ -18,7 +18,7 @@ import {
   rangeValue,
   verdictOf,
 } from "../lib/machine";
-import { kwToHp, mechanicalOutput } from "../lib/motor";
+import { OPTIMAL_MIN_PCT, OVERLOAD_PCT, kwToHp, mechanicalOutput } from "../lib/motor";
 import { downloadReportPdf } from "../lib/reportPdf";
 import { hpText, machinePhoto } from "../redesign/photo";
 import "../redesign/reports.css";
@@ -123,16 +123,19 @@ export default function ReportsPage() {
   const stdRange = p ? rangeValue(p) : null;
   const verdict = p ? verdictOf(p.standard) : null;
   const subline = rangeSubline(range, lastUpdate);
-  const pf = range === "yesterday" || range === "last7" ? p?.avgPf : m?.avgPfRun;
-  const summaryKva =
-    m?.maxDemandKva ??
-    (analytics?.selectedMachine?.machineId === m?.id
-      ? analytics?.selectedMachine?.kvaDemand?.peakDemandKva
-      : null);
+  // Power factor and peak kVA are for the chosen period: the report data has them per period.
+  // Until it loads, only today's figures can be shown from the live machine data.
+  const row = analytics?.machines?.find((x) => x.machineId === m?.id);
+  const livePf = range === "yesterday" || range === "last7" ? p?.avgPf : m?.avgPfRun;
+  const pf = row ? row.avgPf : range === "today" ? livePf : null;
+  const summaryKva = row ? row.peakDemandKva : range === "today" ? m?.maxDemandKva : null;
+  const noHp = motor && !hp;
+  const setHp = { tone: "idle", label: "Set motor HP in Settings" };
   const download = () =>
     downloadReportPdf({
       machines,
       analytics,
+      plant,
       now: lastUpdate,
       period: range,
       filename: `${range}-report-${istDayKey(lastUpdate)}.pdf`,
@@ -248,7 +251,7 @@ export default function ReportsPage() {
                     label="Industrial standard"
                     value={stdRange ? stdRange.replace(" – ", "–") : "N/A"}
                     unit={stdRange ? "kWh" : ""}
-                    note={verdict}
+                    note={noHp ? setHp : verdict}
                   />
                 </article>
                 <article className="x-metric">
@@ -259,6 +262,9 @@ export default function ReportsPage() {
                     {load ? Math.round(load.loadPct) : "N/A"}{" "}
                     {load ? <span className="metric-unit">%</span> : null}
                   </div>
+                  {noHp && (
+                    <span className={`verdict-chip ${setHp.tone}`}>{setHp.label}</span>
+                  )}
                 </article>
                 {hasPowerQuality(m) && (
                   <article className="x-metric">
@@ -273,7 +279,7 @@ export default function ReportsPage() {
                 )}
                 <article className="x-metric">
                   <div className="metric-head">
-                    <span className="metric-icon">▤</span>Average maximum kVA demand
+                    <span className="metric-icon">▤</span>Peak kVA demand
                   </div>
                   <div className="metric-value">
                     {summaryKva != null ? fmt(summaryKva) : "N/A"}{" "}
@@ -323,7 +329,10 @@ export default function ReportsPage() {
               <div className="chart-head">
                 <div>
                   <h3>Motor Load Overview</h3>
-                  <p>Average &amp; peak motor load % against the 50–85% optimal band</p>
+                  <p>
+                    Average &amp; peak motor load % against the {OPTIMAL_MIN_PCT}–
+                    {OVERLOAD_PCT}% optimal band
+                  </p>
                 </div>
               </div>
               <MotorLoadOverviewChart machines={analytics.machines} />
@@ -343,9 +352,7 @@ export default function ReportsPage() {
               <div className="chart-head">
                 <div>
                   <h3>Repeated Problems</h3>
-                  <p>
-                    Historical Power Factor threshold breaches per motor &amp; timeline
-                  </p>
+                  <p>Alerts raised per motor, by type, and when they happened</p>
                 </div>
               </div>
               <RepeatedProblemsChart

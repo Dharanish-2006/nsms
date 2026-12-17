@@ -1,7 +1,7 @@
 import { useData } from "../context/DataContext";
 import { fmt, fmtRuntime, istDayKey, istTime } from "../lib/format";
 import { hasPowerQuality } from "../lib/machine";
-import { kwToHp, mechanicalOutput } from "../lib/motor";
+import { OVERLOAD_PCT, kwToHp, mechanicalOutput } from "../lib/motor";
 import { statusOf } from "../lib/status";
 import { hpText, machinePhoto } from "../redesign/photo";
 import "../redesign/dashboard.css";
@@ -19,7 +19,7 @@ const clock = (
   </svg>
 );
 const loadClass = (pct) =>
-  pct > 100
+  pct > OVERLOAD_PCT
     ? "output-over"
     : pct >= 75
       ? "output-high"

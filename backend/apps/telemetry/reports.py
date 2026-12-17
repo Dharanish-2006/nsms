@@ -1,6 +1,7 @@
 from collections import defaultdict
 from datetime import timedelta
 
+from django.conf import settings
 from django.db.models import Max, Sum
 from django.utils import timezone
 
@@ -96,7 +97,7 @@ def _machine_insight(is_motor, rated_hp_val, run_sec, idle_pct, idle_kwh, avg_lo
         return {
             "tone": "bad",
             "headline": "Frequent overload operation",
-            "detail": f"{overload_pct:.0f}% of runtime exceeded 85% load. Inspect feed rate or motor sizing.",
+            "detail": f"{overload_pct:.0f}% of runtime exceeded {settings.LOAD_BAND_OVERLOAD_PCT:.0f}% load. Inspect feed rate or motor sizing.",
         }
     if idle_pct >= 25:
         return {
@@ -113,7 +114,7 @@ def _machine_insight(is_motor, rated_hp_val, run_sec, idle_pct, idle_kwh, avg_lo
     return {
         "tone": "ok",
         "headline": "Healthy operating load",
-        "detail": f"{optimal_pct:.0f}% of runtime stayed in the 50–85% optimal load band.",
+        "detail": f"{optimal_pct:.0f}% of runtime stayed in the {settings.LOAD_BAND_UNDERLOAD_PCT:.0f}–{settings.LOAD_BAND_OVERLOAD_PCT:.0f}% optimal load band.",
     }
 
 
@@ -194,7 +195,8 @@ def reports_analytics(user, plant=None, range_id="today", machine_id=None, now=N
         if slot_key in problem_buckets:
             problem_buckets[slot_key][ev.param] += 1
 
-    total_plant_kwh = sum(sum(r.kwh for r in hourly_by_machine[m.pk]) for m in machines)
+    # Energy while running, the same figure as the report cards (stand-by draw is left out).
+    total_plant_kwh = sum(sum(r.run_kwh for r in hourly_by_machine[m.pk]) for m in machines)
     machine_rows = []
     selected_obj = None
 
@@ -209,8 +211,8 @@ def reports_analytics(user, plant=None, range_id="today", machine_id=None, now=N
         idle_pct = round(idle_sec / run_sec * 100, 1) if (is_motor and run_sec > 0) else 0.0
         idle_kwh = round(sum(r.idle_kwh for r in m_rows), 2) if is_motor else 0.0
 
-        kwh = round(sum(r.kwh for r in m_rows), 2)
         run_kwh_raw = sum(r.run_kwh for r in m_rows)
+        kwh = round(run_kwh_raw, 2)
         run_kwh = round(run_kwh_raw, 2)
         samples = sum(r.samples for r in m_rows)
         avg_kw = round(sum(r.sum_kw for r in m_rows) / samples, 2) if samples > 0 else 0.0
@@ -228,6 +230,8 @@ def reports_analytics(user, plant=None, range_id="today", machine_id=None, now=N
             else 0.0
         )
 
+        pf_n = sum(r.pf_samples for r in m_rows)
+        avg_pf = round(sum(r.sum_pf for r in m_rows) / pf_n, 3) if pf_n > 0 else None
         avg_kva = round(sum(r.sum_kva for r in m_rows) / samples, 2) if samples > 0 else 0.0
         max_kva = round(max((r.max_kva for r in m_rows), default=0.0), 2)
 
@@ -287,6 +291,7 @@ def reports_analytics(user, plant=None, range_id="today", machine_id=None, now=N
             "maxKw": max_kw,
             "avgLoadPct": avg_load_pct,
             "peakLoadPct": peak_load_pct,
+            "avgPf": avg_pf,
             "avgKva": avg_kva,
             "maxKva": max_kva,
             "peakDemandKva": peak_demand_kva,
