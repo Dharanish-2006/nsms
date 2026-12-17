@@ -363,13 +363,14 @@ def classify_load_band(kw, rated_kw):
 
 
 def average_load_fraction(avg_kw, rated_kw):
-    """Average motor load as a fraction of rating (output basis, the same % the Reports page shows).
-    Outside 1-50 HP there is no assumed efficiency, so the middle of the standard's band is used."""
+    """Average motor load as a fraction of rating, on the output basis: kW x efficiency / rated kW.
+    The efficiency is the assumed one for 1-50 HP; outside that the middle of the standard's band."""
     if not rated_kw or rated_kw <= 0 or not avg_kw or avg_kw <= 0:
         return 0.0
-    if efficiency_for_hp(rated_kw / KW_PER_HP) is not None:
-        return load_pct(avg_kw, rated_kw) / 100
-    return avg_kw * (settings.MOTOR_EFFICIENCY_MIN + settings.MOTOR_EFFICIENCY_MAX) / 2 / rated_kw
+    eff = efficiency_for_hp(rated_kw / KW_PER_HP)
+    if eff is None:
+        eff = (settings.MOTOR_EFFICIENCY_MIN + settings.MOTOR_EFFICIENCY_MAX) / 2
+    return avg_kw * eff / rated_kw
 
 
 def expected_power_range(rated_kw, avg_kw=None):
@@ -395,9 +396,11 @@ def energy_vs_standard(energy_kwh, runtime_hours, rated_kw):
     if not rated_kw or rated_kw <= 0:
         return None
     low, high = expected_energy_range(energy_kwh, runtime_hours, rated_kw)
-    if energy_kwh < low:
+    # A tiny tolerance, so a motor sitting exactly on an edge of the range (80 % efficiency
+    # for motors up to 5 HP) is not pushed outside it by rounding.
+    if energy_kwh < low * (1 - 1e-6):
         return "BELOW_RANGE"
-    if energy_kwh > high:
+    if energy_kwh > high * (1 + 1e-6):
         return "ABOVE_RANGE"
     return "WITHIN_RANGE"
 

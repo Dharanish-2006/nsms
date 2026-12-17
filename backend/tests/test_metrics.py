@@ -35,10 +35,12 @@ def test_expected_range_follows_the_average_load_not_full_load():
     assert (round(full_low * 6, 2), round(full_high * 6, 2)) == (49.73, 55.95)
     # 42 kWh in 6 h = 7 kW = 79.8 % load (85 % assumed efficiency): 7.46 x 0.798 / 0.90 .. / 0.80
     low, high = metrics.expected_energy_range(42.0, 6, 7.46)
-    assert (round(low, 2), round(high, 2)) == (39.65, 44.61)
+    assert low == pytest.approx(39.667, abs=0.01) and high == pytest.approx(44.625, abs=0.01)
     assert low < full_low * 6 and high < full_high * 6
     assert metrics.energy_vs_standard(42.0, 6, 7.46) == "WITHIN_RANGE"
     assert metrics.energy_vs_standard(0, 0, 7.46) == "NO_RUN"
+    # 3 HP paddy cleaner (80 % efficiency) sits exactly on the top edge: still within range
+    assert metrics.energy_vs_standard(0.404, 2.033, 2.237) == "WITHIN_RANGE"
     # a lightly loaded machine is judged against its own load, so the range shrinks with it
     low_l, high_l = metrics.expected_energy_range(12.0, 6, 7.46)
     assert high_l < low
