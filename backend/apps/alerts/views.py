@@ -191,6 +191,22 @@ class PushUnsubscribeView(OwnerView):
 
 class PushTestView(OwnerView):
     def post(self, request):
+        try:
+            delay = min(max(int(request.data.get("delay") or 0), 0), 30)
+        except (TypeError, ValueError):
+            delay = 0
+        if delay:
+            # Lets the person close the app first: Android shows no pop-up while it is open.
+            import threading
+
+            owner_id = request.user.pk
+            threading.Timer(
+                delay,
+                push.send_to_owner,
+                args=(owner_id, "Test notification", "Alerts from your mill will appear like this."),
+                kwargs={"tag": "test"},
+            ).start()
+            return Response({"sent": PushDevice.objects.filter(owner_id=owner_id).count(), "delayed": delay})
         sent = push.send_to_owner(
             request.user.pk,
             "Test notification",

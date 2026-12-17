@@ -7,6 +7,7 @@ import { SiteHeader } from "../redesign/Header";
 import "../redesign/site.css";
 import "../redesign/base.css";
 import { InstallPrompt } from "./InstallPrompt";
+import { PushToast } from "./PushToast";
 import { ErrorPanel, PageLoader } from "./PageState";
 const LandingPage = lazy(() => import("../pages/LandingPage"));
 import { useSeo } from "../lib/seo";
@@ -61,6 +62,7 @@ function Shell() {
       <SiteHeader />
       <Banners />
       <InstallPrompt />
+      <PushToast />
       {status === "loading" && <PageLoader label="Loading plant data…" />}
       {status === "error" && <ErrorPanel message={error} onRetry={reload} />}
       {status === "ready" &&

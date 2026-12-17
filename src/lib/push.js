@@ -121,6 +121,12 @@ export async function disablePush() {
 export async function initNativePush() {
   if (!isNative()) return;
   const { PushNotifications } = await import("@capacitor/push-notifications");
+  // Android shows no pop-up while the app is open, so show the alert inside the app instead.
+  PushNotifications.addListener("pushNotificationReceived", (n) => {
+    window.dispatchEvent(
+      new CustomEvent("nsms:push", { detail: { title: n.title, body: n.body } }),
+    );
+  });
   PushNotifications.addListener("pushNotificationActionPerformed", () => {
     window.location.assign("/alerts");
   });

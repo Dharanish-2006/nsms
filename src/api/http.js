@@ -144,7 +144,7 @@ export const httpApi = {
     config: () => request("/push/config"),
     subscribe: (body) => request("/push/subscribe", { method: "POST", body }),
     unsubscribe: (body) => request("/push/unsubscribe", { method: "POST", body }),
-    test: () => request("/push/test", { method: "POST" }),
+    test: (body) => request("/push/test", { method: "POST", body }),
   },
 
   notifications: {

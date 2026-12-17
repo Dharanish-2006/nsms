@@ -171,3 +171,24 @@ def test_push_endpoint_must_be_a_real_push_service(owner_client, url):
 )
 def test_real_push_services_are_accepted(url):
     assert push_service.is_push_service_url(url)
+
+
+def test_delayed_test_notification_reports_devices_without_sending_yet(owner_client, operator, monkeypatch):
+    import threading
+
+    started = []
+
+    class FakeTimer:
+        def __init__(self, delay, fn, args=(), kwargs=None):
+            started.append((delay, fn, args, kwargs))
+
+        def start(self):
+            pass
+
+    monkeypatch.setattr(threading, "Timer", FakeTimer)
+    PushDevice.objects.create(owner=operator, kind="fcm", endpoint="tok-1", label="Android app")
+    push_service.outbox.clear()
+    r = owner_client.post("/api/push/test", {"delay": 10}, format="json")
+    assert r.status_code == 200 and r.json() == {"sent": 1, "delayed": 10}
+    assert [d for d, *_ in started] == [10]
+    assert push_service.outbox == []  # it is sent after the delay, so the person can close the app first

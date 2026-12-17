@@ -384,12 +384,22 @@ function PushPanel() {
     setBusy(false);
     refresh();
   };
+  // In the Android app the test is delayed so the app can be closed first: Android shows
+  // no pop-up while the app is open.
+  const native = state?.support === "native";
   const test = () =>
-    run(async () => {
-      const r = await api.push.test();
-      if (!r.sent)
-        throw new Error("Nothing was sent. Turn notifications on for this phone first.");
-    }, "Test sent. It should arrive in a few seconds.");
+    run(
+      async () => {
+        const r = await api.push.test(native ? { delay: 10 } : undefined);
+        if (!r.sent)
+          throw new Error(
+            "Nothing was sent. Turn notifications on for this phone first.",
+          );
+      },
+      native
+        ? "Test scheduled. Press the Home button now; it arrives in about 10 seconds."
+        : "Test sent. It should arrive in a few seconds.",
+    );
 
   let body;
   if (!config || !state) {
