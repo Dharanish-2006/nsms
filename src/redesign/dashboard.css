@@ -817,6 +817,11 @@
   background: #35a66f;
 }
 
+/* over 100 % of the rating is an overload, not a healthy high load */
+.rm-dashboard .motor-progress.output-over span {
+  background: #c0392b;
+}
+
 .rm-dashboard .motor-unavailable {
   color: #6b746d;
   font-size: 11px;
