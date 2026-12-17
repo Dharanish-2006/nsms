@@ -30,10 +30,11 @@ def hourly_rows_today(machine_ids, now):
     return rows
 
 
-def _standard_kw(machine):
+def _standard_kw(machine, avg_kw=None):
+    """Expected input kW; at today's average running kW when the machine has run, else full load."""
     if not machine.rated_kw:
         return None
-    low, high = metrics.expected_power_range(machine.rated_kw)
+    low, high = metrics.expected_power_range(machine.rated_kw, avg_kw or None)
     return [round(low, 2), round(high, 2)]
 
 
@@ -43,6 +44,7 @@ def machine_payload(machine, state, hourly_rows, now):
 
     hourly_kwh = [0.0] * 24
     today_run_kwh = 0.0
+    today_run_sec = 0.0
     # Slots run in clock-hour order; a slot is still in the future when it comes after `now`
     # within the production day (DAY_START_HOUR to DAY_START_HOUR next day).
     start_hour = settings.DAY_START_HOUR
@@ -53,6 +55,7 @@ def machine_payload(machine, state, hourly_rows, now):
         if shift_date(local) == shift_date(local_now):
             hourly_kwh[local.hour] = round(row.kwh, 3)
             today_run_kwh += row.run_kwh
+            today_run_sec += row.run_seconds
             hour_on[local.hour] = 1 if row.run_seconds > 0 else 0
 
     if state is None:
@@ -142,7 +145,9 @@ def machine_payload(machine, state, hourly_rows, now):
         "instantLoad": round(load_factor, 1),
         "maxDemandKva": round(kva_peak, 2) if with_standard and kva_peak > 0 else None,
         "maxDemandKvaSource": kva_source if with_standard and kva_peak > 0 else None,
-        "standardKw": _standard_kw(machine) if with_standard else None,
+        "standardKw": _standard_kw(machine, today_run_kwh / (today_run_sec / 3600) if today_run_sec > 0 else None)
+        if with_standard
+        else None,
         "lastRun": last_run,
         "readingCheck": None if ok is None else ("OK" if ok else "CHECK"),
     }

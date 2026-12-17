@@ -58,10 +58,15 @@ function mockPeriodStats(m, scale, stdFactor = 1) {
   const energyKwh = Number((todayKwh * scale * stdFactor).toFixed(2));
   if (!isMotor) return { runSec, energyKwh };
   const hours = runSec / 3600;
-  const low = m.def.ratedKw * (1 / 0.9);
-  const high = m.def.ratedKw * (1 / 0.8);
-  const expectedMinKwh = m.def.ratedKw ? Number((low * hours).toFixed(2)) : null;
-  const expectedMaxKwh = m.def.ratedKw ? Number((high * hours).toFixed(2)) : null;
+  // Standard at the average load: rated kW x load / efficiency (90 % lowest, 80 % highest).
+  const avgKw = hours > 0 ? energyKwh / hours : 0;
+  const load = m.def.ratedKw ? Math.min(1.5, (avgKw * 0.85) / m.def.ratedKw) : 0;
+  const expectedMinKwh = m.def.ratedKw
+    ? Number(((m.def.ratedKw * load * hours) / 0.9).toFixed(2))
+    : null;
+  const expectedMaxKwh = m.def.ratedKw
+    ? Number(((m.def.ratedKw * load * hours) / 0.8).toFixed(2))
+    : null;
   let standard = "NO_RUN";
   if (runSec > 0 && runSec < 600) standard = "INSUFFICIENT";
   else if (runSec > 0 && expectedMinKwh != null) {

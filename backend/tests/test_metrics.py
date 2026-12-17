@@ -30,13 +30,22 @@ def test_midnight_split_credits_each_day():
     assert c["runtime"]["today"] == pytest.approx(15)  # only the part after midnight
 
 
-def test_expected_range_and_verdicts():
-    low, high = metrics.expected_power_range(7.46)  # 10 HP sheller
-    assert (round(low * 6, 2), round(high * 6, 2)) == (49.73, 55.95)
-    assert metrics.energy_vs_standard(42.0, 6, 7.46) == "BELOW_RANGE"
-    assert metrics.energy_vs_standard(50.0, 6, 7.46) == "WITHIN_RANGE"
-    assert metrics.energy_vs_standard(60.0, 6, 7.46) == "ABOVE_RANGE"
+def test_expected_range_follows_the_average_load_not_full_load():
+    full_low, full_high = metrics.expected_power_range(7.46)  # 10 HP sheller at full load
+    assert (round(full_low * 6, 2), round(full_high * 6, 2)) == (49.73, 55.95)
+    # 42 kWh in 6 h = 7 kW = 79.8 % load (85 % assumed efficiency): 7.46 x 0.798 / 0.90 .. / 0.80
+    low, high = metrics.expected_energy_range(42.0, 6, 7.46)
+    assert (round(low, 2), round(high, 2)) == (39.65, 44.61)
+    assert low < full_low * 6 and high < full_high * 6
+    assert metrics.energy_vs_standard(42.0, 6, 7.46) == "WITHIN_RANGE"
     assert metrics.energy_vs_standard(0, 0, 7.46) == "NO_RUN"
+    # a lightly loaded machine is judged against its own load, so the range shrinks with it
+    low_l, high_l = metrics.expected_energy_range(12.0, 6, 7.46)
+    assert high_l < low
+    # no rating, no range; above 50 HP the band's middle efficiency is used (still sensible)
+    assert metrics.expected_energy_range(10, 2, 0) == (0.0, 0.0)
+    low75, high75 = metrics.expected_energy_range(300.0, 6, 55.95)
+    assert low75 < 300.0 < high75
 
 
 def test_load_factor():

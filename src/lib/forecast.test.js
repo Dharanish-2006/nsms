@@ -53,10 +53,14 @@ describe("forecastFor and totals", () => {
     expect(forecastFor(A, 60).kwh).toBeCloseTo(120);
   });
 
-  it("flags the industrial-standard range", () => {
+  it("judges against the standard at the load being tried, not at full load", () => {
+    // the range is worked out at the average load, so it moves with the load
     expect(forecastFor(A, 50).status).toBe("within");
-    expect(forecastFor(A, 30).status).toBe("below"); // 6 kW < 8
-    expect(forecastFor(A, 90).status).toBe("above"); // 18 kW > 12
+    expect(forecastFor(A, 30).status).toBe("within"); // 6 kW vs 4.8 - 7.2
+    expect(forecastFor(A, 90).status).toBe("within"); // 18 kW vs 14.4 - 21.6
+    const high = { ...A, expectedMinKw: 5, expectedMaxKw: 8 }; // running above its range
+    expect(forecastFor(high, 50).status).toBe("above");
+    expect(forecastFor(high, 100).status).toBe("above"); // 20 kW vs 10 - 16
   });
 
   it("totals the change across machines", () => {

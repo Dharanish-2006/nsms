@@ -362,11 +362,29 @@ def classify_load_band(kw, rated_kw):
 # ---------------------------------------------------------------- standard range
 
 
-def expected_power_range(rated_kw):
-    """(lowest, highest) expected input kW. rated_kw is the motor's HP x 0.746."""
-    lowest = rated_kw * settings.MOTOR_LOAD_MIN / settings.MOTOR_EFFICIENCY_MAX
-    highest = rated_kw * settings.MOTOR_LOAD_MAX / settings.MOTOR_EFFICIENCY_MIN
-    return lowest, highest
+def average_load_fraction(avg_kw, rated_kw):
+    """Average motor load as a fraction of rating (output basis, the same % the Reports page shows).
+    Outside 1-50 HP there is no assumed efficiency, so the middle of the standard's band is used."""
+    if not rated_kw or rated_kw <= 0 or not avg_kw or avg_kw <= 0:
+        return 0.0
+    if efficiency_for_hp(rated_kw / KW_PER_HP) is not None:
+        return load_pct(avg_kw, rated_kw) / 100
+    return avg_kw * (settings.MOTOR_EFFICIENCY_MIN + settings.MOTOR_EFFICIENCY_MAX) / 2 / rated_kw
+
+
+def expected_power_range(rated_kw, avg_kw=None):
+    """(lowest, highest) expected input kW: rated_kw x load / efficiency, at 90 % and 80 % efficiency.
+    The load is the machine's average load when its average running kW is given, else full load."""
+    load = 1.0 if avg_kw is None else average_load_fraction(avg_kw, rated_kw)
+    return rated_kw * load / settings.MOTOR_EFFICIENCY_MAX, rated_kw * load / settings.MOTOR_EFFICIENCY_MIN
+
+
+def expected_energy_range(energy_kwh, runtime_hours, rated_kw):
+    """(lowest, highest) expected kWh for the hours run, at the average load seen over those hours."""
+    if not rated_kw or rated_kw <= 0 or runtime_hours <= 0:
+        return 0.0, 0.0
+    low, high = expected_power_range(rated_kw, energy_kwh / runtime_hours)
+    return low * runtime_hours, high * runtime_hours
 
 
 def energy_vs_standard(energy_kwh, runtime_hours, rated_kw):
@@ -376,10 +394,10 @@ def energy_vs_standard(energy_kwh, runtime_hours, rated_kw):
         return "INSUFFICIENT"  # too little running time for a fair comparison
     if not rated_kw or rated_kw <= 0:
         return None
-    low, high = expected_power_range(rated_kw)
-    if energy_kwh < low * runtime_hours:
+    low, high = expected_energy_range(energy_kwh, runtime_hours, rated_kw)
+    if energy_kwh < low:
         return "BELOW_RANGE"
-    if energy_kwh > high * runtime_hours:
+    if energy_kwh > high:
         return "ABOVE_RANGE"
     return "WITHIN_RANGE"
 
@@ -420,16 +438,16 @@ def periods_view(c, rated_kw, now, with_standard=True):
     industrial-standard range apply to motors only (a colour sorter is not a motor load)."""
     runtime, energy = _fresh(c, timezone.localtime(now))
     peak, _ = peak_kw(c)
-    low, high = expected_power_range(rated_kw) if rated_kw else (0.0, 0.0)
     out = {}
     for p in PERIODS:
         hours = runtime[p] / 3600
+        low, high = expected_energy_range(energy[p], hours, rated_kw)
         row = {"runSec": int(runtime[p]), "energyKwh": round(energy[p], 3)}
         if with_standard:
             row.update(
                 loadFactor=round(load_factor(energy[p], peak, hours), 1),
-                expectedMinKwh=round(low * hours, 2) if rated_kw else None,
-                expectedMaxKwh=round(high * hours, 2) if rated_kw else None,
+                expectedMinKwh=round(low, 2) if rated_kw else None,
+                expectedMaxKwh=round(high, 2) if rated_kw else None,
                 standard=energy_vs_standard(energy[p], hours, rated_kw),
             )
         out[p] = row
@@ -464,10 +482,10 @@ def past_periods(rows, now, rated_kw, with_standard=True, peak=0.0):
             a["kwh"] += r.run_kwh
             a["pf"] += r.sum_pf
             a["pfn"] += r.pf_samples
-    low, high = expected_power_range(rated_kw) if rated_kw else (0.0, 0.0)
     out = {}
     for k, a in acc.items():
         hours = a["run"] / 3600
+        low, high = expected_energy_range(a["kwh"], hours, rated_kw)
         row = {
             "runSec": int(a["run"]),
             "energyKwh": round(a["kwh"], 3),
@@ -476,8 +494,8 @@ def past_periods(rows, now, rated_kw, with_standard=True, peak=0.0):
         if with_standard:
             row.update(
                 loadFactor=round(load_factor(a["kwh"], peak, hours), 1),
-                expectedMinKwh=round(low * hours, 2) if rated_kw else None,
-                expectedMaxKwh=round(high * hours, 2) if rated_kw else None,
+                expectedMinKwh=round(low, 2) if rated_kw else None,
+                expectedMaxKwh=round(high, 2) if rated_kw else None,
                 standard=energy_vs_standard(a["kwh"], hours, rated_kw),
             )
         out[k] = row

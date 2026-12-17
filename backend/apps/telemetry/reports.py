@@ -251,9 +251,9 @@ def reports_analytics(user, plant=None, range_id="today", machine_id=None, now=N
 
         hours = run_sec / 3600
         if is_motor and m.rated_kw > 0:
-            low, high = metrics.expected_power_range(m.rated_kw)
-            expected_min = round(low * hours, 2)
-            expected_max = round(high * hours, 2)
+            low, high = metrics.expected_energy_range(run_kwh_raw, hours, m.rated_kw)
+            expected_min = round(low, 2)
+            expected_max = round(high, 2)
             standard = metrics.energy_vs_standard(run_kwh_raw, hours, m.rated_kw)
         else:
             expected_min = expected_max = standard = None
@@ -457,7 +457,7 @@ def forecast_inputs(user, plant=None, range_id="month", now=None):
             continue
         hours = run_sec / 3600
         avg_kw = hourly[m.pk]["run_kwh"] / hours
-        low, high = metrics.expected_power_range(m.rated_kw)
+        low, high = metrics.expected_power_range(m.rated_kw, avg_kw)  # at the average load
         usable.append(
             {
                 "machineId": m.pk,

@@ -143,6 +143,11 @@ Motor load % = output HP / rated HP x 100, where output HP = kW x efficiency / 0
 efficiency is 0.80 up to 5 HP, 0.85 up to 15 HP and 0.90 up to 50 HP (N/A outside 1-50 HP or
 when no rating is set). Colour sortex machines never raise alerts.
 
+Industrial standard (expected kWh): rated kW x average load / efficiency x hours run, with the
+lowest at 90 % efficiency and the highest at 80 %. The average load is the machine's own average
+load over the period (energy / hours run, as a share of its rating), not full load. Above 50 HP
+the middle efficiency (85 %) is used to work out that load.
+
 Alerts are evaluated **by the backend** on every reading (so they fire even when nobody has the
 page open, and so SMS can be sent to the phone numbers below; SMS stays available but is not
 in use). An alert recovers on its own when the reading is back inside its limit. Alerts are only

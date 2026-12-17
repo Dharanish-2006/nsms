@@ -102,7 +102,7 @@ def report_lines(machine, row):
         return lines
     lines.append(("Total energy used", f"{row['runKwh']:.1f} kWh"))
     if machine.rated_kw and hours > 0:
-        low, high = (kw * hours for kw in metrics.expected_power_range(machine.rated_kw))
+        low, high = metrics.expected_energy_range(row["runKwh"], hours, machine.rated_kw)
         verdict = "Below range" if row["runKwh"] < low else "Above range" if row["runKwh"] > high else "Within range"
         lines.append(("Industrial standard", f"{low:.1f} - {high:.1f} kWh ({verdict})"))
     elif machine.rated_kw:
