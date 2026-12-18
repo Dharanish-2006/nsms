@@ -3,7 +3,7 @@ import { api } from "../api";
 import {
   MAX_LOAD,
   MIN_LOAD,
-  STATUS_LABEL,
+  baselineKwh,
   clampLoad,
   forecastFor,
   scaleLoads,
@@ -19,6 +19,8 @@ function Bar({ m, load, capped, selected, onPick, onNudge }) {
   const trackRef = useRef(null);
   const dragging = useRef(false);
   const f = forecastFor(m, load);
+  const dKwh = f.kwh - baselineKwh(m);
+  const dPct = baselineKwh(m) > 0 ? (dKwh / baselineKwh(m)) * 100 : 0;
   const delta = load - m.avgLoadPct;
   const place = (e) => {
     const r = trackRef.current.getBoundingClientRect();
@@ -47,7 +49,7 @@ function Bar({ m, load, capped, selected, onPick, onNudge }) {
       </div>
       <div
         ref={trackRef}
-        className={`fc-track fc-${f.status}`}
+        className="fc-track"
         role="slider"
         tabIndex={0}
         aria-label={`${m.machineName} target load`}
@@ -82,7 +84,9 @@ function Bar({ m, load, capped, selected, onPick, onNudge }) {
       </div>
       <div className="fc-energy">
         <strong>{fmt(f.kwh, 0)} kWh</strong>
-        <span className={`fc-badge fc-${f.status}`}>{STATUS_LABEL[f.status]}</span>
+        <span className={dKwh > 0.5 ? "up" : dKwh < -0.5 ? "down" : ""}>
+          {Math.abs(dKwh) < 0.5 ? "no change" : `${signed(dKwh)} kWh (${signed(dPct)}%)`}
+        </span>
       </div>
     </li>
   );
@@ -121,6 +125,11 @@ export default function ProductionForecast({ plant }) {
   const usedLast7 = data ? data.period.label === "Last 7 days" : range === "last7";
   const phrase = usedLast7 ? "the last 7 days" : (data?.period.label ?? "last month");
   const sum = machines.length ? totals(machines, loads) : null;
+  const sumPct = sum && sum.before > 0 ? (sum.delta / sum.before) * 100 : 0;
+  const sel = pick ? machines.find((m) => m.machineId === pick.id) : null;
+  const selectedName = sel?.machineName ?? "";
+  const selectedKwh = sel ? forecastFor(sel, loads[sel.machineId].loadPct).kwh : 0;
+  const selectedDelta = sel ? selectedKwh - baselineKwh(sel) : 0;
 
   const body = () => {
     if (state.key !== key) return <p className="fc-note">Loading…</p>;
@@ -162,6 +171,19 @@ export default function ProductionForecast({ plant }) {
             />
           ))}
         </ul>
+        {pick && sel && (
+          <p className="fc-effect" aria-live="polite">
+            At {fmt(loads[pick.id].loadPct, 0)}% load, {selectedName} would use about{" "}
+            <strong>{fmt(selectedKwh, 0)} kWh</strong> ({signed(selectedDelta)} kWh). The
+            whole mill would use <strong>{fmt(sum.after, 0)} kWh</strong>, which is{" "}
+            <strong className={sum.delta > 0.5 ? "up" : sum.delta < -0.5 ? "down" : ""}>
+              {Math.abs(sum.delta) < 0.5
+                ? "about the same"
+                : `${signed(sum.delta)} kWh (${signed(sumPct, 1)}%)`}
+            </strong>{" "}
+            compared with {phrase}.
+          </p>
+        )}
         <div className="fc-summary" aria-live="polite">
           <div>
             <span>{data.period.label} energy</span>

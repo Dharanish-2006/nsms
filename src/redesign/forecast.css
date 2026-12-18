@@ -207,3 +207,13 @@
   outline: 3px solid #1f6feb;
   outline-offset: 2px;
 }
+
+.rm .fc-effect {
+  margin: 12px 0 0;
+  padding: 10px 12px;
+  border-radius: 12px;
+  background: #eef5ef;
+  color: #1f2a22;
+  font-size: 0.9rem;
+  line-height: 1.45;
+}
