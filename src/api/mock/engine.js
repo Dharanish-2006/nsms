@@ -16,7 +16,7 @@ const DEFAULT_THRESHOLDS = [
   { id: "t1", param: "overVoltage", machineId: "all", limit: 250 },
   { id: "t2", param: "underVoltage", machineId: "all", limit: 200 },
   { id: "t3", param: "overCurrent", machineId: "all", limit: 10 },
-  { id: "t4", param: "motorOverload", machineId: "all", limit: 100 },
+  { id: "t4", param: "motorOverload", machineId: "all", limit: 95 },
   { id: "t5", param: "noPaddyRunning", machineId: "all", limit: 30 },
 ];
 const DEFAULT_PHONES = [

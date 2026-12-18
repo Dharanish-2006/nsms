@@ -135,7 +135,7 @@ There is no severity: every alert has the same priority.
 | `overVoltage`    | Over Voltage     | above | voltage (V)                     | 250 V         | no                           |
 | `underVoltage`   | Under Voltage    | below | voltage (V)                     | 200 V         | no                           |
 | `overCurrent`    | Over Current     | above | current (A)                     | 10 A          | yes                          |
-| `motorOverload`  | Motor Overload   | above | motor load (%)                  | 100 %         | yes                          |
+| `motorOverload`  | Motor Overload   | above | motor load (%)                  | 95 %          | yes                          |
 | `noPaddyRunning` | No Paddy Running | below | motor load (%)                  | 30 %          | yes                          |
 | `powerFactor`    | Low power factor | below | power factor (kept, no default) | none          | yes                          |
 

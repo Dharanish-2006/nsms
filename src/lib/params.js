@@ -46,7 +46,7 @@ export const PARAMS = {
     unit: "%",
     dir: "above",
     decimals: 0,
-    hint: "e.g. 100",
+    hint: "e.g. 95",
     get: motorLoad,
   },
   noPaddyRunning: {
