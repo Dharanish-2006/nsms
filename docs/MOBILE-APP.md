@@ -60,8 +60,10 @@ version means raising `versionCode` and `versionName` in `android/app/build.grad
 
 ### Icons and splash screen
 
-`resources/icon-only.png` and `resources/splash.png` are the sources. After changing them run
-`pnpm app:icons`.
+`resources/icon-only.png` (old phones), `resources/icon-foreground.png` + `icon-background.png`
+(Android 8 and newer, the adaptive icon) and `resources/splash.png` are the sources. After changing
+them run `pnpm app:icons`. Without the foreground and background files, newer phones show the
+default Capacitor icon.
 
 ### iPhone
 
