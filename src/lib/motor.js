@@ -28,10 +28,10 @@ export function efficiencyForHp(hp) {
   return 0.9;
 }
 
-// Output HP = active power (kW) x efficiency / 0.746 ; motor load % = output HP / rated HP x 100.
+// Output HP = active power (kW) x efficiency / KW_PER_HP ; motor load % = output HP / rated HP x 100.
 export function mechanicalOutput(kw, ratedHp) {
   const eff = efficiencyForHp(ratedHp);
   if (eff === null || !Number.isFinite(kw) || kw < 0) return null;
-  const outputHp = (kw * eff) / 0.746;
+  const outputHp = (kw * eff) / KW_PER_HP;
   return { efficiency: eff, outputHp, loadPct: (outputHp / ratedHp) * 100 };
 }

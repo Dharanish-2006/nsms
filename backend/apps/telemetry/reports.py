@@ -325,7 +325,7 @@ def reports_analytics(user, plant=None, range_id="today", machine_id=None, now=N
         eff = metrics.efficiency_for_hp(srow["ratedHp"]) if srow["ratedHp"] else None
         avg_run_kw = (srow["runKwh"] / (srow["runSec"] / 3600)) if srow["runSec"] > 0 else 0.0
         eff_used = eff if eff is not None else 0.90
-        avg_output_hp = round(avg_run_kw * eff_used / 0.746, 1) if (is_motor and avg_run_kw > 0) else 0.0
+        avg_output_hp = round(avg_run_kw * eff_used / KW_PER_HP, 1) if (is_motor and avg_run_kw > 0) else 0.0
 
         slot_data = {
             k: {"samples": 0, "sum_kva": 0.0, "max_kva": 0.0, "demand_kva": 0.0, "sum_kw": 0.0}

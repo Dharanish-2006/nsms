@@ -6,7 +6,7 @@ from django.db import IntegrityError, transaction
 from rest_framework import serializers
 from rest_framework.permissions import AllowAny
 from rest_framework.response import Response
-from rest_framework.throttling import ScopedRateThrottle
+from rest_framework.throttling import BaseThrottle, ScopedRateThrottle
 from rest_framework.views import APIView
 
 from apps.common.errors import ApiError
@@ -23,7 +23,8 @@ from .serializers import (
     user_json,
 )
 
-LOGIN_FAIL_LIMIT = 10
+LOGIN_FAIL_LIMIT = 10  # wrong passwords per account from one address
+LOGIN_FAIL_LIMIT_ALL = 60  # wrong passwords per account from all addresses together
 LOGIN_FAIL_WINDOW = 15 * 60
 
 
@@ -41,21 +42,26 @@ class LoginView(PublicView):
         s.is_valid(raise_exception=True)
         username, password = s.validated_data["username"], s.validated_data["password"]
 
-        # Per-account lockout on top of the per-IP throttle, against distributed guessing.
-        fail_key = f"login-fail:{username.lower()}"
-        if cache.get(fail_key, 0) >= LOGIN_FAIL_LIMIT:
+        # Lockout per account AND address: someone guessing from one place is locked out there,
+        # but cannot lock the real owner out from theirs. A much higher cap on the account as a
+        # whole still stops guessing spread over many addresses.
+        who = username.lower()
+        ip_key = f"login-fail:{who}:{BaseThrottle().get_ident(request)}"
+        all_key = f"login-fail:{who}"
+        if cache.get(ip_key, 0) >= LOGIN_FAIL_LIMIT or cache.get(all_key, 0) >= LOGIN_FAIL_LIMIT_ALL:
             raise ApiError(
                 "Too many failed attempts. Please wait 15 minutes.", 429, "too_many_attempts"
             )
 
         user = authenticate(request, username=username, password=password)
         if user is None:
-            try:
-                cache.incr(fail_key)
-            except ValueError:
-                cache.set(fail_key, 1, LOGIN_FAIL_WINDOW)
+            for key in (ip_key, all_key):
+                try:
+                    cache.incr(key)
+                except ValueError:
+                    cache.set(key, 1, LOGIN_FAIL_WINDOW)
             raise ApiError("Wrong username or password.", 401, "invalid_credentials")
-        cache.delete(fail_key)
+        cache.delete(ip_key)
 
         if user.status == User.Status.REJECTED:
             reason = f" Reason: {user.rejection_reason}" if user.rejection_reason else ""

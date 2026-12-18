@@ -122,6 +122,16 @@ def test_login_wrong_password_and_lockout(anon, operator):
     assert r.status_code == 429
 
 
+def test_guessing_from_one_address_does_not_lock_the_owner_out_elsewhere(anon, operator):
+    for _ in range(10):
+        r = anon.post("/api/auth/login", {"username": "asha", "password": "nope"}, format="json", REMOTE_ADDR="203.0.113.9")
+        assert r.status_code == 401
+    locked = anon.post("/api/auth/login", {"username": "asha", "password": "S3cure-pass-42"}, format="json", REMOTE_ADDR="203.0.113.9")
+    assert locked.status_code == 429
+    ok = anon.post("/api/auth/login", {"username": "asha", "password": "S3cure-pass-42"}, format="json", REMOTE_ADDR="198.51.100.7")
+    assert ok.status_code == 200
+
+
 def test_change_password_signs_out_other_sessions(operator):
     a, b = client_for(operator), client_for(operator)
     r = a.post("/api/auth/change-password", {"currentPassword": "wrong", "newPassword": "An0ther-good-pass"}, format="json")

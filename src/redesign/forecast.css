@@ -50,12 +50,6 @@
   cursor: ew-resize;
   --c: #286b3d;
 }
-.fc-track.fc-below {
-  --c: #c58a12;
-}
-.fc-track.fc-above {
-  --c: #b93b36;
-}
 .fc-track:focus-visible {
   outline: 3px solid #1f6feb;
   outline-offset: 4px;
@@ -95,20 +89,6 @@
 }
 .fc-figures strong {
   font-size: 20px;
-}
-.fc-badge {
-  padding: 2px 10px;
-  border-radius: 999px;
-  font-size: 12px;
-  font-weight: 600;
-  color: #fff;
-  background: #286b3d;
-}
-.fc-badge.fc-below {
-  background: #a56b05;
-}
-.fc-badge.fc-above {
-  background: #b93b36;
 }
 .fc-summary {
   display: flex;

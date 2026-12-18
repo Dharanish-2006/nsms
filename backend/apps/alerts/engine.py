@@ -11,6 +11,8 @@ from apps.plants.models import Machine
 from .defaults import ensure_default_thresholds
 from .models import Alert, AlertEvent as AlertEventRecord, Threshold
 
+KW_PER_HP = 0.7457  # same constant as apps.telemetry.metrics and src/lib/motor.js
+
 # Alerts that fire when the reading rises ABOVE the limit; every other type fires when it falls BELOW.
 ABOVE = {"overVoltage", "overCurrent", "motorOverload"}
 
@@ -23,14 +25,14 @@ class AlertEvent:
 
 
 def motor_load_pct(kw, rated_kw):
-    """Motor load %: output HP (kW x efficiency / 0.746) over rated HP. Mirrors src/lib/motor.js."""
+    """Motor load %: output HP (kW x efficiency / KW_PER_HP) over rated HP. Mirrors src/lib/motor.js."""
     if not rated_kw or kw is None or kw < 0:
         return None
-    rated_hp = rated_kw / 0.7457
+    rated_hp = rated_kw / KW_PER_HP
     if rated_hp < 1 or rated_hp > 50:
         return None
     eff = 0.8 if rated_hp <= 5 else 0.85 if rated_hp <= 15 else 0.9
-    return (kw * eff / 0.746) / rated_hp * 100
+    return (kw * eff / KW_PER_HP) / rated_hp * 100
 
 
 def _reading(param, machine, state):

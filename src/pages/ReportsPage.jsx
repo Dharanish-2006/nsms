@@ -292,6 +292,12 @@ export default function ReportsPage() {
         </>
       )}
 
+      {!analytics && !analyticsState.error && (
+        <div className="analytics-status" role="status">
+          Loading charts…
+        </div>
+      )}
+
       {analyticsState.error && !analytics && (
         <div className="analytics-status error" role="alert">
           {analyticsState.error}

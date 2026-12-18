@@ -25,16 +25,11 @@ export function scaleLoads(machines, selectedId, target) {
   return out;
 }
 
-/** Estimated running kW, kWh and industrial-standard verdict for a machine at `loadPct`. */
+/** Estimated running kW and kWh for a machine at `loadPct`. */
 export function forecastFor(machine, loadPct) {
   const kw =
     machine.avgLoadPct > 0 ? (machine.avgRunKw * loadPct) / machine.avgLoadPct : 0;
-  // The standard is worked out at the average load, so it moves with the load being tried.
-  const k = machine.avgLoadPct > 0 ? loadPct / machine.avgLoadPct : 1;
-  let status = "within";
-  if (kw < machine.expectedMinKw * k) status = "below";
-  else if (kw > machine.expectedMaxKw * k) status = "above";
-  return { kw, kwh: kw * machine.runHours, status };
+  return { kw, kwh: kw * machine.runHours };
 }
 
 export const baselineKwh = (m) => m.avgRunKw * m.runHours;
@@ -48,9 +43,3 @@ export function totals(machines, loads) {
   }
   return { before, after, delta: after - before };
 }
-
-export const STATUS_LABEL = {
-  below: "Below range",
-  within: "Within range",
-  above: "Above range",
-};

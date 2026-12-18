@@ -231,7 +231,8 @@ export default function ProductionForecast({ plant }) {
           <h3 id="fc-title">Production Forecast</h3>
           <p>
             Drag a machine&apos;s bar to a target load. The other machines scale by the
-            same factor, based on the average load over {phrase}.
+            same factor, based on the average load over {phrase}. This section has its own
+            period switch; it does not follow the Today / Yesterday selector above.
           </p>
         </div>
         <div className="fc-switch" role="group" aria-label="Forecast based on">

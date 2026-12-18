@@ -343,7 +343,7 @@ def load_pct(kw, rated_kw):
     rated_hp = rated_kw / KW_PER_HP
     eff = efficiency_for_hp(rated_hp)
     if eff is not None:
-        return (kw * eff / 0.746) / rated_hp * 100
+        return (kw * eff / KW_PER_HP) / rated_hp * 100
     return (kw / rated_kw) * 100
 
 
