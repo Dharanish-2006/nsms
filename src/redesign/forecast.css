@@ -197,3 +197,22 @@
   font-size: 0.9rem;
   line-height: 1.45;
 }
+
+.fc-track.fc-over {
+  --c: #c0392b;
+}
+.fc-limit {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  width: 2px;
+  margin-left: -1px;
+  background: rgb(192 57 43 / 55%);
+  pointer-events: none;
+}
+.fc-warn {
+  display: block;
+  color: #c0392b;
+  font-size: 12px;
+  font-weight: 600;
+}

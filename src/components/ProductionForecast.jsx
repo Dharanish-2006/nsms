@@ -3,6 +3,7 @@ import { api } from "../api";
 import {
   MAX_LOAD,
   MIN_LOAD,
+  NO_LOAD_RATIO,
   baselineKwh,
   clampLoad,
   forecastFor,
@@ -10,17 +11,27 @@ import {
   totals,
 } from "../lib/forecast";
 import { fmt } from "../lib/format";
+import { OVERLOAD_PCT } from "../lib/motor";
 import "../redesign/forecast.css";
 
 const signed = (v, digits = 0) =>
   `${v > 0 ? "+" : v < 0 ? "−" : ""}${fmt(Math.abs(v), digits)}`;
 
+// A forecast is a range: the straight-line figure and the figure that keeps the fixed no-load draw.
+const kwhRange = (lo, hi) => (hi - lo > 0.5 ? `${fmt(lo, 0)}–${fmt(hi, 0)}` : fmt(hi, 0));
+const deltaRange = (lo, hi) =>
+  hi - lo > 0.5 ? `${signed(lo)} to ${signed(hi)}` : signed(hi);
+const tone = (lo, hi) =>
+  (lo + hi) / 2 > 0.5 ? "up" : (lo + hi) / 2 < -0.5 ? "down" : "";
+
 function Bar({ m, load, capped, selected, onPick, onNudge }) {
   const trackRef = useRef(null);
   const dragging = useRef(false);
   const f = forecastFor(m, load);
-  const dKwh = f.kwh - baselineKwh(m);
-  const dPct = baselineKwh(m) > 0 ? (dKwh / baselineKwh(m)) * 100 : 0;
+  const base = baselineKwh(m);
+  const dLow = f.kwhLow - base;
+  const dHigh = f.kwhHigh - base;
+  const over = load > OVERLOAD_PCT;
   const delta = load - m.avgLoadPct;
   const place = (e) => {
     const r = trackRef.current.getBoundingClientRect();
@@ -49,7 +60,7 @@ function Bar({ m, load, capped, selected, onPick, onNudge }) {
       </div>
       <div
         ref={trackRef}
-        className="fc-track"
+        className={`fc-track${over ? " fc-over" : ""}`}
         role="slider"
         tabIndex={0}
         aria-label={`${m.machineName} target load`}
@@ -69,6 +80,11 @@ function Bar({ m, load, capped, selected, onPick, onNudge }) {
       >
         <span className="fc-fill" style={{ width: `${load}%` }} />
         <span
+          className="fc-limit"
+          style={{ left: `${OVERLOAD_PCT}%` }}
+          title="Overload limit"
+        />
+        <span
           className="fc-base"
           style={{ left: `${m.avgLoadPct}%` }}
           title="Last month's average"
@@ -81,11 +97,14 @@ function Bar({ m, load, capped, selected, onPick, onNudge }) {
           {Math.abs(delta) < 0.5 ? "no change" : `${signed(delta)} pts`}
           {capped ? " · capped at 100%" : ""}
         </span>
+        {over && <span className="fc-warn">Overload range (above {OVERLOAD_PCT}%)</span>}
       </div>
       <div className="fc-energy">
-        <strong>{fmt(f.kwh, 0)} kWh</strong>
-        <span className={dKwh > 0.5 ? "up" : dKwh < -0.5 ? "down" : ""}>
-          {Math.abs(dKwh) < 0.5 ? "no change" : `${signed(dKwh)} kWh (${signed(dPct)}%)`}
+        <strong>{kwhRange(f.kwhLow, f.kwhHigh)} kWh</strong>
+        <span className={tone(dLow, dHigh)}>
+          {Math.abs(dLow) < 0.5 && Math.abs(dHigh) < 0.5
+            ? "no change"
+            : `${deltaRange(dLow, dHigh)} kWh`}
         </span>
       </div>
     </li>
@@ -125,11 +144,10 @@ export default function ProductionForecast({ plant }) {
   const usedLast7 = data ? data.period.label === "Last 7 days" : range === "last7";
   const phrase = usedLast7 ? "the last 7 days" : (data?.period.label ?? "last month");
   const sum = machines.length ? totals(machines, loads) : null;
-  const sumPct = sum && sum.before > 0 ? (sum.delta / sum.before) * 100 : 0;
   const sel = pick ? machines.find((m) => m.machineId === pick.id) : null;
   const selectedName = sel?.machineName ?? "";
-  const selectedKwh = sel ? forecastFor(sel, loads[sel.machineId].loadPct).kwh : 0;
-  const selectedDelta = sel ? selectedKwh - baselineKwh(sel) : 0;
+  const selF = sel ? forecastFor(sel, loads[sel.machineId].loadPct) : null;
+  const overloaded = machines.filter((x) => loads[x.machineId].loadPct > OVERLOAD_PCT);
 
   const body = () => {
     if (state.key !== key) return <p className="fc-note">Loading…</p>;
@@ -174,12 +192,15 @@ export default function ProductionForecast({ plant }) {
         {pick && sel && (
           <p className="fc-effect" aria-live="polite">
             At {fmt(loads[pick.id].loadPct, 0)}% load, {selectedName} would use about{" "}
-            <strong>{fmt(selectedKwh, 0)} kWh</strong> ({signed(selectedDelta)} kWh). The
-            whole mill would use <strong>{fmt(sum.after, 0)} kWh</strong>, which is{" "}
-            <strong className={sum.delta > 0.5 ? "up" : sum.delta < -0.5 ? "down" : ""}>
-              {Math.abs(sum.delta) < 0.5
-                ? "about the same"
-                : `${signed(sum.delta)} kWh (${signed(sumPct, 1)}%)`}
+            <strong>{kwhRange(selF.kwhLow, selF.kwhHigh)} kWh</strong> (
+            {deltaRange(selF.kwhLow - baselineKwh(sel), selF.kwhHigh - baselineKwh(sel))}{" "}
+            kWh). The whole mill would use{" "}
+            <strong>{kwhRange(sum.afterLow, sum.afterHigh)} kWh</strong>, a change of{" "}
+            <strong className={tone(sum.deltaLow, sum.deltaHigh)}>
+              {Math.abs(sum.deltaLow) < 0.5 && Math.abs(sum.deltaHigh) < 0.5
+                ? "about 0"
+                : deltaRange(sum.deltaLow, sum.deltaHigh)}{" "}
+              kWh
             </strong>{" "}
             compared with {phrase}.
           </p>
@@ -191,12 +212,12 @@ export default function ProductionForecast({ plant }) {
           </div>
           <div>
             <span>Forecast energy</span>
-            <strong>{fmt(sum.after, 0)} kWh</strong>
+            <strong>{kwhRange(sum.afterLow, sum.afterHigh)} kWh</strong>
           </div>
           <div>
             <span>Change</span>
-            <strong className={sum.delta > 0.5 ? "up" : sum.delta < -0.5 ? "down" : ""}>
-              {signed(sum.delta)} kWh
+            <strong className={tone(sum.deltaLow, sum.deltaHigh)}>
+              {deltaRange(sum.deltaLow, sum.deltaHigh)} kWh
             </strong>
           </div>
           <button
@@ -208,9 +229,18 @@ export default function ProductionForecast({ plant }) {
             Reset
           </button>
         </div>
+        {overloaded.length > 0 && (
+          <p className="fc-note fc-error" role="alert">
+            Above {OVERLOAD_PCT}% load, a motor is in its overload range:{" "}
+            {overloaded.map((x) => x.machineName).join(", ")}. This can overheat it and
+            trip the motor overload alert.
+          </p>
+        )}
         <p className="fc-note">
           The thin line on each bar is the average over {phrase}. Energy is estimated from
-          the hours each machine ran in that time, at the new load.
+          the hours each machine ran in that time, at the new load. The range runs from a
+          straight-line estimate to one that keeps the fixed power a motor draws even with
+          no work, about {Math.round(NO_LOAD_RATIO * 100)}% of its rating.
         </p>
         {data.unavailable.length > 0 && (
           <p className="fc-note">

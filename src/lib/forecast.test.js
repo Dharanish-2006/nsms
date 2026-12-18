@@ -5,6 +5,7 @@ const m = (id, load, kw, hours = 10) => ({
   machineId: id,
   avgLoadPct: load,
   avgRunKw: kw,
+  ratedKw: kw * 2,
   runHours: hours,
   expectedMinKw: kw * 0.8,
   expectedMaxKw: kw * 1.2,
@@ -47,17 +48,33 @@ describe("scaleLoads", () => {
 });
 
 describe("forecastFor and totals", () => {
-  it("energy follows load linearly over last month's running hours", () => {
-    expect(forecastFor(A, 50).kwh).toBeCloseTo(100); // unchanged
-    expect(forecastFor(A, 60).kw).toBeCloseTo(12);
-    expect(forecastFor(A, 60).kwh).toBeCloseTo(120);
+  it("gives the straight-line figure at one end and the no-load-draw figure at the other", () => {
+    // A: 50 % load at 10 kW over 10 h, rated 20 kW, so 6 kW of fixed no-load draw
+    const up = forecastFor(A, 100); // straight 20 kW; with fixed 6 + 4 x 2 = 14 kW
+    expect(up.kwh).toBeCloseTo(200);
+    expect(up.kwhLow).toBeCloseTo(140);
+    expect(up.kwhHigh).toBeCloseTo(200);
+    const down = forecastFor(A, 25); // straight 5 kW; with fixed 6 + 4 x 0.5 = 8 kW
+    expect(down.kwhLow).toBeCloseTo(50);
+    expect(down.kwhHigh).toBeCloseTo(80);
   });
 
-  it("totals the change across machines", () => {
-    const loads = scaleLoads([A, B], "a", 60);
+  it("has no spread when the load is unchanged", () => {
+    const same = forecastFor(A, 50);
+    expect(same.kwhLow).toBeCloseTo(100);
+    expect(same.kwhHigh).toBeCloseTo(100);
+  });
+
+  it("totals the range across machines", () => {
+    const loads = scaleLoads([A, B], "a", 100); // A x2, B x2 (to 80 %)
     const t = totals([A, B], loads);
-    expect(t.before).toBeCloseTo(baselineKwh(A) + baselineKwh(B));
-    expect(t.after).toBeCloseTo(120 + 96);
-    expect(t.delta).toBeCloseTo(t.after - t.before);
+    expect(t.before).toBeCloseTo(180);
+    expect(t.afterHigh).toBeCloseTo(360); // straight line: 200 + 160
+    expect(t.afterLow).toBeLessThan(t.afterHigh);
+    expect(t.deltaHigh).toBeCloseTo(180);
+  });
+
+  it("reports last month's energy per machine", () => {
+    expect(baselineKwh(A)).toBe(100);
   });
 });

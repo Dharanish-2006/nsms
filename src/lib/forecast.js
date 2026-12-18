@@ -25,21 +25,47 @@ export function scaleLoads(machines, selectedId, target) {
   return out;
 }
 
-/** Estimated running kW and kWh for a machine at `loadPct`. */
+/** Share of the rated kW a motor draws just to turn, with no work (typically 25 to 35 %). */
+export const NO_LOAD_RATIO = 0.3;
+
+/**
+ * Estimated running kW and kWh for a machine at `loadPct`, as a range.
+ * One end assumes energy follows load in a straight line. The other keeps the fixed no-load
+ * draw, which does not change with load: raising a light load then costs less than the straight
+ * line says, and lowering it saves less. `kwhLow` and `kwhHigh` are the two ends in order.
+ */
 export function forecastFor(machine, loadPct) {
-  const kw =
-    machine.avgLoadPct > 0 ? (machine.avgRunKw * loadPct) / machine.avgLoadPct : 0;
-  return { kw, kwh: kw * machine.runHours };
+  const ratio = machine.avgLoadPct > 0 ? loadPct / machine.avgLoadPct : 0;
+  const straight = machine.avgRunKw * ratio;
+  const fixed = Math.min(NO_LOAD_RATIO * (machine.ratedKw ?? 0), 0.9 * machine.avgRunKw);
+  const withFixed =
+    machine.avgLoadPct > 0 ? fixed + (machine.avgRunKw - fixed) * ratio : 0;
+  const h = machine.runHours;
+  return {
+    kw: straight,
+    kwh: straight * h,
+    kwhLow: Math.min(straight, withFixed) * h,
+    kwhHigh: Math.max(straight, withFixed) * h,
+  };
 }
 
 export const baselineKwh = (m) => m.avgRunKw * m.runHours;
 
 export function totals(machines, loads) {
   let before = 0;
-  let after = 0;
+  let afterLow = 0;
+  let afterHigh = 0;
   for (const m of machines) {
+    const f = forecastFor(m, loads[m.machineId].loadPct);
     before += baselineKwh(m);
-    after += forecastFor(m, loads[m.machineId].loadPct).kwh;
+    afterLow += f.kwhLow;
+    afterHigh += f.kwhHigh;
   }
-  return { before, after, delta: after - before };
+  return {
+    before,
+    afterLow,
+    afterHigh,
+    deltaLow: afterLow - before,
+    deltaHigh: afterHigh - before,
+  };
 }
