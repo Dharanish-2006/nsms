@@ -181,3 +181,22 @@ class ChangePasswordView(APIView):
         user.save(update_fields=["password"])
         AuthToken.objects.filter(user=user).exclude(pk=request.auth.pk).delete()
         return Response(status=204)
+
+
+class DeleteAccountView(APIView):
+    """Lets an owner erase their own account. Their settings, alerts, alert history, phone numbers,
+    notification devices and sign-ins go with it. The gateway and its readings stay with the
+    mill's hardware, only no longer linked to anyone. Admin accounts cannot do this."""
+
+    throttle_scope = "login"
+
+    def post(self, request):
+        user = request.user
+        if user.role != user.Role.USER:
+            raise ApiError("Admin accounts cannot be deleted here.", 403, "forbidden")
+        if not user.check_password(str(request.data.get("password") or "")):
+            raise ApiError("Password is incorrect.", 400, "wrong_password")
+        user_id = user.pk
+        user.delete()
+        notify_user_access_changed(user_id)
+        return Response(status=204)

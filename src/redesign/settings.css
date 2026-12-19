@@ -1574,3 +1574,23 @@
     font-size: 12px;
   }
 }
+
+.rm .delete-card .danger-btn {
+  min-height: 44px;
+  padding: 0 18px;
+  border: 0;
+  border-radius: 12px;
+  background: #b3261e;
+  color: #fff;
+  font-weight: 600;
+  cursor: pointer;
+}
+.rm .delete-card .danger-btn:disabled {
+  opacity: 0.6;
+}
+.rm .delete-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  margin-top: 12px;
+}

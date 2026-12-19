@@ -169,3 +169,21 @@ def test_profile_edit_only_changes_the_name(operator, user_client):
 def test_pending_user_token_is_rejected(db):
     user = make_user("waiting", status="pending")
     assert client_for(user).get("/api/auth/me").status_code == 401
+
+
+def test_owner_can_delete_own_account_with_password(owner_client, operator, anon):
+    from apps.alerts.models import Threshold
+
+    Threshold.objects.create(owner=operator, param="motorOverload", machine=None, limit=95)
+    wrong = owner_client.post("/api/auth/delete-account", {"password": "nope"}, format="json")
+    assert wrong.status_code == 400 and User.objects.filter(pk=operator.pk).exists()
+    r = owner_client.post("/api/auth/delete-account", {"password": "S3cure-pass-42"}, format="json")
+    assert r.status_code == 204
+    assert not User.objects.filter(pk=operator.pk).exists()
+    assert not Threshold.objects.filter(owner_id=operator.pk).exists()  # their settings go too
+    assert owner_client.get("/api/auth/me").status_code == 401  # the old sign-in no longer works
+
+
+def test_admin_cannot_delete_account_here(admin_client, admin):
+    r = admin_client.post("/api/auth/delete-account", {"password": "whatever"}, format="json")
+    assert r.status_code == 403 and User.objects.filter(pk=admin.pk).exists()

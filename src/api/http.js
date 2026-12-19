@@ -36,6 +36,8 @@ export const httpApi = {
         tokenStore.clear();
       }
     },
+    deleteAccount: (password) =>
+      request("/auth/delete-account", { method: "POST", body: { password } }),
     changePassword: (currentPassword, newPassword) =>
       request("/auth/change-password", {
         method: "POST",

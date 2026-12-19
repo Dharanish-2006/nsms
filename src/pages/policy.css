@@ -1,0 +1,69 @@
+.policy {
+  min-height: 100vh;
+  background: #f5f8f4;
+  color: #1f2a22;
+  font-family: "Geist Variable", system-ui, sans-serif;
+  line-height: 1.6;
+  padding-bottom: 48px;
+}
+.policy header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px 16px;
+  padding: 14px max(16px, env(safe-area-inset-right, 0px)) 14px
+    max(16px, env(safe-area-inset-left, 0px));
+  padding-top: max(14px, env(safe-area-inset-top, 0px));
+  background: #fff;
+  border-bottom: 1px solid #e0e8e0;
+}
+.policy .brand {
+  color: #1e6b3c;
+  font-weight: 700;
+  font-size: 1.1rem;
+  text-decoration: none;
+}
+.policy nav {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 16px;
+}
+.policy nav a,
+.policy main a {
+  color: #1e6b3c;
+}
+.policy nav a {
+  padding: 10px 0;
+}
+.policy main {
+  max-width: 720px;
+  margin: 0 auto;
+  padding: 24px max(16px, env(safe-area-inset-right, 0px)) 0
+    max(16px, env(safe-area-inset-left, 0px));
+}
+.policy h1 {
+  margin: 0 0 4px;
+  font-size: 1.8rem;
+  text-wrap: balance;
+}
+.policy h2 {
+  margin: 28px 0 6px;
+  font-size: 1.15rem;
+}
+.policy .updated {
+  margin: 0 0 16px;
+  color: #5a6b5f;
+  font-size: 0.9rem;
+}
+.policy ul {
+  padding-left: 22px;
+  list-style: disc;
+}
+.policy ol {
+  padding-left: 22px;
+  list-style: decimal;
+}
+.policy li {
+  margin: 6px 0;
+}

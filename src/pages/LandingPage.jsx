@@ -63,6 +63,10 @@ export default function LandingPage() {
         <span>
           &copy; {new Date().getFullYear()} {config.company.name} · ricemillmart.com
         </span>
+        <span>
+          <Link to="/privacy">Privacy policy</Link> ·{" "}
+          <Link to="/delete-account">Delete account</Link>
+        </span>
       </footer>
     </div>
   );

@@ -22,6 +22,7 @@ const AdminEnquiries = lazy(() => import("./pages/admin/AdminEnquiries"));
 const AdminAudit = lazy(() => import("./pages/admin/AdminAudit"));
 const AdminProfile = lazy(() => import("./pages/admin/AdminProfile"));
 const NotFoundPage = lazy(() => import("./pages/NotFoundPage"));
+const PolicyPage = lazy(() => import("./pages/PolicyPage"));
 
 export default function App() {
   return (
@@ -31,6 +32,8 @@ export default function App() {
           <Routes>
             <Route path="/login" element={<AuthPage mode="login" />} />
             <Route path="/register" element={<AuthPage mode="register" />} />
+            <Route path="/privacy" element={<PolicyPage page="privacy" />} />
+            <Route path="/delete-account" element={<PolicyPage page="delete" />} />
             <Route path="admin" element={<AdminLayout />}>
               <Route index element={<AdminDashboard />} />
               <Route path="users" element={<AdminUsers />} />

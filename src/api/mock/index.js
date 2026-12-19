@@ -203,6 +203,16 @@ export const mockApi = {
     async logout() {
       tokenStore.clear();
     },
+    async deleteAccount(password) {
+      const me = await currentUser();
+      if (me.passHash !== (await hash(password)))
+        fail(400, "Password is incorrect.", "wrong_password");
+      save(
+        USERS_KEY,
+        users().filter((u) => u.id !== me.id),
+      );
+      tokenStore.clear();
+    },
     async changePassword(current, next) {
       const me = await currentUser();
       if (me.passHash !== (await hash(current)))

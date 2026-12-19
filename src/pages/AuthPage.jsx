@@ -71,6 +71,9 @@ function LoginForm() {
       <p className="auth-switch">
         New here? <Link to="/register">Create an account</Link>
       </p>
+      <p className="auth-switch">
+        <Link to="/privacy">Privacy policy</Link>
+      </p>
     </form>
   );
 }
@@ -226,6 +229,9 @@ function RegisterForm() {
       </button>
       <p className="auth-switch">
         Already registered? <Link to="/login">Back to sign in</Link>
+      </p>
+      <p className="auth-switch">
+        By creating an account you agree to our <Link to="/privacy">privacy policy</Link>.
       </p>
     </form>
   );

@@ -10,4 +10,5 @@ urlpatterns = [
     path("auth/me", views.MeView.as_view()),
     path("auth/logout", views.LogoutView.as_view()),
     path("auth/change-password", views.ChangePasswordView.as_view()),
+    path("auth/delete-account", views.DeleteAccountView.as_view()),
 ]

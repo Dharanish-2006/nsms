@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useState } from "react";
+import { Link } from "react-router-dom";
 import { api } from "../api";
 import { useAuth } from "../context/AuthContext";
 import { useData } from "../context/DataContext";
@@ -777,6 +778,72 @@ function ThresholdPanel() {
   );
 }
 
+function DeleteAccountPanel() {
+  const { deleteAccount } = useAuth();
+  const [open, setOpen] = useState(false);
+  const [password, setPassword] = useState("");
+  const [error, setError] = useState("");
+  const [busy, setBusy] = useState(false);
+  const submit = async () => {
+    if (!password) return setError("Enter your password to confirm.");
+    setBusy(true);
+    const err = await deleteAccount(password);
+    setBusy(false);
+    if (err) setError(err);
+  };
+  return (
+    <section className="x-panel delete-card">
+      <h2>Delete account</h2>
+      <p className="panel-desc">
+        Permanently deletes your account, alert settings, alert history, phone numbers and
+        notification devices. This cannot be undone. See the{" "}
+        <Link to="/delete-account">deletion details</Link> and our{" "}
+        <Link to="/privacy">privacy policy</Link>.
+      </p>
+      {!open ? (
+        <button className="danger-btn" type="button" onClick={() => setOpen(true)}>
+          Delete my account…
+        </button>
+      ) : (
+        <div className="field">
+          <label htmlFor="del-pass">Enter your password to confirm</label>
+          <input
+            id="del-pass"
+            type="password"
+            autoComplete="current-password"
+            value={password}
+            onChange={(e) => {
+              setPassword(e.target.value);
+              setError("");
+            }}
+          />
+          {error && (
+            <small className="form-note" role="alert">
+              {error}
+            </small>
+          )}
+          <div className="delete-actions">
+            <button className="danger-btn" type="button" disabled={busy} onClick={submit}>
+              {busy ? "Deleting…" : "Delete permanently"}
+            </button>
+            <button
+              className="secondary-btn"
+              type="button"
+              onClick={() => {
+                setOpen(false);
+                setPassword("");
+                setError("");
+              }}
+            >
+              Cancel
+            </button>
+          </div>
+        </div>
+      )}
+    </section>
+  );
+}
+
 export default function SettingsPage() {
   const { logout } = useAuth();
   return (
@@ -808,6 +875,7 @@ export default function SettingsPage() {
               Log out
             </button>
           </section>
+          <DeleteAccountPanel />
         </div>
       </div>
     </main>

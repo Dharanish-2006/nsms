@@ -97,9 +97,42 @@ export function AuthProvider({ children }) {
     setUser(null);
   }, []);
 
+  const deleteAccount = useCallback(
+    async (password) => {
+      try {
+        await api.auth.deleteAccount(password);
+      } catch (e) {
+        return e?.message || "Could not delete the account. Try again.";
+      }
+      await logout(); // the account is gone; this just clears this device
+      return null;
+    },
+    [logout],
+  );
+
   const value = useMemo(
-    () => ({ ready, user, login, register, sendOtp, verifyOtp, logout, changePassword }),
-    [ready, user, login, register, sendOtp, verifyOtp, logout, changePassword],
+    () => ({
+      ready,
+      user,
+      login,
+      register,
+      sendOtp,
+      verifyOtp,
+      logout,
+      changePassword,
+      deleteAccount,
+    }),
+    [
+      ready,
+      user,
+      login,
+      register,
+      sendOtp,
+      verifyOtp,
+      logout,
+      changePassword,
+      deleteAccount,
+    ],
   );
   return <Ctx.Provider value={value}>{children}</Ctx.Provider>;
 }
