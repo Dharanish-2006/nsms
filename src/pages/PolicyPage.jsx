@@ -148,8 +148,8 @@ function Delete() {
 
       <h2>If you cannot sign in</h2>
       <p>
-        <Contact />, from the email address or mobile number on the account, and ask us to
-        delete it. We delete the account within 30 days.
+        <Contact />. Write from the email address or mobile number on the account and ask
+        us to delete it. We delete the account within 30 days.
       </p>
 
       <h2>What is deleted</h2>
