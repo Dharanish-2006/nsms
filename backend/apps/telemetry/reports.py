@@ -462,7 +462,6 @@ def forecast_inputs(user, plant=None, range_id="month", now=None):
             continue
         hours = run_sec / 3600
         avg_kw = hourly[m.pk]["run_kwh"] / hours
-        low, high = metrics.expected_power_range(m.rated_kw, avg_kw)  # at the average load
         usable.append(
             {
                 "machineId": m.pk,
@@ -473,8 +472,6 @@ def forecast_inputs(user, plant=None, range_id="month", now=None):
                 "runHours": round(hours, 2),
                 "avgRunKw": round(avg_kw, 3),
                 "avgLoadPct": round(metrics.load_pct(avg_kw, m.rated_kw), 1),
-                "expectedMinKw": round(low, 3),
-                "expectedMaxKw": round(high, 3),
             }
         )
     last_run = (

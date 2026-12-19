@@ -345,8 +345,6 @@ export const mockApi = {
             runHours: Number(hours.toFixed(2)),
             avgRunKw: r.runKwh / hours,
             avgLoadPct: r.avgLoadPct,
-            expectedMinKw: r.expectedMinKwh / hours,
-            expectedMaxKw: r.expectedMaxKwh / hours,
           });
         }
       }

@@ -197,9 +197,7 @@ Forecast on the Reports page; the page does the what-if arithmetic (`src/lib/for
       "ratedKw": 36,
       "runHours": 410.5,
       "avgRunKw": 18.2,
-      "avgLoadPct": 31.5,
-      "expectedMinKw": 29.9,
-      "expectedMaxKw": 45
+      "avgLoadPct": 31.5
     }
   ],
   "unavailable": [{ "machineName": "Whitener 2", "reason": "It did not run last month." }]

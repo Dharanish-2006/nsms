@@ -225,7 +225,7 @@ def test_forecast_inputs_use_last_calendar_month_and_motors_only(owner_client, m
     row = body["machines"][0]
     assert row["runHours"] == 10 and row["avgRunKw"] == 18.0
     assert row["avgLoadPct"] == pytest.approx(round(metrics.load_pct(18.0, 36), 1))
-    assert row["expectedMinKw"] < row["expectedMaxKw"]
+    assert "expectedMinKw" not in row  # the page works the range out itself
     assert body["period"]["label"]
     # The others are explained, and the colour sorter is simply not a motor.
     assert {u["machineName"] for u in body["unavailable"]} == {"Whitener 2"}
