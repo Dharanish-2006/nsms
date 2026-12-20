@@ -157,16 +157,13 @@ function MachineCard({ m, now }) {
 }
 
 export default function DashboardPage() {
-  const { machines, plant, plants, setPlant, lastUpdate, alerts } = useData();
+  const { machines, plant, plants, setPlant, lastUpdate } = useData();
   const now = lastUpdate;
   const startHour = machines[0]?.dayStartHour ?? 6;
   const [y, mo, d] = istDayKey(now - startHour * 3600000).split("-");
   const running = machines.filter((m) => statusOf(m, now) === "on").length;
   const startLabel = `${startHour % 12 || 12}:00 ${startHour < 12 ? "AM" : "PM"}`;
-  const dayStartMs = Date.parse(
-    `${y}-${mo}-${d}T${String(startHour).padStart(2, "0")}:00:00+05:30`,
-  );
-  const sum = allMachinesSummary(machines, alerts, dayStartMs);
+  const sum = allMachinesSummary(machines);
   const isToday = !now || istDayKey(now) === `${y}-${mo}-${d}`;
   const periodText = `${isToday ? "Today, " : ""}${Number(d)} ${MONTHS[Number(mo) - 1]} ${y}`;
   return (
@@ -263,29 +260,33 @@ export default function DashboardPage() {
         </div>
         <div className="x-summary-cards">
           <article className="x-summary-card">
-            <span>Energy today</span>
+            <span>Total units</span>
             <strong>{fmt(sum.kwh)} kWh</strong>
-            <small>While running</small>
-          </article>
-          <article className="x-summary-card">
-            <span>Running time</span>
-            <strong>{fmtRuntime(sum.runSec)}</strong>
-            <small>Avg {fmtRuntime(sum.avgRunSec)} per machine</small>
+            <small>Used today</small>
           </article>
           <article className="x-summary-card">
             <span>Avg power factor</span>
             <strong>{sum.avgPf == null ? "N/A" : fmt(sum.avgPf)}</strong>
-            <small>Weighted by energy</small>
+            <small>While running</small>
           </article>
           <article className="x-summary-card">
-            <span>Peak kVA</span>
-            <strong>{sum.peak ? `${fmt(sum.peak.kva)} kVA` : "N/A"}</strong>
-            <small>{sum.peak ? `Highest: ${sum.peak.name}` : "No demand yet"}</small>
+            <span>Avg run time</span>
+            <strong>{fmtRuntime(sum.avgRunSec)}</strong>
+            <small>Per machine today</small>
           </article>
           <article className="x-summary-card">
-            <span>Alerts</span>
-            <strong>{sum.activeAlerts} active</strong>
-            <small>{sum.alertsToday} raised today</small>
+            <span>Avg kVA</span>
+            <strong>{sum.avgKva == null ? "N/A" : `${fmt(sum.avgKva)} kVA`}</strong>
+            <small>While running</small>
+          </article>
+          <article className="x-summary-card">
+            <span>Idle time</span>
+            <strong>{sum.avgIdleSec == null ? "N/A" : fmtRuntime(sum.avgIdleSec)}</strong>
+            <small>
+              {sum.avgIdleSec == null
+                ? "Set motor HP in Settings"
+                : "Under 25% load, per machine"}
+            </small>
           </article>
         </div>
       </section>

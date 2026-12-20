@@ -45,6 +45,10 @@ def machine_payload(machine, state, hourly_rows, now):
     hourly_kwh = [0.0] * 24
     today_run_kwh = 0.0
     today_run_sec = 0.0
+    today_idle_sec = 0.0
+    today_kvah = 0.0
+    today_sum_kva = 0.0
+    today_samples = 0
     # Slots run in clock-hour order; a slot is still in the future when it comes after `now`
     # within the production day (DAY_START_HOUR to DAY_START_HOUR next day).
     start_hour = settings.DAY_START_HOUR
@@ -56,7 +60,20 @@ def machine_payload(machine, state, hourly_rows, now):
             hourly_kwh[local.hour] = round(row.kwh, 3)
             today_run_kwh += row.run_kwh
             today_run_sec += row.run_seconds
+            today_idle_sec += row.idle_seconds
+            today_kvah += row.kvah
+            today_sum_kva += row.sum_kva
+            today_samples += row.samples
             hour_on[local.hour] = 1 if row.run_seconds > 0 else 0
+
+    # Average kVA while running: kVAh over run hours, else the mean of the day's samples.
+    if today_run_sec > 0 and today_kvah > 0:
+        today_avg_kva = today_kvah / (today_run_sec / 3600)
+    elif today_samples > 0 and today_sum_kva > 0:
+        today_avg_kva = today_sum_kva / today_samples
+    else:
+        today_avg_kva = None
+    today_avg_kva = round(today_avg_kva, 2) if today_avg_kva and machine.type != Machine.Type.SORTEX else None
 
     if state is None:
         return {
@@ -66,6 +83,7 @@ def machine_payload(machine, state, hourly_rows, now):
             "on": False, "updatedAt": 0,
             "kw": 0, "pf": 0, "kva": 0, "kvar": 0, "current": 0, "voltage": 0, "loadFactor": 0,
             "totalKwh": 0, "totalKvarh": 0, "totalKvah": 0, "runKwh": 0, "todayRunKwh": round(today_run_kwh, 3),
+            "todayIdleSec": int(today_idle_sec), "todayAvgKva": today_avg_kva,
             "runStart": None, "lastStop": None, "runSec": 0, "todaySec": 0,
             "totalRuntimeSec": 0, "avgPfRun": None,
             "hourlyKwh": hourly_kwh, "hourOn": hour_on, "dayStartHour": settings.DAY_START_HOUR,
@@ -125,6 +143,8 @@ def machine_payload(machine, state, hourly_rows, now):
         "totalKvah": round(state.total_kvah or 0, 2),
         "runKwh": round(state.run_kwh if on else (c.get("last_run_energy") or 0), 3),
         "todayRunKwh": round(today_run_kwh, 3),
+        "todayIdleSec": int(today_idle_sec),
+        "todayAvgKva": today_avg_kva,
         "runStart": to_ms(state.run_start) if on else None,
         "lastStop": to_ms(state.last_stop),
         "runSec": int(state.run_sec) if on else 0,

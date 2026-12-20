@@ -93,6 +93,8 @@ edits horsepower and converts at 1 HP = 0.7457 kW, so `ratedKw` stays the stored
   "lastStop": null,
   "runSec": 28800,
   "todaySec": 28800,
+  "todayIdleSec": 1900,
+  "todayAvgKva": 18.4,
   "totalRuntimeSec": 11232000,
   "avgPfRun": 0.93,
   "hourlyKwh": [/* 24 numbers, hour 0..23 IST, energy used in that hour */],

@@ -112,6 +112,10 @@ function snapshot(m) {
     totalKvah: m.totalKvah,
     runKwh: m.runKwh,
     todayRunKwh: m.hourlyKwh.reduce((a, b) => a + b, 0),
+    todayIdleSec: isMotor ? Math.round(m.todaySec * 0.08) : 0,
+    todayAvgKva: isMotor
+      ? Number((m.def.baseKw / Math.max(m.def.basePf, 0.7)).toFixed(2))
+      : null,
     runStart: m.runStart,
     lastStop: m.lastStop,
     runSec: m.runSec,

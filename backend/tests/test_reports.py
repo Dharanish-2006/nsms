@@ -116,6 +116,17 @@ def test_today_run_kwh_is_in_the_machine_payload(anon, owner_client, gateway, ma
     assert owner_client.get("/api/machines/usage?range=day").status_code == 200
 
 
+def test_machine_payload_carries_idle_time_and_average_kva_for_the_dashboard(
+    anon, owner_client, gateway, machines
+):
+    feed(anon, gateway, kw=24.0)
+    rows = owner_client.get("/api/machines").json()["machines"]
+    m = next(x for x in rows if x["id"] == "sheller-1")
+    assert isinstance(m["todayIdleSec"], int) and m["todayIdleSec"] >= 0
+    assert m["todayAvgKva"] is None or m["todayAvgKva"] > 0
+    assert all("todayIdleSec" in x and "todayAvgKva" in x for x in rows)
+
+
 def test_reports_analytics_covers_idle_problems_load_energy_and_kva(
     anon, owner_client, gateway, machines, pf_threshold, operator
 ):

@@ -3,58 +3,52 @@ import { allMachinesSummary } from "./summary";
 
 const m = (o) => ({
   type: "motor",
+  ratedKw: 7.5,
   todaySec: 3600,
+  todayIdleSec: 600,
+  todayAvgKva: 10,
   periods: { today: { energyKwh: 10 } },
   avgPfRun: 0.9,
-  maxDemandKva: 12,
-  name: "A",
   ...o,
 });
 
 describe("allMachinesSummary", () => {
-  it("adds energy and runtime, weights power factor by energy, picks the highest peak", () => {
-    const s = allMachinesSummary(
-      [
-        m({}),
-        m({
-          name: "B",
-          todaySec: 7200,
-          periods: { today: { energyKwh: 30 } },
-          avgPfRun: 0.8,
-          maxDemandKva: 20,
-        }),
-      ],
-      [],
-      0,
-    );
+  it("adds energy, averages the rest per machine, weights power factor by energy", () => {
+    const s = allMachinesSummary([
+      m({}),
+      m({
+        todaySec: 7200,
+        todayIdleSec: 1200,
+        todayAvgKva: 20,
+        periods: { today: { energyKwh: 30 } },
+        avgPfRun: 0.8,
+      }),
+    ]);
     expect(s.kwh).toBe(40);
-    expect(s.runSec).toBe(10800);
     expect(s.avgRunSec).toBe(5400);
+    expect(s.avgIdleSec).toBe(900);
+    expect(s.avgKva).toBe(15);
     expect(s.avgPf).toBeCloseTo((0.9 * 10 + 0.8 * 30) / 40);
-    expect(s.peak).toEqual({ kva: 20, name: "B" });
   });
-  it("keeps the colour sorter out of energy, power factor and peak", () => {
-    const s = allMachinesSummary(
-      [m({ type: "sortex", todaySec: 1800, periods: { today: { energyKwh: 99 } } })],
-      [],
-      0,
-    );
-    expect(s.runSec).toBe(1800);
-    expect(s.kwh).toBe(0);
+  it("lets the colour sorter count towards run time only", () => {
+    const s = allMachinesSummary([
+      m({}),
+      m({
+        type: "sortex",
+        ratedKw: 0,
+        todaySec: 1800,
+        periods: { today: { energyKwh: 99 } },
+      }),
+    ]);
+    expect(s.kwh).toBe(10);
+    expect(s.avgRunSec).toBe(2700);
+    expect(s.avgIdleSec).toBe(600);
+    expect(s.avgKva).toBe(10);
+  });
+  it("gives null where there is no data", () => {
+    const s = allMachinesSummary([m({ ratedKw: 0, avgPfRun: null, todayAvgKva: null })]);
     expect(s.avgPf).toBeNull();
-    expect(s.peak).toBeNull();
-  });
-  it("counts active alerts and those raised since the day started", () => {
-    const s = allMachinesSummary(
-      [],
-      [
-        { status: "active", since: 50 },
-        { status: "recovered", since: 150 },
-        { status: "active", since: 200 },
-      ],
-      100,
-    );
-    expect(s.activeAlerts).toBe(2);
-    expect(s.alertsToday).toBe(2);
+    expect(s.avgKva).toBeNull();
+    expect(s.avgIdleSec).toBeNull();
   });
 });
