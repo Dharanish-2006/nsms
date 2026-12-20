@@ -1952,8 +1952,10 @@
 
 /* Reporting period + machine count tiles */
 .rm-dashboard .x-status-bar {
-  display: grid;
-  grid-template-columns: 1fr 1fr;
+  display: flex;
+  flex-wrap: wrap;
+  width: fit-content;
+  max-width: 100%;
   margin-top: 16px;
   border: 1px solid var(--line);
   border-radius: 14px;
@@ -2086,7 +2088,8 @@
 
 @media (max-width: 720px) {
   .rm-dashboard .x-status-bar {
-    grid-template-columns: 1fr;
+    flex-direction: column;
+    flex-wrap: nowrap;
   }
   .rm-dashboard .x-status-item + .x-status-item {
     border-left: 0;
