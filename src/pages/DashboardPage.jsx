@@ -18,6 +18,57 @@ const clock = (
     <path d="M12 7v5" />
   </svg>
 );
+const svgProps = {
+  viewBox: "0 0 24 24",
+  fill: "none",
+  stroke: "currentColor",
+  strokeWidth: 1.8,
+  strokeLinecap: "round",
+  strokeLinejoin: "round",
+};
+const calendarIcon = (
+  <svg {...svgProps}>
+    <rect x="3.5" y="5" width="17" height="15" rx="2.5" />
+    <path d="M3.5 10h17M8 3v4M16 3v4" />
+  </svg>
+);
+const syncIcon = (
+  <svg {...svgProps}>
+    <path d="M20 11a8 8 0 0 0-14-4.5L4 9M4 4v5h5M4 13a8 8 0 0 0 14 4.5L20 15M20 20v-5h-5" />
+  </svg>
+);
+const gearIcon = (
+  <svg {...svgProps}>
+    <circle cx="12" cy="12" r="3" />
+    <circle cx="12" cy="12" r="6.3" />
+    <path d="M12 3v2.5M12 18.5V21M3 12h2.5M18.5 12H21M5.6 5.6l1.8 1.8M16.6 16.6l1.8 1.8M18.4 5.6l-1.8 1.8M7.4 16.6l-1.8 1.8" />
+  </svg>
+);
+const playIcon = (
+  <svg {...svgProps}>
+    <path d="M8 5.5v13l11-6.5z" />
+  </svg>
+);
+const powerIcon = (
+  <svg {...svgProps}>
+    <path d="M12 3v8M6.8 6.8a7.5 7.5 0 1 0 10.4 0" />
+  </svg>
+);
+const pad = (n) => String(n).padStart(2, "0");
+const MONTHS = [
+  "Jan",
+  "Feb",
+  "Mar",
+  "Apr",
+  "May",
+  "Jun",
+  "Jul",
+  "Aug",
+  "Sep",
+  "Oct",
+  "Nov",
+  "Dec",
+];
 const loadClass = (pct) =>
   pct > OVERLOAD_PCT
     ? "output-over"
@@ -110,7 +161,9 @@ export default function DashboardPage() {
   const startHour = machines[0]?.dayStartHour ?? 6;
   const [y, mo, d] = istDayKey(now - startHour * 3600000).split("-");
   const running = machines.filter((m) => statusOf(m, now) === "on").length;
-  const startLabel = `${startHour % 12 || 12} ${startHour < 12 ? "AM" : "PM"}`;
+  const startLabel = `${startHour % 12 || 12}:00 ${startHour < 12 ? "AM" : "PM"}`;
+  const isToday = !now || istDayKey(now) === `${y}-${mo}-${d}`;
+  const periodText = `${isToday ? "Today, " : ""}${Number(d)} ${MONTHS[Number(mo) - 1]} ${y}`;
   return (
     <main className="main" id="main">
       <div className="x-page-heading">
@@ -142,42 +195,67 @@ export default function DashboardPage() {
           </>
         )}
       </div>
-      <div className="period-row">
-        <div className="shift-status-row">
-          <span className="period">
-            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8">
-              <circle cx="12" cy="12" r="9" />
-              <path d="M12 7v5l3 2" />
-            </svg>
-            Report Since {startLabel} | {d}.{mo}.{y}
+      <section className="x-status-bar" aria-label="Reporting period and sync">
+        <div className="x-status-item">
+          <span className="x-status-icon" aria-hidden="true">
+            {calendarIcon}
           </span>
-          <span className="period-note last-updated-inline">
-            {lastUpdate
-              ? `Last updated ${istTime(lastUpdate)} IST · Data updates every 30 seconds`
-              : "Waiting for data…"}
-          </span>
+          <div>
+            <span className="x-status-label">Reporting Period</span>
+            <strong className="x-status-main">{periodText}</strong>
+            <span className="x-status-sub">From {startLabel} onwards</span>
+          </div>
         </div>
-      </div>
+        <div className="x-status-item">
+          <span className="x-status-icon" aria-hidden="true">
+            {syncIcon}
+          </span>
+          <div>
+            <span className="x-status-label">Last Synchronized</span>
+            <strong className="x-status-main">
+              {lastUpdate ? `${istTime(lastUpdate)} IST` : "Waiting for data…"}
+            </strong>
+            <span className="x-status-sub" title="Data refreshes automatically">
+              Auto-refresh every 30 seconds
+            </span>
+          </div>
+        </div>
+      </section>
+
+      <section className="x-count-tiles" aria-label="Machine status summary">
+        <article className="x-count-tile total">
+          <span className="x-count-icon" aria-hidden="true">
+            {gearIcon}
+          </span>
+          <div>
+            <strong>{pad(machines.length)}</strong>
+            <span>Total Machines</span>
+          </div>
+        </article>
+        <article className="x-count-tile running">
+          <span className="x-count-icon" aria-hidden="true">
+            {playIcon}
+          </span>
+          <div>
+            <strong>{pad(running)}</strong>
+            <span>Running</span>
+          </div>
+        </article>
+        <article className="x-count-tile off">
+          <span className="x-count-icon" aria-hidden="true">
+            {powerIcon}
+          </span>
+          <div>
+            <strong>{pad(machines.length - running)}</strong>
+            <span>Off</span>
+          </div>
+        </article>
+      </section>
 
       <section aria-labelledby="machines-title">
         <div className="section-heading x-machine-heading">
           <div>
             <h2 id="machines-title">Machines</h2>
-            <div className="machine-count-row">
-              <p>
-                {machines.length} machine{machines.length === 1 ? "" : "s"}
-              </p>
-              <section className="summary-grid" aria-label="Machine status summary">
-                <article className="summary-card good">
-                  <span className="summary-label">Running</span>
-                  <strong className="summary-value">{running}</strong>
-                </article>
-                <article className="summary-card x-off">
-                  <span className="summary-label">Off</span>
-                  <strong className="summary-value">{machines.length - running}</strong>
-                </article>
-              </section>
-            </div>
           </div>
         </div>
         <div className="machine-grid" id="machine-grid">
