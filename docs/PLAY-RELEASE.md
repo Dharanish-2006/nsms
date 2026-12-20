@@ -62,7 +62,7 @@ Connect your energy meters through the RicemillMart gateway and see, in one plac
 • Alerts for overload, over/under voltage, low power factor and machines that stop
 • Push notifications on your phone when something needs attention
 • Daily, weekly and monthly reports with PDF download
-• A production forecast that shows how a different motor load changes kWh
+• Production Bottleneck - AI Forecast, which shows how a different motor load changes kWh
 
 Built for mill owners and operators. Sign in with the account created for your plant.
 Account deletion: Settings → Delete account, or ricemillmart.com/delete-account.

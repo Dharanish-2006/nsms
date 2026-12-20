@@ -258,7 +258,7 @@ export default function ProductionForecast({ plant }) {
     <section className="fc-card" aria-labelledby="fc-title">
       <div className="chart-head">
         <div>
-          <h3 id="fc-title">Production Forecast</h3>
+          <h3 id="fc-title">Production Bottleneck - AI Forecast</h3>
           <p>
             Drag a machine&apos;s bar to a target load. The other machines scale by the
             same factor, based on the average load over {phrase}. This section has its own
