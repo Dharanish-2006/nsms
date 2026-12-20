@@ -350,9 +350,10 @@ def load_pct(kw, rated_kw):
 def classify_load_band(kw, rated_kw):
     """Classify running load % into idle / underload / optimal / overload."""
     pct = load_pct(kw, rated_kw)
-    if pct < settings.IDLE_LOAD_THRESHOLD_RATIO * 100:
+    # Idle: up to 10 %; underload 10.01-70 %; optimal 70.01-90 %; overload above 90 %.
+    if pct <= settings.IDLE_LOAD_THRESHOLD_RATIO * 100:
         return "idle"
-    if pct < settings.LOAD_BAND_UNDERLOAD_PCT:
+    if pct <= settings.LOAD_BAND_UNDERLOAD_PCT:
         return "underload"
     if pct <= settings.LOAD_BAND_OVERLOAD_PCT:
         return "optimal"

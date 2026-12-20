@@ -255,7 +255,7 @@ function drawAnalyticsSection(doc, analytics, { M, tw, header, startY }) {
       x: M,
       y,
       w: tw,
-      title: "Suspected Idle Runtime (<25% load)",
+      title: "Suspected Idle Runtime (up to 10% load)",
       subtitle: `Idle kWh: ${fmt(analytics.totals?.totalIdleKwh ?? 0)} kWh`,
       rows: idleMotors,
       drawRow: (m, ry) => {

@@ -26,7 +26,7 @@ export function allMachinesSummary(machines) {
       kvaSum += m.todayAvgKva;
       kvaN += 1;
     }
-    // Idle time needs the motor rating, as it is time spent under 25 % load.
+    // Idle time needs the motor rating, as it is time spent up to 10 % load.
     if (m.ratedKw > 0) {
       idleSec += m.todayIdleSec || 0;
       idleN += 1;

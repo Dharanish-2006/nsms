@@ -5,7 +5,7 @@ DEFAULT_LIMITS = (
     ("overVoltage", 250),
     ("underVoltage", 200),
     ("overCurrent", 10),
-    ("motorOverload", 95),
+    ("motorOverload", 90),
     ("noPaddyRunning", 30),
 )
 

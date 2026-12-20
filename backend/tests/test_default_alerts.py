@@ -13,7 +13,7 @@ def test_owner_starts_with_the_five_default_limits(owner_client):
         "overVoltage": 250,
         "underVoltage": 200,
         "overCurrent": 10,
-        "motorOverload": 95,
+        "motorOverload": 90,
         "noPaddyRunning": 30,
     }
 
@@ -40,8 +40,8 @@ def test_migration_moves_only_untouched_overload_defaults(operator):
 
     from apps.alerts.models import Threshold
 
-    a = Threshold.objects.create(owner=operator, param="motorOverload", machine=None, limit=100)
-    mig = importlib.import_module("apps.alerts.migrations.0009_overload_default_95")
+    a = Threshold.objects.create(owner=operator, param="motorOverload", machine=None, limit=95)
+    mig = importlib.import_module("apps.alerts.migrations.0010_overload_default_90")
     mig.lower_default_overload(django_apps, None)
     a.refresh_from_db()
-    assert a.limit == 95
+    assert a.limit == 90

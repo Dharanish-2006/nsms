@@ -3,10 +3,11 @@
 export const KW_PER_HP = 0.7457;
 export const MAX_HP = 1000;
 
-// Load bands shared by the dashboard, the charts and the PDF: below 50 % is underloaded,
-// 50 to 95 % is the optimal band and above 95 % is an overload.
-export const OPTIMAL_MIN_PCT = 50;
-export const OVERLOAD_PCT = 95;
+// Load bands shared by the dashboard, the charts and the PDF: up to 10 % is idle, 10 to 70 %
+// is underloaded, 70 to 90 % is the optimal band and above 90 % is an overload.
+export const IDLE_MAX_PCT = 10;
+export const OPTIMAL_MIN_PCT = 70;
+export const OVERLOAD_PCT = 90;
 
 export const kwToHp = (kw) => Math.round((kw / KW_PER_HP) * 10) / 10;
 

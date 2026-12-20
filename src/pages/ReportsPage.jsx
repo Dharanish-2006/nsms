@@ -348,7 +348,10 @@ export default function ReportsPage() {
               <div className="chart-head">
                 <div>
                   <h3>Suspected Idle Runtime</h3>
-                  <p>Motor ON hours running below 25% load vs. productive loaded hours</p>
+                  <p>
+                    Motor ON hours running at or below 10% load vs. productive loaded
+                    hours
+                  </p>
                 </div>
               </div>
               <IdleRuntimeChart machines={analytics.machines} totals={analytics.totals} />

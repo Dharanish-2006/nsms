@@ -1,5 +1,5 @@
 import { fmt, fmtRuntime } from "../lib/format";
-import { OPTIMAL_MIN_PCT, OVERLOAD_PCT } from "../lib/motor";
+import { IDLE_MAX_PCT, OPTIMAL_MIN_PCT, OVERLOAD_PCT } from "../lib/motor";
 
 const COLOR = {
   green: "#176b3a",
@@ -21,8 +21,12 @@ const COLOR = {
 };
 
 const BAND_META = [
-  { key: "idleSec", label: "Idle (<25%)", color: COLOR.amber },
-  { key: "underloadSec", label: "Underload (25–50%)", color: "#3b82f6" },
+  { key: "idleSec", label: `Idle (≤${IDLE_MAX_PCT}%)`, color: COLOR.amber },
+  {
+    key: "underloadSec",
+    label: `Underload (${IDLE_MAX_PCT}–${OPTIMAL_MIN_PCT}%)`,
+    color: "#3b82f6",
+  },
   {
     key: "optimalSec",
     label: `Optimal (${OPTIMAL_MIN_PCT}–${OVERLOAD_PCT}%)`,
@@ -158,10 +162,10 @@ export function IdleRuntimeChart({ machines = [], totals }) {
       </svg>
       <div className="chart-legend">
         <span>
-          <i style={{ background: COLOR.green }} /> Loaded (≥25% load)
+          <i style={{ background: COLOR.green }} /> Loaded (above 10% load)
         </span>
         <span>
-          <i style={{ background: COLOR.amber }} /> Suspected idle (&lt;25% load)
+          <i style={{ background: COLOR.amber }} /> Suspected idle (up to 10% load)
         </span>
       </div>
     </div>
@@ -386,15 +390,15 @@ export function MotorLoadOverviewChart({ machines = [] }) {
         <rect
           x={px(0)}
           y={topPad - 4}
-          width={px(25) - px(0)}
+          width={px(IDLE_MAX_PCT) - px(0)}
           height={motors.length * rowH}
           fill="#fef3c7"
           opacity="0.55"
         />
         <rect
-          x={px(25)}
+          x={px(IDLE_MAX_PCT)}
           y={topPad - 4}
-          width={px(50) - px(25)}
+          width={px(OPTIMAL_MIN_PCT) - px(IDLE_MAX_PCT)}
           height={motors.length * rowH}
           fill="#f1f5f9"
           opacity="0.7"
@@ -416,7 +420,7 @@ export function MotorLoadOverviewChart({ machines = [] }) {
           opacity="0.65"
         />
 
-        {[0, 25, OPTIMAL_MIN_PCT, OVERLOAD_PCT].map(
+        {[0, IDLE_MAX_PCT, OPTIMAL_MIN_PCT, OVERLOAD_PCT].map(
           (tick) =>
             tick <= scaleMax && (
               <g key={tick}>

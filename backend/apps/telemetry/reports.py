@@ -103,7 +103,7 @@ def _machine_insight(is_motor, rated_hp_val, run_sec, idle_pct, idle_kwh, avg_lo
         return {
             "tone": "warn",
             "headline": "High suspected idle runtime",
-            "detail": f"{idle_pct:.0f}% of runtime ran below 25% load ({idle_kwh:.1f} kWh wasted).",
+            "detail": f"{idle_pct:.0f}% of runtime ran at or below 10% load ({idle_kwh:.1f} kWh wasted).",
         }
     if avg_load_pct < 50:
         return {

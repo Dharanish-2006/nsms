@@ -285,7 +285,7 @@ export default function DashboardPage() {
             <small>
               {sum.avgIdleSec == null
                 ? "Set motor HP in Settings"
-                : "Under 25% load, per machine"}
+                : "Up to 10% load, per machine"}
             </small>
           </article>
         </div>
