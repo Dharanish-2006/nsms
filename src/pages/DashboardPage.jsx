@@ -3,6 +3,7 @@ import { fmt, fmtRuntime, istDayKey, istTime } from "../lib/format";
 import { hasPowerQuality } from "../lib/machine";
 import { OVERLOAD_PCT, kwToHp, mechanicalOutput } from "../lib/motor";
 import { statusOf } from "../lib/status";
+import { allMachinesSummary } from "../lib/summary";
 import { hpText, machinePhoto } from "../redesign/photo";
 import "../redesign/dashboard.css";
 
@@ -156,12 +157,16 @@ function MachineCard({ m, now }) {
 }
 
 export default function DashboardPage() {
-  const { machines, plant, plants, setPlant, lastUpdate } = useData();
+  const { machines, plant, plants, setPlant, lastUpdate, alerts } = useData();
   const now = lastUpdate;
   const startHour = machines[0]?.dayStartHour ?? 6;
   const [y, mo, d] = istDayKey(now - startHour * 3600000).split("-");
   const running = machines.filter((m) => statusOf(m, now) === "on").length;
   const startLabel = `${startHour % 12 || 12}:00 ${startHour < 12 ? "AM" : "PM"}`;
+  const dayStartMs = Date.parse(
+    `${y}-${mo}-${d}T${String(startHour).padStart(2, "0")}:00:00+05:30`,
+  );
+  const sum = allMachinesSummary(machines, alerts, dayStartMs);
   const isToday = !now || istDayKey(now) === `${y}-${mo}-${d}`;
   const periodText = `${isToday ? "Today, " : ""}${Number(d)} ${MONTHS[Number(mo) - 1]} ${y}`;
   return (
@@ -250,6 +255,39 @@ export default function DashboardPage() {
             <span>Off</span>
           </div>
         </article>
+      </section>
+
+      <section aria-labelledby="all-machines-title">
+        <div className="section-heading x-machine-heading">
+          <h2 id="all-machines-title">All Machines</h2>
+        </div>
+        <div className="x-summary-cards">
+          <article className="x-summary-card">
+            <span>Energy today</span>
+            <strong>{fmt(sum.kwh)} kWh</strong>
+            <small>While running</small>
+          </article>
+          <article className="x-summary-card">
+            <span>Running time</span>
+            <strong>{fmtRuntime(sum.runSec)}</strong>
+            <small>Avg {fmtRuntime(sum.avgRunSec)} per machine</small>
+          </article>
+          <article className="x-summary-card">
+            <span>Avg power factor</span>
+            <strong>{sum.avgPf == null ? "N/A" : fmt(sum.avgPf)}</strong>
+            <small>Weighted by energy</small>
+          </article>
+          <article className="x-summary-card">
+            <span>Peak kVA</span>
+            <strong>{sum.peak ? `${fmt(sum.peak.kva)} kVA` : "N/A"}</strong>
+            <small>{sum.peak ? `Highest: ${sum.peak.name}` : "No demand yet"}</small>
+          </article>
+          <article className="x-summary-card">
+            <span>Alerts</span>
+            <strong>{sum.activeAlerts} active</strong>
+            <small>{sum.alertsToday} raised today</small>
+          </article>
+        </div>
       </section>
 
       <section aria-labelledby="machines-title">

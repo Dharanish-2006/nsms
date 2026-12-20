@@ -2119,3 +2119,53 @@
     font-size: 11.5px;
   }
 }
+
+/* All Machines summary */
+.rm-dashboard .x-summary-cards {
+  display: grid;
+  grid-template-columns: repeat(5, 1fr);
+  gap: 8px;
+  margin-top: 10px;
+}
+
+.rm-dashboard .x-summary-card {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+  padding: 10px 12px;
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  background: var(--white);
+  box-shadow: var(--shadow);
+}
+
+.rm-dashboard .x-summary-card span,
+.rm-dashboard .x-summary-card small {
+  color: var(--muted);
+  font-size: 11.5px;
+  line-height: 1.3;
+}
+
+.rm-dashboard .x-summary-card strong {
+  color: var(--ink);
+  font-size: 17px;
+  line-height: 1.2;
+  font-weight: 760;
+  letter-spacing: -0.02em;
+}
+
+@media (max-width: 1000px) {
+  .rm-dashboard .x-summary-cards {
+    grid-template-columns: repeat(3, 1fr);
+  }
+}
+
+@media (max-width: 600px) {
+  .rm-dashboard .x-summary-cards {
+    grid-template-columns: repeat(2, 1fr);
+  }
+  .rm-dashboard .x-summary-card strong {
+    font-size: 15px;
+  }
+}
