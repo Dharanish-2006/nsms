@@ -327,7 +327,7 @@ export default function PackagesPage() {
                     setSelected(p.code);
                   }}
                 >
-                  Order {p.name}
+                  Order
                 </button>
               )}
             </article>
