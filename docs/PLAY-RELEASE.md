@@ -68,7 +68,7 @@ Built for mill owners and operators. Sign in with the account created for your p
 Account deletion: Settings → Delete account, or ricemillmart.com/delete-account.
 ```
 
-Graphics (owner to supply or I generate from demo mode): icon 512×512 32-bit PNG (`resources/icon-foreground.png` on white), feature graphic 1024×500 JPEG/24-bit PNG, at least 2 phone screenshots (16:9 or 9:16, 320–3840 px). Tablet screenshots optional.
+Graphics (ready, in `docs/play-assets/`): `icon-512.png` (512×512, 32-bit with alpha), `feature-graphic-1024x500.png` (24-bit RGB), `screenshots/1-dashboard.png`, `2-machines.png`, `3-reports.png`, `4-bottleneck-forecast.png`, `5-alerts.png` (1080×1920, 24-bit RGB, upload in this order). They are captured from the app in demo mode with sample data.
 
 ## 4. App access
 
