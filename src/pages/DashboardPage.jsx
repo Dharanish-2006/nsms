@@ -256,7 +256,7 @@ export default function DashboardPage() {
 
       <section aria-labelledby="all-machines-title">
         <div className="section-heading x-machine-heading">
-          <h2 id="all-machines-title">Overall Performance . Today</h2>
+          <h2 id="all-machines-title">Overall Performance</h2>
         </div>
         <div className="x-summary-cards">
           <article className="x-summary-card">
