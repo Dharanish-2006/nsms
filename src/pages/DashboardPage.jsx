@@ -264,7 +264,7 @@ export default function DashboardPage() {
       <section aria-labelledby="machines-title">
         <div className="section-heading x-machine-heading">
           <div>
-            <h2 id="machines-title">Machines</h2>
+            <h2 id="machines-title">All Machines</h2>
           </div>
         </div>
         <div className="x-count-tiles" aria-label="Machine status summary">
