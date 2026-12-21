@@ -656,9 +656,7 @@ export function MotorLoadInsightChart({ machine }) {
             <span>Mechanical Output vs. Rated Capacity</span>
             <strong>
               {fmt(machine.avgOutputHp, 1)} / {fmt(machine.ratedHp, 1)} HP
-              {machine.avgEfficiency
-                ? ` · ${Math.round(machine.avgEfficiency * 100)}% eff`
-                : ""}
+              {` · ${Math.round(hpPct)}%`}
             </strong>
           </div>
           <div className="band-track tall">
