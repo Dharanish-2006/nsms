@@ -2012,7 +2012,7 @@
   display: flex;
   flex-wrap: wrap;
   gap: 8px;
-  margin-top: 8px;
+  margin: 4px 0 14px;
 }
 
 .rm-dashboard .x-count-tile {

@@ -224,36 +224,6 @@ export default function DashboardPage() {
         </div>
       </section>
 
-      <section className="x-count-tiles" aria-label="Machine status summary">
-        <article className="x-count-tile total">
-          <span className="x-count-icon" aria-hidden="true">
-            {gearIcon}
-          </span>
-          <div>
-            <strong>{pad(machines.length)}</strong>
-            <span>Total Machines</span>
-          </div>
-        </article>
-        <article className="x-count-tile running">
-          <span className="x-count-icon" aria-hidden="true">
-            {playIcon}
-          </span>
-          <div>
-            <strong>{pad(running)}</strong>
-            <span>Running</span>
-          </div>
-        </article>
-        <article className="x-count-tile off">
-          <span className="x-count-icon" aria-hidden="true">
-            {powerIcon}
-          </span>
-          <div>
-            <strong>{pad(machines.length - running)}</strong>
-            <span>Off</span>
-          </div>
-        </article>
-      </section>
-
       <section aria-labelledby="all-machines-title">
         <div className="section-heading x-machine-heading">
           <h2 id="all-machines-title">Overall Performance</h2>
@@ -296,6 +266,35 @@ export default function DashboardPage() {
           <div>
             <h2 id="machines-title">Machines</h2>
           </div>
+        </div>
+        <div className="x-count-tiles" aria-label="Machine status summary">
+          <article className="x-count-tile total">
+            <span className="x-count-icon" aria-hidden="true">
+              {gearIcon}
+            </span>
+            <div>
+              <strong>{pad(machines.length)}</strong>
+              <span>Total Machines</span>
+            </div>
+          </article>
+          <article className="x-count-tile running">
+            <span className="x-count-icon" aria-hidden="true">
+              {playIcon}
+            </span>
+            <div>
+              <strong>{pad(running)}</strong>
+              <span>Running</span>
+            </div>
+          </article>
+          <article className="x-count-tile off">
+            <span className="x-count-icon" aria-hidden="true">
+              {powerIcon}
+            </span>
+            <div>
+              <strong>{pad(machines.length - running)}</strong>
+              <span>Off</span>
+            </div>
+          </article>
         </div>
         <div className="machine-grid" id="machine-grid">
           {machines.map((m) => (
