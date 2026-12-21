@@ -264,7 +264,7 @@ export default function DashboardPage() {
       <section aria-labelledby="machines-title">
         <div className="section-heading x-machine-heading">
           <div>
-            <h2 id="machines-title">All Machines</h2>
+            <h2 id="machines-title">Individual Machine Overview </h2>
           </div>
         </div>
         <div className="x-count-tiles" aria-label="Machine status summary">
@@ -273,8 +273,8 @@ export default function DashboardPage() {
               {gearIcon}
             </span>
             <div>
-              <strong>{pad(machines.length)}</strong>
               <span>Total Machines</span>
+              <strong>{pad(machines.length)}</strong>
             </div>
           </article>
           <article className="x-count-tile running">
@@ -282,8 +282,8 @@ export default function DashboardPage() {
               {playIcon}
             </span>
             <div>
-              <strong>{pad(running)}</strong>
               <span>Running</span>
+              <strong>{pad(running)}</strong>
             </div>
           </article>
           <article className="x-count-tile off">
@@ -291,8 +291,8 @@ export default function DashboardPage() {
               {powerIcon}
             </span>
             <div>
-              <strong>{pad(machines.length - running)}</strong>
               <span>Off</span>
+              <strong>{pad(machines.length - running)}</strong>
             </div>
           </article>
         </div>
