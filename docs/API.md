@@ -311,3 +311,19 @@ mont
 | PUT    | `/admin-portal/enquiries/:id`                           | Admin only. Body `{ status }`.                                                                                                                                                                                                                                                                                                                            |
 
 The admin dashboard also returns `newEnquiries` (count of enquiries still `new`).
+
+## Package orders and payment (public)
+
+| Method    | Path                                                        | Notes                                                                                                                                                                                                                                                                    |
+| --------- | ----------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| GET       | `/api/packages`                                             | The packages (`code`, `name`, `machines`, `setupInr`, `monthlyInr`) and `payOnline` (true only when Razorpay is fully configured). Prices live in `apps/orders/packages.py`.                                                                                             |
+| POST      | `/api/orders`                                               | Body: `package`, `name`, `mobile`, `email`, `address`, `pincode`, optional `gstin`, `notes`. Throttled (10/hour). With Razorpay on it returns `subscriptionId` and `keyId` for the checkout window; otherwise the order is saved as `requested` and the team is emailed. |
+| POST      | `/api/orders/<id>/verify`                                   | Body: `paymentId`, `subscriptionId`, `signature`. Checks Razorpay's signature, then marks the order `paid`.                                                                                                                                                              |
+| POST      | `/api/razorpay/webhook`                                     | Razorpay events (`subscription.authenticated`, `.activated`, `.charged`, `.cancelled`, `.completed`). Rejected unless the `X-Razorpay-Signature` header matches `RAZORPAY_WEBHOOK_SECRET`.                                                                               |
+| GET / PUT | `/api/admin-portal/orders`, `/api/admin-portal/orders/<pk>` | Admin only. List (optional `status`) and set `fulfilled`, `cancelled` or `requested`.                                                                                                                                                                                    |
+
+The customer pays the setup charge when they approve the monthly mandate (a Razorpay subscription with an
+upfront add-on); the monthly fee starts 30 days later. Razorpay settings are in `deploy/prod.env.example`;
+create each package's monthly plan with `manage.py create_razorpay_plan rr5` (and `br10`). In the Razorpay
+dashboard add a webhook to `https://ricemillmart.com/api/razorpay/webhook` for the subscription events
+above. Keys belong only in `prod.env`.

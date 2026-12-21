@@ -28,6 +28,9 @@ export default function LandingPage() {
           <img src={logo} alt="RicemillMart.com" width="144" height="71" />
         </Link>
         <nav aria-label="Account">
+          <Link className="landing-link" to="/packages">
+            Packages
+          </Link>
           <Link className="landing-link" to="/login">
             Sign in
           </Link>
@@ -64,8 +67,8 @@ export default function LandingPage() {
           &copy; {new Date().getFullYear()} {config.company.name} · ricemillmart.com
         </span>
         <span>
-          <Link to="/privacy">Privacy policy</Link> ·{" "}
-          <Link to="/delete-account">Delete account</Link>
+          <Link to="/packages">Packages</Link> · <Link to="/privacy">Privacy policy</Link>{" "}
+          · <Link to="/delete-account">Delete account</Link>
         </span>
       </footer>
     </div>

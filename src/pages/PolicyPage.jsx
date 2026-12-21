@@ -55,6 +55,13 @@ function Privacy() {
           the contact form on our website.
         </li>
         <li>
+          <strong>Orders:</strong> when you order a package on our website, your name,
+          mobile number, email, delivery address, pincode, optional GSTIN and notes. The
+          payment itself is taken by Razorpay on its own secure page. We never see your
+          card or UPI details, only whether the payment succeeded. Orders are kept for as
+          long as we need them for invoicing and legal records.
+        </li>
+        <li>
           <strong>Security information:</strong> your network address, kept briefly to
           limit repeated failed sign-ins.
         </li>
@@ -173,6 +180,10 @@ function Delete() {
         <li>
           Messages sent through our website contact form are not tied to an account. Ask
           us to delete yours.
+        </li>
+        <li>
+          Package orders and their invoices may be kept as long as the law requires for
+          accounting records.
         </li>
       </ul>
     </>

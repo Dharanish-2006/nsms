@@ -165,7 +165,25 @@ export function createAdminMock({ users, saveUsers, requireAdmin, fail }) {
   const EQ_KEY = "rmm.mock.enquiries";
   const enquiries = () => load(EQ_KEY, []);
 
+  const ORD_KEY = "rmm.mock.orders";
+  const orders = () => load(ORD_KEY, []);
+
   return {
+    async orders(query = {}) {
+      await requireAdmin();
+      return orders().filter((o) => !query.status || o.status === query.status);
+    },
+    async setOrderStatus(id, status) {
+      await requireAdmin();
+      if (!["fulfilled", "cancelled", "requested"].includes(status))
+        fail(422, "Unknown status.", "validation");
+      let row = null;
+      save(
+        ORD_KEY,
+        orders().map((o) => (o.id === Number(id) ? (row = { ...o, status }) : o)),
+      );
+      return row ?? fail(404, "Not found.", "not_found");
+    },
     async enquiries(query = {}) {
       await requireAdmin();
       return enquiries().filter((e) => !query.status || e.status === query.status);

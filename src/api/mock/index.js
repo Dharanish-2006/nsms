@@ -112,6 +112,36 @@ function checkThreshold(t) {
     fail(422, "Enter a limit above 0.", "validation");
 }
 
+const MOCK_PACKAGES = [
+  {
+    code: "rr5",
+    name: "RR-5",
+    summary: "Monitoring for the five core machines of a rice mill.",
+    machines: ["Sheller", "Whitener 1", "Whitener 2", "Color Sortex", "Compressor"],
+    setupInr: 10000,
+    monthlyInr: 1000,
+  },
+  {
+    code: "br10",
+    name: "BR-10",
+    summary:
+      "Monitoring for a full mill line, from pre-cleaning to the dryer and boiler.",
+    machines: [
+      "Sheller",
+      "Whitener 1",
+      "Whitener 2",
+      "Color Sortex",
+      "Compressor",
+      "Pre Cleaner",
+      "Dryer Paddy Loading Elevator",
+      "Dryer Elevator",
+      "Boiler Pump",
+    ],
+    setupInr: 10000,
+    monthlyInr: 1000,
+  },
+];
+
 const adminApi = createAdminMock({
   users,
   saveUsers: (list) => save(USERS_KEY, list),
@@ -222,6 +252,53 @@ export const mockApi = {
         USERS_KEY,
         users().map((u) => (u.id === me.id ? { ...u, passHash } : u)),
       );
+    },
+  },
+
+  packages: {
+    async list() {
+      return { packages: MOCK_PACKAGES, payOnline: false };
+    },
+    async order(input) {
+      if (input.website) return { orderId: "", payOnline: false };
+      const digits = String(input.mobile ?? "")
+        .replace(/\D/g, "")
+        .replace(/^(91|0)(?=\d{10}$)/, "");
+      if (!String(input.name ?? "").trim()) fail(422, "Enter your name.", "validation");
+      if (!/^[6-9]\d{9}$/.test(digits))
+        fail(422, "Enter a valid 10-digit mobile number.", "validation");
+      if (!/^\S+@\S+\.\S+$/.test(String(input.email ?? "")))
+        fail(422, "Enter a valid email address.", "validation");
+      if (String(input.address ?? "").trim().length < 8)
+        fail(422, "Enter the full delivery address.", "validation");
+      if (!/^[1-9]\d{5}$/.test(String(input.pincode ?? "").replace(/\s/g, "")))
+        fail(422, "Enter a valid 6-digit pincode.", "validation");
+      const pkg = MOCK_PACKAGES.find((p) => p.code === input.package);
+      if (!pkg) fail(422, "Choose a package.", "validation");
+      const list = load("rmm.mock.orders", []);
+      save("rmm.mock.orders", [
+        {
+          id: (list[0]?.id ?? 0) + 1,
+          package: pkg.name,
+          name: input.name.trim(),
+          mobile: digits,
+          email: input.email,
+          address: `${input.address} - ${input.pincode}`,
+          gstin: input.gstin ?? "",
+          notes: input.notes ?? "",
+          setupInr: pkg.setupInr,
+          monthlyInr: pkg.monthlyInr,
+          status: "requested",
+          paymentId: "",
+          createdAt: Date.now(),
+          paidAt: null,
+        },
+        ...list,
+      ]);
+      return { orderId: String(list.length + 1), payOnline: false };
+    },
+    async verify() {
+      fail(400, "Payments are not available in demo mode.", "payment_invalid");
     },
   },
 

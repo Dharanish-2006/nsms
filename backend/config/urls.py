@@ -13,6 +13,7 @@ urlpatterns = [
                 path("", include("apps.telemetry.urls")),
                 path("", include("apps.alerts.urls")),
                 path("", include("apps.enquiries.urls")),
+                path("", include("apps.orders.urls")),
                 path("", include("apps.adminportal.urls")),
             ]
         ),

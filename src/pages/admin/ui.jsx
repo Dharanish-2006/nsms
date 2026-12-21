@@ -18,6 +18,11 @@ const TONES = {
   new: "warn",
   contacted: "ok",
   closed: "muted",
+  requested: "warn",
+  awaiting_payment: "warn",
+  paid: "ok",
+  fulfilled: "ok",
+  cancelled: "muted",
 };
 export const Pill = ({ value, label }) => (
   <span className={`adm-pill ${TONES[value] ?? "muted"}`}>{label ?? value}</span>

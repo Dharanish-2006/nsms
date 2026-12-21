@@ -14,6 +14,7 @@ const items = [
   { label: "User approval", to: "/admin/users", icon: icons.navAlerts },
   { label: "Gateways", to: "/admin/gateways", icon: icons.navSettings },
   { label: "Enquiries", to: "/admin/enquiries", icon: icons.navAlerts },
+  { label: "Orders", to: "/admin/orders", icon: icons.navReports },
   { label: "Connections", to: "/admin/connections", icon: icons.navReports },
   { label: "Audit log", to: "/admin/audit", icon: icons.navReports },
   { label: "Profile", to: "/admin/profile", icon: icons.navSettings },

@@ -45,11 +45,21 @@ export const httpApi = {
       }),
   },
 
+  packages: {
+    list: () => request("/packages", { auth: false }),
+    order: (input) => request("/orders", { method: "POST", body: input, auth: false }),
+    verify: (orderId, body) =>
+      request(`/orders/${enc(orderId)}/verify`, { method: "POST", body, auth: false }),
+  },
+
   contact: {
     send: (input) => request("/contact", { method: "POST", body: input, auth: false }),
   },
 
   admin: {
+    orders: (query) => request("/admin-portal/orders", { query }),
+    setOrderStatus: (id, status) =>
+      request(`/admin-portal/orders/${enc(id)}`, { method: "PUT", body: { status } }),
     enquiries: (query) => request("/admin-portal/enquiries", { query }),
     setEnquiryStatus: (id, status) =>
       request(`/admin-portal/enquiries/${enc(id)}`, { method: "PUT", body: { status } }),

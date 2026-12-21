@@ -8,6 +8,7 @@ from rest_framework.permissions import AllowAny
 PUBLIC = {
     "LoginView", "OtpSendView", "OtpVerifyView", "RegisterView",
     "IngestView", "IotIngestView", "GatewayProvisionView", "ContactView",
+    "PackagesView", "OrderCreateView", "OrderVerifyView", "RazorpayWebhookView",  # webhook: signature-checked
 }  # fmt: skip
 
 
@@ -34,7 +35,7 @@ def test_every_api_view_requires_sign_in_unless_listed_public():
 
 def test_public_endpoints_are_throttled_or_secret_protected():
     for route, cls in _views():
-        if cls.__name__ in {"LoginView", "OtpSendView", "OtpVerifyView", "RegisterView", "GatewayProvisionView", "ContactView"}:
+        if cls.__name__ in {"LoginView", "OtpSendView", "OtpVerifyView", "RegisterView", "GatewayProvisionView", "ContactView", "OrderCreateView", "OrderVerifyView"}:
             assert getattr(cls, "throttle_scope", None), f"{route} has no rate limit"
 
 

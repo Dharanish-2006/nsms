@@ -19,6 +19,8 @@ const AdminGateways = lazy(() => import("./pages/admin/AdminGateways"));
 const AdminGatewayDetail = lazy(() => import("./pages/admin/AdminGatewayDetail"));
 const AdminConnections = lazy(() => import("./pages/admin/AdminConnections"));
 const AdminEnquiries = lazy(() => import("./pages/admin/AdminEnquiries"));
+const AdminOrders = lazy(() => import("./pages/admin/AdminOrders"));
+const PackagesPage = lazy(() => import("./pages/PackagesPage"));
 const AdminAudit = lazy(() => import("./pages/admin/AdminAudit"));
 const AdminProfile = lazy(() => import("./pages/admin/AdminProfile"));
 const NotFoundPage = lazy(() => import("./pages/NotFoundPage"));
@@ -34,6 +36,7 @@ export default function App() {
             <Route path="/register" element={<AuthPage mode="register" />} />
             <Route path="/privacy" element={<PolicyPage page="privacy" />} />
             <Route path="/delete-account" element={<PolicyPage page="delete" />} />
+            <Route path="/packages" element={<PackagesPage />} />
             <Route path="admin" element={<AdminLayout />}>
               <Route index element={<AdminDashboard />} />
               <Route path="users" element={<AdminUsers />} />
@@ -41,6 +44,7 @@ export default function App() {
               <Route path="gateways/:id" element={<AdminGatewayDetail />} />
               <Route path="connections" element={<AdminConnections />} />
               <Route path="enquiries" element={<AdminEnquiries />} />
+              <Route path="orders" element={<AdminOrders />} />
               <Route path="audit" element={<AdminAudit />} />
               <Route path="profile" element={<AdminProfile />} />
             </Route>

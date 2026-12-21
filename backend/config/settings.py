@@ -61,6 +61,7 @@ INSTALLED_APPS = [
     "apps.alerts",
     "apps.adminportal",
     "apps.enquiries",
+    "apps.orders",
 ]
 
 MIDDLEWARE = [
@@ -143,6 +144,8 @@ REST_FRAMEWORK = {
         "otp": "30/hour",
         "provision": "30/hour",
         "contact": "5/hour",
+        "order": "10/hour",
+        "orderpay": "60/hour",
     },
 }
 
@@ -176,6 +179,14 @@ EMAIL_HOST_USER = os.environ.get("EMAIL_HOST_USER", "")
 EMAIL_HOST_PASSWORD = os.environ.get("EMAIL_HOST_PASSWORD", "")
 EMAIL_USE_TLS = env_bool("EMAIL_USE_TLS", True)
 ENQUIRY_NOTIFY_EMAIL = os.environ.get("ENQUIRY_NOTIFY_EMAIL", "")
+
+# Razorpay (package orders). Keys come only from the environment; payments stay off until all are set.
+RAZORPAY_KEY_ID = os.environ.get("RAZORPAY_KEY_ID", "")
+RAZORPAY_KEY_SECRET = os.environ.get("RAZORPAY_KEY_SECRET", "")
+RAZORPAY_WEBHOOK_SECRET = os.environ.get("RAZORPAY_WEBHOOK_SECRET", "")
+RAZORPAY_PLAN_ID = os.environ.get("RAZORPAY_PLAN_ID", "")
+RAZORPAY_PLAN_ID_RR5 = os.environ.get("RAZORPAY_PLAN_ID_RR5", "")
+RAZORPAY_PLAN_ID_BR10 = os.environ.get("RAZORPAY_PLAN_ID_BR10", "")
 DEFAULT_FROM_EMAIL = os.environ.get("DEFAULT_FROM_EMAIL", "Rice Mill Monitor <no-reply@example.com>")
 
 SMS_BACKEND = os.environ.get("SMS_BACKEND", "console")
