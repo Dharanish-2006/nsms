@@ -1,4 +1,3 @@
-import { useState } from "react";
 import { fmt, fmtRuntime } from "../lib/format";
 import { IDLE_MAX_PCT, OPTIMAL_MIN_PCT, OVERLOAD_PCT } from "../lib/motor";
 import { timelineColor } from "../lib/timelineColors";
@@ -993,7 +992,6 @@ export function MotorKvaDemandChart({ machine }) {
 /* 7. Machine Run Timeline (all machines, one line each, one shared time axis)  */
 /* -------------------------------------------------------------------------- */
 export function MachineTimelineChart({ timeline }) {
-  const [view, setView] = useState("graph");
   const machines = timeline?.machines ?? [];
   if (!machines.length) {
     return (
@@ -1016,96 +1014,8 @@ export function MachineTimelineChart({ timeline }) {
   const y = (v) => T + ph - (v / 100) * ph;
   const any = machines.some((m) => m.runPct.some((v) => v > 0));
 
-  const toggle = (
-    <div className="view-toggle" role="group" aria-label="Timeline view">
-      {[
-        ["graph", "Graph"],
-        ["table", "Table"],
-      ].map(([id, label]) => (
-        <button
-          key={id}
-          type="button"
-          className={view === id ? "on" : ""}
-          aria-pressed={view === id}
-          onClick={() => setView(id)}
-        >
-          {label}
-        </button>
-      ))}
-    </div>
-  );
-
-  if (view === "table") {
-    // One simple row per machine, in the order the machines started.
-    const MIN_PCT = 10;
-    const rows = machines
-      .map((m, idx) => {
-        const on = m.runPct.map((v, i) => (v >= MIN_PCT ? i : -1)).filter((i) => i >= 0);
-        const hrs = m.runPct.reduce((a, v) => a + v, 0) / 100;
-        return {
-          id: m.machineId,
-          name: m.machineName,
-          color: timelineColor(idx),
-          first: on.length ? on[0] : null,
-          last: on.length ? on[on.length - 1] : null,
-          hrs,
-        };
-      })
-      .sort((a, b) => (a.first ?? 99) - (b.first ?? 99));
-    const clock = (i) => hours[i % hours.length];
-    const endClock = (i) => hours[(i + 1) % hours.length];
-    const avg = timeline.days > 1;
-    return (
-      <div className="chart-body">
-        {toggle}
-        <p className="chart-note">
-          Machines in the order they start.
-          {avg
-            ? ` Times are the usual pattern over ${timeline.days} production days.`
-            : ""}
-        </p>
-        <div className="timeline-table-wrap">
-          <table className="timeline-table">
-            <thead>
-              <tr>
-                <th scope="col">#</th>
-                <th scope="col">Machine</th>
-                <th scope="col">Starts</th>
-                <th scope="col">Stops</th>
-                <th scope="col">{avg ? "Runs per day" : "Ran for"}</th>
-              </tr>
-            </thead>
-            <tbody>
-              {rows.map((r, n) => (
-                <tr key={r.id}>
-                  <td>{r.first === null ? "–" : n + 1}</td>
-                  <td className="name">
-                    <i style={{ background: r.color }} />
-                    {r.name}
-                  </td>
-                  {r.first === null ? (
-                    <td colSpan={3} className="none">
-                      Did not run
-                    </td>
-                  ) : (
-                    <>
-                      <td>{clock(r.first)}</td>
-                      <td>{endClock(r.last)}</td>
-                      <td>{r.hrs.toFixed(1)} hrs</td>
-                    </>
-                  )}
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
-      </div>
-    );
-  }
-
   return (
     <div className="chart-body">
-      {toggle}
       {timeline.days > 1 && (
         <p className="chart-note">Average over {timeline.days} production days</p>
       )}
