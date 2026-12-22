@@ -1,3 +1,4 @@
+import { useState } from "react";
 import { fmt, fmtRuntime } from "../lib/format";
 import { IDLE_MAX_PCT, OPTIMAL_MIN_PCT, OVERLOAD_PCT } from "../lib/motor";
 import { timelineColor } from "../lib/timelineColors";
@@ -992,6 +993,7 @@ export function MotorKvaDemandChart({ machine }) {
 /* 7. Machine Run Timeline (all machines, one line each, one shared time axis)  */
 /* -------------------------------------------------------------------------- */
 export function MachineTimelineChart({ timeline }) {
+  const [view, setView] = useState("graph");
   const machines = timeline?.machines ?? [];
   if (!machines.length) {
     return (
@@ -1014,8 +1016,69 @@ export function MachineTimelineChart({ timeline }) {
   const y = (v) => T + ph - (v / 100) * ph;
   const any = machines.some((m) => m.runPct.some((v) => v > 0));
 
+  const toggle = (
+    <div className="view-toggle" role="group" aria-label="Timeline view">
+      {[
+        ["graph", "Graph"],
+        ["table", "Table"],
+      ].map(([id, label]) => (
+        <button
+          key={id}
+          type="button"
+          className={view === id ? "on" : ""}
+          aria-pressed={view === id}
+          onClick={() => setView(id)}
+        >
+          {label}
+        </button>
+      ))}
+    </div>
+  );
+
+  if (view === "table") {
+    return (
+      <div className="chart-body">
+        {toggle}
+        {timeline.days > 1 && (
+          <p className="chart-note">Average over {timeline.days} production days</p>
+        )}
+        <div className="timeline-table-wrap">
+          <table className="timeline-table">
+            <caption className="sr-only">
+              Share of each hour every machine was running
+            </caption>
+            <thead>
+              <tr>
+                <th scope="col">Hour</th>
+                {machines.map((m, idx) => (
+                  <th key={m.machineId} scope="col">
+                    <i style={{ background: timelineColor(idx) }} />
+                    {m.machineName}
+                  </th>
+                ))}
+              </tr>
+            </thead>
+            <tbody>
+              {hours.map((h, i) => (
+                <tr key={h}>
+                  <th scope="row">{h}</th>
+                  {machines.map((m) => (
+                    <td key={m.machineId} className={m.runPct[i] > 0 ? "run" : ""}>
+                      {m.runPct[i] > 0 ? `${Math.round(m.runPct[i])}%` : "–"}
+                    </td>
+                  ))}
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      </div>
+    );
+  }
+
   return (
     <div className="chart-body">
+      {toggle}
       {timeline.days > 1 && (
         <p className="chart-note">Average over {timeline.days} production days</p>
       )}

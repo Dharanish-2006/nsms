@@ -2235,3 +2235,81 @@
   font-size: 12px;
   color: #647168;
 }
+
+.rm-reports .view-toggle {
+  align-self: flex-start;
+  width: fit-content;
+  display: inline-flex;
+  gap: 2px;
+  margin-bottom: 8px;
+  padding: 2px;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  background: #f4f7f4;
+}
+.rm-reports .view-toggle button {
+  padding: 4px 14px;
+  border: 0;
+  border-radius: 999px;
+  background: transparent;
+  color: #647168;
+  font: inherit;
+  font-size: 12px;
+  font-weight: 650;
+  cursor: pointer;
+}
+.rm-reports .view-toggle button.on {
+  background: #176b3a;
+  color: #fff;
+}
+.rm-reports .timeline-table-wrap {
+  max-height: 420px;
+  overflow: auto;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+}
+.rm-reports .timeline-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 12.5px;
+  white-space: nowrap;
+}
+.rm-reports .timeline-table th,
+.rm-reports .timeline-table td {
+  padding: 6px 12px;
+  border-bottom: 1px solid var(--line);
+  text-align: center;
+}
+.rm-reports .timeline-table thead th {
+  position: sticky;
+  top: 0;
+  background: #f4f7f4;
+  z-index: 1;
+}
+.rm-reports .timeline-table th:first-child {
+  position: sticky;
+  left: 0;
+  background: #f4f7f4;
+  text-align: left;
+}
+.rm-reports .timeline-table th i {
+  display: inline-block;
+  width: 9px;
+  height: 9px;
+  margin-right: 6px;
+  border-radius: 2px;
+}
+.rm-reports .timeline-table td {
+  color: #9aa59d;
+}
+.rm-reports .timeline-table td.run {
+  color: #1d2b22;
+  font-weight: 650;
+}
+.rm-reports .sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+}
