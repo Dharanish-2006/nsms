@@ -15,8 +15,7 @@ describe("utilisationPct", () => {
 });
 
 describe("smart-milling helpers", async () => {
-  const { hasEnergyMetrics, periodOf, plantPeriod, rangeText, verdictOf } =
-    await import("./machine");
+  const { hasEnergyMetrics, periodOf } = await import("./machine");
   const { fmtRuntime } = await import("./format");
   it("formats running time as hrs and mins", () => {
     expect(fmtRuntime(59)).toBe("0 hrs 0 mins");
@@ -31,37 +30,6 @@ describe("smart-milling helpers", async () => {
   });
   it("reads a period defensively", () => {
     expect(periodOf({}, "today")).toBeNull();
-    expect(rangeText(null)).toBe("N/A");
-    expect(verdictOf("BELOW_RANGE").label).toBe("Below range");
-  });
-  it("sums the plant standard range and judges it", () => {
-    const row = (e, lo, hi, s, standard = "WITHIN_RANGE") => ({
-      type: "sheller",
-      periods: {
-        today: {
-          runSec: s,
-          energyKwh: e,
-          expectedMinKwh: lo,
-          expectedMaxKwh: hi,
-          standard,
-        },
-      },
-    });
-    const p = plantPeriod(
-      [row(50, 44.76, 55.95, 21600), row(10, 10, 20, 3600), { type: "sortex" }],
-      "today",
-    );
-    expect(p.expectedMinKwh).toBeCloseTo(54.76);
-    expect(p.standard).toBe("WITHIN_RANGE");
-    expect(plantPeriod([{ type: "sheller" }], "today")).toBeNull();
-    // a machine that has only just started is left out of the comparison
-    const short = plantPeriod(
-      [row(50, 44.76, 55.95, 21600), row(0.01, 0.02, 0.03, 15, "INSUFFICIENT")],
-      "today",
-    );
-    expect(short.expectedMaxKwh).toBeCloseTo(55.95);
-    const none = plantPeriod([row(0.01, 0.02, 0.03, 15, "INSUFFICIENT")], "today");
-    expect(none.standard).toBe("INSUFFICIENT");
   });
 });
 

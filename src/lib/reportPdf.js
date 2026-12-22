@@ -1,12 +1,6 @@
 import { fmt, fmtRuntime, istDate } from "./format";
 import { OPTIMAL_MIN_PCT, OVERLOAD_PCT, kwToHp, mechanicalOutput } from "./motor";
-import {
-  hasEnergyMetrics,
-  periodOf,
-  powerRangeText,
-  rangeValue,
-  verdictOf,
-} from "./machine";
+import { hasEnergyMetrics, periodOf } from "./machine";
 
 const GREEN = [22, 128, 57];
 const AMBER = [217, 119, 6];
@@ -89,19 +83,6 @@ function rowsFor(m, period, analytics) {
   const rows = [["clock", "Running time", fmtRuntime(today ? today.runSec : m.todaySec)]];
   if (!hasEnergyMetrics(m)) return rows;
   rows.push(["bolt", "Total energy used", today ? `${fmt(today.energyKwh)} kWh` : "N/A"]);
-  const v = verdictOf(today?.standard);
-  const range = rangeValue(today);
-  rows.push([
-    "gear",
-    "Industrial standard",
-    range ? `${range.replace(" – ", "–")} kWh` : m.ratedKw ? "N/A" : "Set motor HP",
-    {
-      sub: powerRangeText(m)
-        ? `Motor input: ${powerRangeText(m).replace(" – ", "–")}`
-        : null,
-      verdict: v,
-    },
-  ]);
   const pfValue = am
     ? am.avgPf
     : period === "yesterday" || period === "last7"
@@ -226,12 +207,7 @@ function drawAnalyticsSection(doc, analytics, { M, tw, header, startY }) {
         doc.setFillColor(...TRACK).roundedRect(barX, ry + 1.8, barW, 4.6, 1.2, 1.2, "F");
         const bw = (m.kwh / maxKwh) * barW;
         if (bw > 0) {
-          const c =
-            m.standard === "ABOVE_RANGE"
-              ? RED
-              : m.standard === "BELOW_RANGE"
-                ? AMBER
-                : GREEN;
+          const c = GREEN;
           doc.setFillColor(...c).roundedRect(barX, ry + 1.8, bw, 4.6, 1.2, 1.2, "F");
         }
         doc
@@ -594,14 +570,5 @@ export async function downloadReportPdf({
     y = drawAnalyticsSection(doc, analytics, { M, tw, header, startY: y });
   }
 
-  doc
-    .setFont("helvetica", "normal")
-    .setFontSize(8.5)
-    .setTextColor(...MUTED);
-  doc.text(
-    "Industrial standard: rated kW × average load ÷ efficiency × hours run (lowest at 90 % efficiency, highest at 80 %).",
-    M,
-    290,
-  );
   doc.save(filename);
 }

@@ -241,7 +241,7 @@ No opt-in. From the 1st of every month (after `AUTO_REPORT_HOUR`, default 06:00 
 mill owner with an e-mail address and data gets last month's report: on 1 December, November's.
 Month boundaries are production days (06:00 to 06:00), the same as the dashboard. The e-mail
 carries `rice-mill-report-YYYY-MM.pdf` (mill name, date, and a Metric / Reading table per
-machine: running time, total energy used, industrial standard, average power factor, motor load) and a
+machine: running time, total energy used, average power factor, motor load) and a
 CSV with the same month. Each owner is sent a month once (`last_report_key`); a run on a later day
 catches up a missed 1st, and a failed send is retried. Owners with no data that month get nothing.
 It is sent by `run_maintenance` (the worker container).

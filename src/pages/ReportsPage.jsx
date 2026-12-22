@@ -11,13 +11,7 @@ import {
 import ProductionForecast from "../components/ProductionForecast";
 import { useData } from "../context/DataContext";
 import { fmt, fmtRuntime, istDate, istDayKey } from "../lib/format";
-import {
-  hasEnergyMetrics,
-  hasPowerQuality,
-  periodOf,
-  rangeValue,
-  verdictOf,
-} from "../lib/machine";
+import { hasEnergyMetrics, hasPowerQuality, periodOf } from "../lib/machine";
 import { OPTIMAL_MIN_PCT, OVERLOAD_PCT, kwToHp, mechanicalOutput } from "../lib/motor";
 import { downloadReportPdf } from "../lib/reportPdf";
 import { hpText, machinePhoto } from "../redesign/photo";
@@ -57,22 +51,6 @@ function rangeSubline(range, now) {
     month: "short",
     year: "numeric",
   });
-}
-
-function Metric({ icon, label, value, unit, note }) {
-  return (
-    <div className="paired-metric">
-      <div className="metric-head">
-        <span className="metric-icon">{icon}</span>
-        {label}
-      </div>
-      <div className="metric-value">
-        {value}
-        {unit && <span className="metric-unit"> {unit}</span>}
-      </div>
-      {note && <span className={`verdict-chip ${note.tone}`}>{note.label}</span>}
-    </div>
-  );
 }
 
 export default function ReportsPage() {
@@ -120,8 +98,6 @@ export default function ReportsPage() {
   const load =
     motor && hp && hours > 0 ? mechanicalOutput(p.energyKwh / hours, hp) : null;
   const [rt, rtUnit] = splitRuntime(p?.runSec ?? m?.todaySec ?? 0);
-  const stdRange = p ? rangeValue(p) : null;
-  const verdict = p ? verdictOf(p.standard) : null;
   const subline = rangeSubline(range, lastUpdate);
   // Power factor and peak kVA are for the chosen period: the report data has them per period.
   // Until it loads, only today's figures can be shown from the live machine data.
@@ -236,23 +212,14 @@ export default function ReportsPage() {
             </article>
             {motor && (
               <>
-                <article
-                  className="x-metric metric-pair"
-                  aria-label="Total energy used and industrial standard"
-                >
-                  <Metric
-                    icon="ϟ"
-                    label="Total energy used"
-                    value={p ? fmt(p.energyKwh) : "N/A"}
-                    unit={p ? "kWh" : ""}
-                  />
-                  <Metric
-                    icon="⚙"
-                    label="Industrial standard"
-                    value={stdRange ? stdRange.replace(" – ", "–") : "N/A"}
-                    unit={stdRange ? "kWh" : ""}
-                    note={noHp ? setHp : verdict}
-                  />
+                <article className="x-metric">
+                  <div className="metric-head">
+                    <span className="metric-icon">ϟ</span>Total energy used
+                  </div>
+                  <div className="metric-value">
+                    {p ? fmt(p.energyKwh) : "N/A"}
+                    {p && <span className="metric-unit"> kWh</span>}
+                  </div>
                 </article>
                 <article className="x-metric">
                   <div className="metric-head">
@@ -322,7 +289,7 @@ export default function ReportsPage() {
               <div className="chart-head">
                 <div>
                   <h3>High Energy Consuming Motors</h3>
-                  <p>Ranked electricity consumption vs. industrial standard</p>
+                  <p>Ranked electricity consumption by machine</p>
                 </div>
               </div>
               <HighEnergyMotorsChart

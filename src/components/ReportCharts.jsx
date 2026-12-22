@@ -694,23 +694,13 @@ export function HighEnergyMotorsChart({ machines = [], totals }) {
     );
   }
 
-  const maxKwh = Math.max(
-    ...ranked.map((m) => Math.max(m.kwh, m.expectedMaxKwh || 0)),
-    1,
-  );
+  const maxKwh = Math.max(...ranked.map((m) => m.kwh), 1);
   const W = 520;
   const labelW = 122;
   const rightW = 126;
   const barW = W - labelW - rightW;
   const rowH = 34;
   const H = 16 + ranked.length * rowH + 14;
-
-  const barColor = (std) => {
-    if (std === "ABOVE_RANGE") return COLOR.red;
-    if (std === "BELOW_RANGE") return COLOR.amber;
-    if (std === "WITHIN_RANGE") return COLOR.green;
-    return COLOR.slate;
-  };
 
   return (
     <div className="chart-body">
@@ -756,10 +746,6 @@ export function HighEnergyMotorsChart({ machines = [], totals }) {
         {ranked.map((m, idx) => {
           const y = 10 + idx * rowH;
           const w = (m.kwh / maxKwh) * barW;
-          const hasStd =
-            m.expectedMinKwh != null && m.expectedMaxKwh != null && m.expectedMaxKwh > 0;
-          const minX = hasStd ? labelW + (m.expectedMinKwh / maxKwh) * barW : null;
-          const maxX = hasStd ? labelW + (m.expectedMaxKwh / maxKwh) * barW : null;
           return (
             <g key={m.machineId}>
               <text
@@ -780,43 +766,12 @@ export function HighEnergyMotorsChart({ machines = [], totals }) {
                   width={w}
                   height={15}
                   rx={4}
-                  fill={barColor(m.standard)}
+                  fill={COLOR.green}
                 >
                   <title>
-                    {`${m.machineName}: ${fmt(m.kwh)} kWh (${m.energySharePct}%)` +
-                      (hasStd
-                        ? ` · Std ${fmt(m.expectedMinKwh)}–${fmt(m.expectedMaxKwh)} kWh`
-                        : "")}
+                    {`${m.machineName}: ${fmt(m.kwh)} kWh (${m.energySharePct}%)`}
                   </title>
                 </rect>
-              )}
-              {hasStd && (
-                <g>
-                  <line
-                    x1={minX}
-                    x2={maxX}
-                    y1={y + 21}
-                    y2={y + 21}
-                    stroke={COLOR.ink}
-                    strokeWidth="1.4"
-                  />
-                  <line
-                    x1={minX}
-                    x2={minX}
-                    y1={y + 18}
-                    y2={y + 23}
-                    stroke={COLOR.ink}
-                    strokeWidth="1.4"
-                  />
-                  <line
-                    x1={maxX}
-                    x2={maxX}
-                    y1={y + 18}
-                    y2={y + 23}
-                    stroke={COLOR.ink}
-                    strokeWidth="1.4"
-                  />
-                </g>
               )}
               <text
                 x={labelW + barW + 8}
@@ -831,20 +786,6 @@ export function HighEnergyMotorsChart({ machines = [], totals }) {
           );
         })}
       </svg>
-      <div className="chart-legend">
-        <span>
-          <i style={{ background: COLOR.green }} /> Within std
-        </span>
-        <span>
-          <i style={{ background: COLOR.red }} /> Above std
-        </span>
-        <span>
-          <i style={{ background: COLOR.amber }} /> Below std
-        </span>
-        <span>
-          <i style={{ background: COLOR.ink, height: 2 }} /> Expected std range
-        </span>
-      </div>
     </div>
   );
 }

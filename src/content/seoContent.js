@@ -12,7 +12,7 @@ export const seoSections = [
     id: "energy",
     title: "Rice mill energy monitoring and electricity cost control",
     text: [
-      "Our rice mill energy monitoring system measures machine-wise electricity consumption, power consumption in kW, units in kWh and power factor. Each motor is compared against an industrial standard energy range for its horsepower, so you can see which machines use more or less electricity than they should.",
+      "Our rice mill energy monitoring system measures machine-wise electricity consumption, power consumption in kW, units in kWh and power factor. Ranked machine-wise reports show which motors use the most electricity, so you can see where your energy goes.",
       "Rice mill power factor monitoring and energy reports help you find wasted energy, plan corrections and reduce electricity cost. Daily and period reports can be downloaded as CSV.",
     ],
   },
@@ -50,7 +50,7 @@ export const faqs = [
   },
   {
     q: "How does rice mill energy monitoring reduce electricity cost?",
-    a: "By showing machine-wise electricity consumption and comparing each motor with an industrial standard range, it helps you find machines that waste energy, correct a poor power factor and run the mill more efficiently.",
+    a: "By showing machine-wise electricity consumption and load bands for each motor, it helps you find machines that waste energy, correct a poor power factor and run the mill more efficiently.",
   },
   {
     q: "How does the IoT monitoring work?",
