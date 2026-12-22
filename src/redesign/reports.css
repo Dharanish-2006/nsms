@@ -2313,3 +2313,27 @@
   overflow: hidden;
   clip: rect(0 0 0 0);
 }
+
+.rm-reports .timeline-table td.name {
+  text-align: left;
+  font-weight: 650;
+  color: #1d2b22;
+}
+.rm-reports .timeline-table td.name i {
+  display: inline-block;
+  width: 9px;
+  height: 9px;
+  margin-right: 8px;
+  border-radius: 2px;
+}
+.rm-reports .timeline-table td.none {
+  color: #9aa59d;
+  font-style: italic;
+}
+.rm-reports .timeline-table td {
+  color: #1d2b22;
+}
+
+.rm-reports .timeline-table thead th:nth-child(2) {
+  text-align: left;
+}

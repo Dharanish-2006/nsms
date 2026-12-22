@@ -1036,37 +1036,64 @@ export function MachineTimelineChart({ timeline }) {
   );
 
   if (view === "table") {
+    // One simple row per machine, in the order the machines started.
+    const MIN_PCT = 10;
+    const rows = machines
+      .map((m, idx) => {
+        const on = m.runPct.map((v, i) => (v >= MIN_PCT ? i : -1)).filter((i) => i >= 0);
+        const hrs = m.runPct.reduce((a, v) => a + v, 0) / 100;
+        return {
+          id: m.machineId,
+          name: m.machineName,
+          color: timelineColor(idx),
+          first: on.length ? on[0] : null,
+          last: on.length ? on[on.length - 1] : null,
+          hrs,
+        };
+      })
+      .sort((a, b) => (a.first ?? 99) - (b.first ?? 99));
+    const clock = (i) => hours[i % hours.length];
+    const endClock = (i) => hours[(i + 1) % hours.length];
+    const avg = timeline.days > 1;
     return (
       <div className="chart-body">
         {toggle}
-        {timeline.days > 1 && (
-          <p className="chart-note">Average over {timeline.days} production days</p>
-        )}
+        <p className="chart-note">
+          Machines in the order they start.
+          {avg
+            ? ` Times are the usual pattern over ${timeline.days} production days.`
+            : ""}
+        </p>
         <div className="timeline-table-wrap">
           <table className="timeline-table">
-            <caption className="sr-only">
-              Share of each hour every machine was running
-            </caption>
             <thead>
               <tr>
-                <th scope="col">Hour</th>
-                {machines.map((m, idx) => (
-                  <th key={m.machineId} scope="col">
-                    <i style={{ background: timelineColor(idx) }} />
-                    {m.machineName}
-                  </th>
-                ))}
+                <th scope="col">#</th>
+                <th scope="col">Machine</th>
+                <th scope="col">Starts</th>
+                <th scope="col">Stops</th>
+                <th scope="col">{avg ? "Runs per day" : "Ran for"}</th>
               </tr>
             </thead>
             <tbody>
-              {hours.map((h, i) => (
-                <tr key={h}>
-                  <th scope="row">{h}</th>
-                  {machines.map((m) => (
-                    <td key={m.machineId} className={m.runPct[i] > 0 ? "run" : ""}>
-                      {m.runPct[i] > 0 ? `${Math.round(m.runPct[i])}%` : "–"}
+              {rows.map((r, n) => (
+                <tr key={r.id}>
+                  <td>{r.first === null ? "–" : n + 1}</td>
+                  <td className="name">
+                    <i style={{ background: r.color }} />
+                    {r.name}
+                  </td>
+                  {r.first === null ? (
+                    <td colSpan={3} className="none">
+                      Did not run
                     </td>
-                  ))}
+                  ) : (
+                    <>
+                      <td>{clock(r.first)}</td>
+                      <td>{endClock(r.last)}</td>
+                      <td>{r.hrs.toFixed(1)} hrs</td>
+                    </>
+                  )}
                 </tr>
               ))}
             </tbody>
