@@ -331,3 +331,20 @@ def test_max_demand_kva_is_reported_and_kvar_is_optional(anon, owner_client, gat
     assert m["maxDemandKva"] == 31.5
     assert m["readingCheck"] is None  # kVAr was not measured, so there is nothing to cross-check
     assert m["kvar"] > 0  # derived from kVA and kW
+
+
+def test_switch_on_and_off_are_counted_per_hour(anon, owner_client, gateway, machines):
+    t0 = timezone.now() - timedelta(minutes=10)
+    push(
+        anon,
+        gateway,
+        [
+            reading("1", t0, kw=20),
+            reading("1", t0 + timedelta(seconds=30), kw=20),
+            reading("1", t0 + timedelta(seconds=60), kw=0.0, pf=0),
+            reading("1", t0 + timedelta(seconds=90), kw=0.0, pf=0),
+            reading("1", t0 + timedelta(seconds=120), kw=0.0, pf=0),
+        ],
+    )
+    t = HourlyReport.objects.filter(machine_id="sheller-1").aggregate(a=Sum("starts"), b=Sum("stops"))
+    assert t["a"] == 1 and t["b"] == 1

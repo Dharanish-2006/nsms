@@ -296,6 +296,8 @@ export function reportsAnalytics(plant, range = "today", machineId = null) {
       ratedKw,
       ratedHp,
       runSec,
+      switchOns: runSec > 0 ? Math.max(1, Math.round(runSec / 14400)) : 0,
+      switchOffs: runSec > 0 ? Math.max(1, Math.round(runSec / 14400)) : 0,
       loadedSec,
       idleSec,
       idlePct: runSec > 0 && isMotor ? Number(((idleSec / runSec) * 100).toFixed(1)) : 0,

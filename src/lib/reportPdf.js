@@ -81,6 +81,11 @@ function rowsFor(m, period, analytics) {
   const today = periodOf(m, period);
   const am = analytics?.machines?.find((x) => x.machineId === m.id);
   const rows = [["clock", "Running time", fmtRuntime(today ? today.runSec : m.todaySec)]];
+  rows.push([
+    "plug",
+    "Switched ON / OFF",
+    am ? `${am.switchOns ?? 0} times ON · ${am.switchOffs ?? 0} times OFF` : "N/A",
+  ]);
   if (!hasEnergyMetrics(m)) return rows;
   rows.push(["bolt", "Total energy used", today ? `${fmt(today.energyKwh)} kWh` : "N/A"]);
   const pfValue = am

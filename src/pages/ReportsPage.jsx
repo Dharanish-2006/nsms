@@ -210,6 +210,22 @@ export default function ReportsPage() {
                 {rt} <span className="metric-unit">{rtUnit}</span>
               </div>
             </article>
+            <article className="x-metric">
+              <div className="metric-head">
+                <span className="metric-icon">⏻</span>Switched ON / OFF
+              </div>
+              <div className="metric-value">
+                {row ? (
+                  <>
+                    {row.switchOns ?? 0} <span className="metric-unit">ON</span>
+                    {" · "}
+                    {row.switchOffs ?? 0} <span className="metric-unit">OFF</span>
+                  </>
+                ) : (
+                  "N/A"
+                )}
+              </div>
+            </article>
             {motor && (
               <>
                 <article className="x-metric">

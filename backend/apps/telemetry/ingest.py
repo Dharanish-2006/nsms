@@ -222,8 +222,10 @@ def apply_sample(machine, state, s, hourly):
         c["triangle_ok"] = ok
 
     if running and not was_on:
+        hr.starts += 1
         state.run_start = from_ms(int((c["run_start"] or now) * 1000))
     if was_on and not running:
+        hr.stops += 1
         state.last_stop = from_ms(int((c.get("last_off") or now) * 1000))
     if not running:
         state.run_start = None

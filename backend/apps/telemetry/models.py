@@ -80,6 +80,9 @@ class HourlyReport(models.Model):
     sum_kva = models.FloatField(default=0)
     max_kva = models.FloatField(default=0)
     max_demand_kva = models.FloatField(default=0)
+    # how many times the machine was switched ON / OFF during this hour
+    starts = models.PositiveIntegerField(default=0)
+    stops = models.PositiveIntegerField(default=0)
 
     class Meta:
         constraints = [models.UniqueConstraint(fields=["machine", "hour"], name="unique_hourly_report")]

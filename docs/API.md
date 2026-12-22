@@ -284,7 +284,9 @@ plants and alerts of gateways connected to them, and rename a machine or change 
 (energy, running energy, runtime, average/max power, average power factor).
 `GET /reports/analytics?plant=&range=today|yesterday|last7|month&machineId=` returns plant-wide
 idle runtime, repeated alert occurrences by alert type, motor load overview, energy consumption
-ranking, and selected-machine load-band insight & kVA demand series. Repeated-problem history
+ranking, and selected-machine load-band insight & kVA demand series. Each machine row carries
+`switchOns` / `switchOffs`: how many times it was switched ON / OFF in the range (counted from
+when the feature was deployed; earlier days show 0). Repeated-problem history
 starts accumulating after the alert-event migration is applied; older alert occurrences are not
 backfilled.
 `usage`: `consumedKwh` is all metered energy over the last 7 / 30 IST days (today included);

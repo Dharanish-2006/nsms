@@ -277,6 +277,8 @@ def reports_analytics(user, plant=None, range_id="today", machine_id=None, now=N
             "ratedKw": 0 if not is_motor else m.rated_kw,
             "ratedHp": hp,
             "runSec": run_sec,
+            "switchOns": sum(r.starts for r in m_rows),
+            "switchOffs": sum(r.stops for r in m_rows),
             "loadedSec": loaded_sec,
             "idleSec": idle_sec,
             "idlePct": idle_pct,

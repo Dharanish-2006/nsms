@@ -267,3 +267,19 @@ def test_forecast_can_use_the_last_seven_days(owner_client, machines):
     assert owner_client.get("/api/reports/forecast?range=month").json()["machines"] == []
     assert body["lastRunAt"] is not None
     assert owner_client.get("/api/reports/forecast?range=year").status_code == 422
+
+
+def test_analytics_counts_switch_on_and_off(owner_client, machines):
+    from apps.common.timeutil import local_hour_start
+    from apps.plants.models import ConnectionPeriod
+    from apps.telemetry.models import HourlyReport
+
+    sheller = machines["sheller-1"]
+    now = timezone.localtime(timezone.now())
+    ConnectionPeriod.objects.update(start=now - timedelta(days=40))
+    HourlyReport.objects.create(
+        machine=sheller, hour=local_hour_start(now), run_seconds=60, starts=2, stops=1
+    )
+    rows = owner_client.get("/api/reports/analytics?range=today").json()["machines"]
+    row = next(r for r in rows if r["machineId"] == sheller.pk)
+    assert row["switchOns"] == 2 and row["switchOffs"] == 1
