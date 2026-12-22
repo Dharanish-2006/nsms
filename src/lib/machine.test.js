@@ -21,9 +21,9 @@ describe("smart-milling helpers", async () => {
   it("formats running time as hrs and mins", () => {
     expect(fmtRuntime(59)).toBe("0 hrs 0 mins");
     expect(fmtRuntime(7200 + 180)).toBe("2 hrs 3 mins");
-    expect(fmtRuntime(51 * 3600 + 5 * 60)).toBe("2 days 3 hrs 5 mins");
-    expect(fmtRuntime(86400)).toBe("1 day 0 hrs 0 mins");
-    expect(fmtRuntime(86400 + 3600 + 60)).toBe("1 day 1 hr 1 min");
+    expect(fmtRuntime(51 * 3600 + 5 * 60)).toBe("51 hrs 5 mins");
+    expect(fmtRuntime(86400)).toBe("24 hrs 0 mins");
+    expect(fmtRuntime(86400 + 3600 + 60)).toBe("25 hrs 1 min");
   });
   it("hides energy metrics for sorters", () => {
     expect(hasEnergyMetrics({ type: "sortex" })).toBe(false);

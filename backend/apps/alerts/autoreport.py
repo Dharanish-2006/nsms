@@ -89,9 +89,9 @@ def build_csv(rows):
 
 
 def _hm(seconds):
-    d, rest = divmod(int(seconds), 86400)
-    h, m = divmod(rest // 60, 60)
-    return (f"{d} {'day' if d == 1 else 'days'} " if d else "") + f"{h} {'hr' if h == 1 else 'hrs'} {m} {'min' if m == 1 else 'mins'}"
+    h, rest = divmod(int(seconds), 3600)
+    m = rest // 60
+    return f"{h} {'hr' if h == 1 else 'hrs'} {m} {'min' if m == 1 else 'mins'}"
 
 
 def report_lines(machine, row):

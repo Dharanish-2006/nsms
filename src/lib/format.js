@@ -87,14 +87,12 @@ export function downloadCsv(filename, rows) {
   URL.revokeObjectURL(url);
 }
 
-// Running time as "4 hrs 35 mins". Days are folded into hours (26 hrs 3 mins).
+// Running time as "4 hrs 35 mins". Days are never shown: 51 hours reads "51 hrs 5 mins".
 export const fmtRuntime = (sec) => {
   const s = Math.max(0, Math.floor(Number(sec) || 0));
-  const d = Math.floor(s / 86400);
-  const h = Math.floor((s % 86400) / 3600);
+  const h = Math.floor(s / 3600);
   const m = Math.floor((s % 3600) / 60);
-  const days = d ? `${d} ${d === 1 ? "day" : "days"} ` : "";
-  return `${days}${h} ${h === 1 ? "hr" : "hrs"} ${m} ${m === 1 ? "min" : "mins"}`;
+  return `${h} ${h === 1 ? "hr" : "hrs"} ${m} ${m === 1 ? "min" : "mins"}`;
 };
 export const istMonthDay = (ms) =>
   new Date(ms).toLocaleDateString("en-US", {
