@@ -3,6 +3,7 @@ import { api } from "../api";
 import {
   HighEnergyMotorsChart,
   IdleRuntimeChart,
+  MachineTimelineChart,
   MotorKvaDemandChart,
   MotorLoadInsightChart,
   MotorLoadOverviewChart,
@@ -301,6 +302,19 @@ export default function ReportsPage() {
           </div>
 
           <section className="analytics-grid" aria-label="Plant-wide pictorial reports">
+            <article className="chart-card chart-card-wide">
+              <div className="chart-head">
+                <div>
+                  <h3>Machine Run Timeline</h3>
+                  <p>
+                    How much of each hour every machine ran (06:00 to 06:00). Peaks that
+                    follow one another show the machines start in sequence.
+                  </p>
+                </div>
+              </div>
+              <MachineTimelineChart timeline={analytics.runTimeline} />
+            </article>
+
             <article className="chart-card">
               <div className="chart-head">
                 <div>

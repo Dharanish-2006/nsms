@@ -1,5 +1,6 @@
 import { fmt, fmtRuntime } from "../lib/format";
 import { IDLE_MAX_PCT, OPTIMAL_MIN_PCT, OVERLOAD_PCT } from "../lib/motor";
+import { timelineColor } from "../lib/timelineColors";
 
 const COLOR = {
   green: "#176b3a",
@@ -982,6 +983,97 @@ export function MotorKvaDemandChart({ machine }) {
         <span>
           <i style={{ background: COLOR.red, height: 2 }} /> 15-min Peak Demand
         </span>
+      </div>
+    </div>
+  );
+}
+
+/* -------------------------------------------------------------------------- */
+/* 7. Machine Run Timeline (all machines, one line each, one shared time axis)  */
+/* -------------------------------------------------------------------------- */
+export function MachineTimelineChart({ timeline }) {
+  const machines = timeline?.machines ?? [];
+  if (!machines.length) {
+    return (
+      <ChartEmpty
+        title="Machine Run Timeline"
+        message="No machines available in this plant."
+      />
+    );
+  }
+  const hours = timeline.hours;
+  const W = 900;
+  const H = 270;
+  const L = 36;
+  const R = 10;
+  const T = 12;
+  const B = 28;
+  const pw = W - L - R;
+  const ph = H - T - B;
+  const x = (i) => L + (i / (hours.length - 1)) * pw;
+  const y = (v) => T + ph - (v / 100) * ph;
+  const any = machines.some((m) => m.runPct.some((v) => v > 0));
+
+  return (
+    <div className="chart-body">
+      {timeline.days > 1 && (
+        <p className="chart-note">Average over {timeline.days} production days</p>
+      )}
+      <svg
+        className="report-svg"
+        viewBox={`0 0 ${W} ${H}`}
+        role="img"
+        aria-label="Share of each hour every machine was running, across the production day"
+      >
+        {[0, 25, 50, 75, 100].map((v) => (
+          <g key={v}>
+            <line x1={L} x2={W - R} y1={y(v)} y2={y(v)} stroke={COLOR.line} />
+            <text
+              x={L - 6}
+              y={y(v) + 3}
+              textAnchor="end"
+              fontSize="11"
+              fill={COLOR.muted}
+            >
+              {v}%
+            </text>
+          </g>
+        ))}
+        {hours.map((h, i) =>
+          i % 3 === 0 ? (
+            <text
+              key={h}
+              x={x(i)}
+              y={H - 10}
+              textAnchor="middle"
+              fontSize="11"
+              fill={COLOR.muted}
+            >
+              {h}
+            </text>
+          ) : null,
+        )}
+        {machines.map((m, idx) => (
+          <polyline
+            key={m.machineId}
+            fill="none"
+            stroke={timelineColor(idx)}
+            strokeWidth="2.2"
+            strokeLinejoin="round"
+            strokeLinecap="round"
+            points={m.runPct.map((v, i) => `${x(i)},${y(v)}`).join(" ")}
+          >
+            <title>{m.machineName}</title>
+          </polyline>
+        ))}
+      </svg>
+      {!any && <p className="chart-note">No machine has run in this period yet.</p>}
+      <div className="chart-legend">
+        {machines.map((m, idx) => (
+          <span key={m.machineId}>
+            <i style={{ background: timelineColor(idx) }} /> {m.machineName}
+          </span>
+        ))}
       </div>
     </div>
   );

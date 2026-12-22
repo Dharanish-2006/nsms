@@ -459,6 +459,23 @@ export function reportsAnalytics(plant, range = "today", machineId = null) {
       totalIdleKwh: Number(machineRows.reduce((s, r) => s + r.idleKwh, 0).toFixed(2)),
       totalProblems: machineRows.reduce((s, r) => s + r.problemCount, 0),
     },
+    runTimeline: {
+      days: range === "last7" ? 7 : range === "month" ? 22 : 1,
+      hours: Array.from(
+        { length: 24 },
+        (_, i) => `${String((6 + i) % 24).padStart(2, "0")}:00`,
+      ),
+      machines: machineRows.map((r, idx) => ({
+        machineId: r.machineId,
+        machineName: r.machineName,
+        // each machine starts a little after the one before it, like the real process line
+        runPct: Array.from({ length: 24 }, (_, h) => {
+          const from = 1 + idx * 2;
+          if (r.runSec <= 0 || h < from || h >= from + 12) return 0;
+          return h === from || h === from + 11 ? 55 : 92;
+        }),
+      })),
+    },
     machines: machineRows,
     problemTimeline,
     selectedMachine,

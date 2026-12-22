@@ -283,3 +283,22 @@ def test_analytics_counts_switch_on_and_off(owner_client, machines):
     rows = owner_client.get("/api/reports/analytics?range=today").json()["machines"]
     row = next(r for r in rows if r["machineId"] == sheller.pk)
     assert row["switchOns"] == 2 and row["switchOffs"] == 1
+
+
+def test_analytics_run_timeline_shows_share_of_each_hour(owner_client, machines):
+    from django.conf import settings
+
+    from apps.common.timeutil import local_hour_start
+    from apps.plants.models import ConnectionPeriod
+    from apps.telemetry.models import HourlyReport
+
+    sheller = machines["sheller-1"]
+    now = timezone.localtime(timezone.now())
+    ConnectionPeriod.objects.update(start=now - timedelta(days=40))
+    hour = local_hour_start(now)
+    HourlyReport.objects.create(machine=sheller, hour=hour, run_seconds=1800)
+    tl = owner_client.get("/api/reports/analytics?range=today").json()["runTimeline"]
+    assert len(tl["hours"]) == 24 and tl["hours"][0] == f"{settings.DAY_START_HOUR:02d}:00"
+    row = next(r for r in tl["machines"] if r["machineName"] == sheller.name)
+    assert max(row["runPct"]) == 50.0
+    assert row["runPct"][(hour.hour - settings.DAY_START_HOUR) % 24] == 50.0

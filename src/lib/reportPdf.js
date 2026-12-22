@@ -1,4 +1,5 @@
 import { fmt, fmtRuntime, istDate } from "./format";
+import { hexToRgb, timelineColor } from "./timelineColors";
 import { OPTIMAL_MIN_PCT, OVERLOAD_PCT, kwToHp, mechanicalOutput } from "./motor";
 import { hasEnergyMetrics, periodOf } from "./machine";
 
@@ -164,6 +165,73 @@ function drawHorizontalChartCard(doc, { x, y, w, title, subtitle, rows, drawRow 
   return totalH;
 }
 
+function drawTimelineCard(doc, { x, y, w, timeline }) {
+  const machines = timeline?.machines ?? [];
+  const chartH = 56;
+  const legendRows = Math.ceil(machines.length / 3);
+  const totalH = 16 + chartH + 10 + legendRows * 5 + 3;
+  doc
+    .setDrawColor(...LINE)
+    .setLineWidth(0.3)
+    .roundedRect(x, y, w, totalH, 3, 3, "S");
+  doc.setFillColor(...HEAD_BG).roundedRect(x + 0.15, y + 0.15, w - 0.3, 10, 3, 3, "F");
+  doc.rect(x + 0.15, y + 5, w - 0.3, 5.2, "F");
+  doc
+    .setFont("helvetica", "bold")
+    .setFontSize(10.5)
+    .setTextColor(...GREEN);
+  doc.text("Machine Run Timeline", x + 5, y + 6.8);
+  doc
+    .setFont("helvetica", "normal")
+    .setFontSize(8)
+    .setTextColor(...MUTED);
+  doc.text(
+    timeline?.days > 1
+      ? `Share of each hour running, average of ${timeline.days} days`
+      : "Share of each hour running (06:00 to 06:00)",
+    x + w - 5,
+    y + 6.8,
+    { align: "right" },
+  );
+  if (!machines.length) {
+    doc.text("No machine data available for this period.", x + 5, y + 18);
+    return totalH;
+  }
+  const L = x + 14;
+  const cw = w - 14 - 8;
+  const top = y + 15;
+  const px = (i) => L + (i / 23) * cw;
+  const py = (v) => top + chartH - (v / 100) * chartH;
+  doc.setLineWidth(0.15).setDrawColor(...LINE);
+  [0, 25, 50, 75, 100].forEach((v) => {
+    doc.line(L, py(v), L + cw, py(v));
+    doc.setFontSize(7).setTextColor(...MUTED);
+    doc.text(`${v}%`, L - 2, py(v) + 1, { align: "right" });
+  });
+  timeline.hours.forEach((h, i) => {
+    if (i % 3 === 0) doc.text(h, px(i), top + chartH + 4.5, { align: "center" });
+  });
+  machines.forEach((m, idx) => {
+    doc.setDrawColor(...hexToRgb(timelineColor(idx))).setLineWidth(0.6);
+    for (let i = 1; i < 24; i++) {
+      doc.line(px(i - 1), py(m.runPct[i - 1]), px(i), py(m.runPct[i]));
+    }
+  });
+  const colW = (w - 10) / 3;
+  machines.forEach((m, idx) => {
+    const lx = x + 5 + (idx % 3) * colW;
+    const ly = top + chartH + 10 + Math.floor(idx / 3) * 5;
+    doc.setFillColor(...hexToRgb(timelineColor(idx))).rect(lx, ly - 2.4, 4, 2.4, "F");
+    doc.setFontSize(7.5).setTextColor(...INK);
+    doc.text(
+      m.machineName.length > 22 ? `${m.machineName.slice(0, 21)}…` : m.machineName,
+      lx + 6,
+      ly,
+    );
+  });
+  return totalH;
+}
+
 function drawAnalyticsSection(doc, analytics, { M, tw, header, startY }) {
   const machines = analytics?.machines ?? [];
   if (!machines.length) return startY;
@@ -190,6 +258,14 @@ function drawAnalyticsSection(doc, analytics, { M, tw, header, startY }) {
     .setTextColor(...INK);
   doc.text("Pictorial Plant & Motor Analytics", M, y + 2);
   y += 8;
+
+  // 0. Machine Run Timeline
+  if (analytics.runTimeline) {
+    const th =
+      16 + 56 + 10 + Math.ceil(analytics.runTimeline.machines.length / 3) * 5 + 3;
+    ensureSpace(th + 6);
+    y += drawTimelineCard(doc, { x: M, y, w: tw, timeline: analytics.runTimeline }) + 6;
+  }
 
   // 1. High Energy Consuming Motors
   const rankedEnergy = machines.slice().sort((a, b) => b.kwh - a.kwh);

@@ -158,6 +158,33 @@ def owner_report_rows(user, start, end, machines=None):
     return rows
 
 
+def _run_timeline(machines, hourly_by_machine, start, end, now):
+    """Share of each production hour (06:00 to 06:00) a machine was running, per machine.
+    Today and yesterday are that one day; longer ranges are the average over the days so far.
+    Plotting every machine on one axis shows whether they start up in sequence."""
+    first = shift_date(start)
+    last = min(shift_date(end - timedelta(seconds=1)), shift_date(now))
+    days = max(1, (last - first).days + 1)
+    start_hour = settings.DAY_START_HOUR
+    rows = []
+    for m in machines:
+        secs = [0.0] * 24
+        for r in hourly_by_machine[m.pk]:
+            secs[(timezone.localtime(r.hour).hour - start_hour) % 24] += r.run_seconds
+        rows.append(
+            {
+                "machineId": m.pk,
+                "machineName": m.name,
+                "runPct": [round(min(100.0, s / (3600 * days) * 100), 1) for s in secs],
+            }
+        )
+    return {
+        "days": days,
+        "hours": [f"{(start_hour + i) % 24:02d}:00" for i in range(24)],
+        "machines": rows,
+    }
+
+
 def reports_analytics(user, plant=None, range_id="today", machine_id=None, now=None):
     now = now or timezone.now()
     start, end, mode = _range_bounds(range_id, now)
@@ -401,6 +428,7 @@ def reports_analytics(user, plant=None, range_id="today", machine_id=None, now=N
 
     return {
         "range": range_id,
+        "runTimeline": _run_timeline(machines, hourly_by_machine, start, end, now),
         "plant": plant or (machines[0].gateway.plant.name if machines else None),
         "startMs": to_ms(start),
         "endMs": to_ms(end),

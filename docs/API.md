@@ -286,7 +286,8 @@ plants and alerts of gateways connected to them, and rename a machine or change 
 idle runtime, repeated alert occurrences by alert type, motor load overview, energy consumption
 ranking, and selected-machine load-band insight & kVA demand series. Each machine row carries
 `switchOns` / `switchOffs`: how many times it was switched ON / OFF in the range (counted from
-when the feature was deployed; earlier days show 0). Repeated-problem history
+when the feature was deployed; earlier days show 0).
+`runTimeline` has `hours` (24 labels from 06:00), `days`, and per machine `runPct`: the share of each production hour the machine ran (average over `days` for the 7-day and month ranges). Repeated-problem history
 starts accumulating after the alert-event migration is applied; older alert occurrences are not
 backfilled.
 `usage`: `consumedKwh` is all metered energy over the last 7 / 30 IST days (today included);

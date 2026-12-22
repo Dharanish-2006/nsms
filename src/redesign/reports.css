@@ -2226,3 +2226,12 @@
     gap: 10px;
   }
 }
+
+.rm-reports .chart-card-wide {
+  grid-column: 1 / -1;
+}
+.rm-reports .chart-note {
+  margin: 0 0 6px;
+  font-size: 12px;
+  color: #647168;
+}
