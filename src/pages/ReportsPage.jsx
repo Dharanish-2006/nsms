@@ -323,11 +323,8 @@ export default function ReportsPage() {
         <>
           <div className="section-title">
             <div>
-              <h2>{rangeLabel} · Plant pictorial insights</h2>
-              <p>
-                Energy ranking, load balance, idle runtime, and power factor issues across{" "}
-                {plant}
-              </p>
+              <h2>{rangeLabel} · Overall performance</h2>
+              <p>All machines in {plant}</p>
             </div>
             <span className="subline">{subline}</span>
           </div>
@@ -344,6 +341,17 @@ export default function ReportsPage() {
               </article>
             ))}
           </section>
+
+          <div className="section-title">
+            <div>
+              <h2>{rangeLabel} · Plant pictorial insights</h2>
+              <p>
+                Energy ranking, load balance, idle runtime, and power factor issues across{" "}
+                {plant}
+              </p>
+            </div>
+            <span className="subline">{subline}</span>
+          </div>
 
           <section className="analytics-grid" aria-label="Plant-wide pictorial reports">
             <article className="chart-card chart-card-wide">
