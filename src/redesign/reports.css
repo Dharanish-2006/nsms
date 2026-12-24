@@ -2315,7 +2315,7 @@
   color: #647168;
 }
 
-.rm-reports .mtl-pick select {
+.rm-reports .mtl-pick input {
   min-height: 34px;
   padding: 0 8px;
   border: 1px solid var(--line);

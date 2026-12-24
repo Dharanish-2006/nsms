@@ -111,14 +111,17 @@ export default function MachineTimeline({ plant, range, machines, onData }) {
         </p>
         {days.length > 1 && (
           <label className="mtl-pick">
-            <span>Day</span>
-            <select value={day} onChange={(e) => setPick(e.target.value)}>
-              {days.map((d) => (
-                <option key={d} value={d}>
-                  {dayLabel(d, now, startHour)} ({d.slice(8)}/{d.slice(5, 7)})
-                </option>
-              ))}
-            </select>
+            <span>Date</span>
+            <input
+              type="date"
+              value={day}
+              min={days[days.length - 1]}
+              max={days[0]}
+              onChange={(e) => {
+                const v = e.target.value;
+                if (days.includes(v)) setPick(v);
+              }}
+            />
           </label>
         )}
       </div>

@@ -436,6 +436,7 @@ html {
   min-height: 240px;
   color: #46534b;
 }
+.rm .page-loader .loader-logo,
 .loader-logo {
   width: 140px;
   max-width: 50vw;
@@ -458,12 +459,14 @@ html {
     min-height: 180px;
     padding: 0 16px;
   }
+  .rm .page-loader .loader-logo,
   .loader-logo {
     width: 96px;
     max-width: 35vw;
   }
 }
 @media (prefers-reduced-motion: reduce) {
+  .rm .page-loader .loader-logo,
   .loader-logo {
     animation: none;
   }
