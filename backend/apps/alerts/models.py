@@ -23,16 +23,6 @@ class Threshold(models.Model):
         return f"{self.param} {self.machine_id or 'all'}"
 
 
-class PhoneNumber(models.Model):
-    owner = models.ForeignKey(settings.AUTH_USER_MODEL, null=True, on_delete=models.CASCADE, related_name="phone_numbers")
-    digits = models.CharField(max_length=10)
-    label = models.CharField(max_length=60, blank=True)
-
-    class Meta:
-        constraints = [models.UniqueConstraint(fields=["owner", "digits"], name="unique_phone_per_owner")]
-
-    def __str__(self):
-        return f"{self.label or 'Contact'} {self.digits}"
 
 
 class Alert(models.Model):

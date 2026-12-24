@@ -4,7 +4,7 @@ from apps.common.errors import ApiError
 from apps.common.timeutil import to_ms
 from apps.plants.access import accessible_machines
 
-from .models import NotificationSettings, PhoneNumber, Threshold
+from .models import NotificationSettings, Threshold
 
 # Allowed (min, max) for each alert type's limit, with the wording used in the error.
 LIMIT_RANGES = {
@@ -43,10 +43,6 @@ def threshold_json(t):
     }
 
 
-def phone_json(p):
-    return {"id": str(p.pk), "digits": p.digits, "label": p.label}
-
-
 class ThresholdSerializer(serializers.Serializer):
     param = serializers.ChoiceField(Threshold.Param.values)
     machineId = serializers.CharField(max_length=64, default="all")
@@ -75,20 +71,6 @@ class ThresholdSerializer(serializers.Serializer):
             raise ApiError(
                 "A threshold for that parameter and machine already exists.", 409, "duplicate"
             )
-
-
-class PhoneSerializer(serializers.Serializer):
-    digits = serializers.RegexField(
-        r"^\d{10}$", error_messages={"invalid": "Enter exactly 10 digits, without the country code."}
-    )
-    label = serializers.CharField(max_length=60, required=False, allow_blank=True, default="")
-
-    def check_unique(self, digits, exclude_pk=None):
-        qs = PhoneNumber.objects.filter(owner=self.context["user"], digits=digits)
-        if exclude_pk:
-            qs = qs.exclude(pk=exclude_pk)
-        if qs.exists():
-            raise ApiError("That number is already in the list.", 409, "duplicate")
 
 
 def notifications_json(n):

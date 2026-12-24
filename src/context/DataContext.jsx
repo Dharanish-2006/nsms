@@ -34,7 +34,6 @@ export function DataProvider({ children }) {
   const [plants, setPlants] = useState([]);
   const [plant, setPlantState] = useState(readPlant);
   const [thresholds, setThresholds] = useState([]);
-  const [phones, setPhones] = useState([]);
   const [live, setLive] = useState({ machines: [], alerts: [], serverTime: 0 });
   const [staticReady, setStaticReady] = useState(false);
   const [status, setStatus] = useState("loading");
@@ -45,12 +44,11 @@ export function DataProvider({ children }) {
 
   useEffect(() => {
     let cancelled = false;
-    Promise.all([api.plants.list(), api.thresholds.list(), api.phones.list()])
-      .then(([p, t, ph]) => {
+    Promise.all([api.plants.list(), api.thresholds.list()])
+      .then(([p, t]) => {
         if (cancelled) return;
         setPlants(p);
         setThresholds(t);
-        setPhones(ph);
         setPlantState((cur) => (p.includes(cur) ? cur : (p[0] ?? "")));
         setStaticReady(true);
       })
@@ -179,14 +177,6 @@ export function DataProvider({ children }) {
     },
     [refresh],
   );
-  const savePhone = useCallback(async (p) => {
-    await api.phones.save(p);
-    setPhones(await api.phones.list());
-  }, []);
-  const removePhone = useCallback(async (id) => {
-    await api.phones.remove(id);
-    setPhones(await api.phones.list());
-  }, []);
 
   const alerts = useMemo(() => sortAlerts(live.alerts), [live.alerts]);
   const activeAlertCount = useMemo(
@@ -213,9 +203,6 @@ export function DataProvider({ children }) {
       removeThreshold,
       saveMotorRating,
       saveMachineName,
-      phones,
-      savePhone,
-      removePhone,
     }),
     [
       plants,
@@ -234,9 +221,6 @@ export function DataProvider({ children }) {
       removeThreshold,
       saveMotorRating,
       saveMachineName,
-      phones,
-      savePhone,
-      removePhone,
     ],
   );
   return <Ctx.Provider value={value}>{children}</Ctx.Provider>;

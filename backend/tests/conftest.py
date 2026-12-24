@@ -7,7 +7,6 @@ from rest_framework.test import APIClient
 from apps.accounts.models import AuthToken, User
 from apps.alerts.models import Threshold
 from apps.common import push as push_service
-from apps.common import sms
 from apps.plants.models import ConnectionPeriod, Gateway, GatewayAssignment, Machine, Plant
 
 
@@ -22,7 +21,6 @@ def _clean(settings):
     settings.OFF_CONFIRM_SEC = 0
     settings.STANDARD_MIN_RUN_SEC = 0
     cache.clear()
-    sms.outbox.clear()
     push_service.outbox.clear()
     yield
 
@@ -147,3 +145,13 @@ def no_default_thresholds(request, monkeypatch):
     if request.module.__name__.endswith("test_default_alerts"):
         return
     monkeypatch.setattr("apps.alerts.defaults.DEFAULT_LIMITS", ())
+
+
+def subscribe(owner):
+    """Give an owner one phone that can receive alert notifications."""
+    from apps.alerts.models import PushDevice
+
+    return PushDevice.objects.create(
+        owner=owner, kind="webpush", endpoint="https://fcm.googleapis.com/fcm/send/test",
+        p256dh="BPkey", auth="authkey",
+    )  # fmt: skip

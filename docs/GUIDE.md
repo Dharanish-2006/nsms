@@ -7,10 +7,10 @@ gateway, and how to go to production. Deeper reference: [`../backend/README.md`]
 
 ## 1. Who uses what
 
-| Role                     | Who                                 | Where                   | Can do                                                                                                                                |
-| ------------------------ | ----------------------------------- | ----------------------- | ------------------------------------------------------------------------------------------------------------------------------------- |
-| **Plant owner** (`user`) | The mill owner, your customer       | `/` (dashboard)         | See live data, reports, alerts of the gateways connected to them. Set alert limits, SMS numbers, report emails, machine names and HP. |
-| **Admin**                | You, owner of the Smart Mill system | `/admin` (Admin Portal) | Approve owners, assign gateways, connect or disconnect them, read the audit log. **Cannot see any machine data.**                     |
+| Role                     | Who                                 | Where                   | Can do                                                                                                                   |
+| ------------------------ | ----------------------------------- | ----------------------- | ------------------------------------------------------------------------------------------------------------------------ |
+| **Plant owner** (`user`) | The mill owner, your customer       | `/` (dashboard)         | See live data, reports, alerts of the gateways connected to them. Set alert limits, report emails, machine names and HP. |
+| **Admin**                | You, owner of the Smart Mill system | `/admin` (Admin Portal) | Approve owners, assign gateways, connect or disconnect them, read the audit log. **Cannot see any machine data.**        |
 
 An admin who signs in is sent to `/admin`; an owner who opens `/admin` is sent back to `/`.
 
@@ -83,7 +83,6 @@ Copy `.env.example`. The settings that matter:
 | `REDIS_URL`                                                        | Empty = in-memory (one process only). Needed as soon as you run more than one process.              |
 | `CORS_ALLOWED_ORIGINS`                                             | Only if the dashboard is on another origin than the API.                                            |
 | `EMAIL_*`, `DEFAULT_FROM_EMAIL`                                    | SMTP for OTP codes and report emails. Console backend just prints.                                  |
-| `SMS_BACKEND`                                                      | `console` (log) or `sns` (AWS SNS). India needs DLT registration for real SMS.                      |
 | `GATEWAY_PROVISION_KEY`                                            | Shared key gateways use to register themselves. Empty = off.                                        |
 | `ENQUIRY_NOTIFY_EMAIL`                                             | Who is emailed for each Contact-form enquiry (comma separated). Empty = saved only, nobody emailed. |
 | `IOT_RULE_SECRET`                                                  | Shared secret for the AWS IoT Rule. Empty = off.                                                    |
@@ -152,7 +151,7 @@ due automatic reports. To send reports by hand: `python manage.py send_auto_repo
 2. After the admin connects a gateway and names its machines, the dashboard shows them. Names and types are
    set by the admin only. You can set each motor's **HP** with **Edit** on the machine page
    (confirmation required).
-3. **Settings**: alert limit for power factor, SMS numbers, and **automatic report** (email a CSV daily,
+3. **Settings**: alert limit for power factor and **automatic report** (email a CSV daily,
    weekly or monthly). Turning it on or changing the frequency means the first report is for the next period.
 4. **Reports** and each machine page show usage for the periods you were connected.
 
@@ -204,7 +203,7 @@ Test without hardware: `python manage.py simulate_gateway --key gw_...`.
 - **Frontend**: `pnpm build`, serve `dist/` from S3 + CloudFront or nginx, and route `/api/` (REST and
   WebSocket) to the backend (`deploy/nginx.conf` has an example). Build with `VITE_USE_MOCK=false`.
 - **Before launch**: change or remove the `seed_demo` passwords, rotate any credential that was ever
-  committed, and register for SMS (DLT in India).
+  committed.
 
 ## 8. Troubleshooting
 

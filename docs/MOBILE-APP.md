@@ -74,8 +74,8 @@ Until then, iPhone users can install the PWA from Safari.
 ## 3. Push notifications (alerts when the app is closed)
 
 When an alert is raised, the server sends a notification to every phone or browser the owner turned
-notifications on for (Settings > Phone notifications > Turn on for this phone). It uses the same rule as
-SMS: one notification per alert, not one per reading, and nothing if alerts are switched off. Logging out
+notifications on for (Settings > Phone notifications > Turn on for this phone). It sends
+one notification per alert, not one per reading, and nothing if alerts are switched off. Logging out
 turns notifications off for that phone.
 
 - **Browsers and the installed PWA** use Web Push. It is free and needs only two keys.

@@ -1,16 +1,11 @@
 from django.contrib import admin
 
-from .models import Alert, AlertEvent, PhoneNumber, Threshold
+from .models import Alert, AlertEvent, Threshold
 
 
 @admin.register(Threshold)
 class ThresholdAdmin(admin.ModelAdmin):
     list_display = ["owner", "param", "machine", "limit"]
-
-
-@admin.register(PhoneNumber)
-class PhoneNumberAdmin(admin.ModelAdmin):
-    list_display = ["owner", "label", "digits"]
 
 
 @admin.register(Alert)

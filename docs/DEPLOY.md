@@ -122,8 +122,6 @@ Also turn on automatic snapshots of the server disk.
 - **More than one app server**: needs the managed Redis (live updates and rate limits are shared through it),
   an ALB with a long idle timeout (3600 s) for WebSockets, and **one** worker and **one** bridge only.
 - **Email**: move from Gmail to Amazon SES SMTP when you have real customers.
-- **SMS**: set `SMS_BACKEND=sns`, give the instance's IAM role `sns:Publish`, and register your sender ID and
-  templates under DLT (required in India).
 
 ## 10. Security checklist before real customers
 

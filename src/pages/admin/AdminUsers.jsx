@@ -26,15 +26,7 @@ export default function AdminUsers() {
       <br />
       <small>@{u.username}</small>
     </>,
-    <>
-      {u.email}
-      {u.mobile && (
-        <>
-          <br />
-          <small>{u.mobile}</small>
-        </>
-      )}
-    </>,
+    <>{u.email}</>,
     when(u.registeredAt),
     <Pill
       key="s"

@@ -27,7 +27,6 @@ class User(AbstractUser):
 
     email = models.EmailField(unique=True)
     full_name = models.CharField(max_length=150, blank=True)
-    mobile = models.CharField(max_length=10, blank=True)
     role = models.CharField(max_length=10, choices=Role.choices, default=Role.USER)
     requested_role = models.CharField(max_length=10, choices=Role.choices, default=Role.USER)
     status = models.CharField(max_length=10, choices=Status.choices, default=Status.PENDING)

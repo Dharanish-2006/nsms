@@ -23,17 +23,17 @@ with fake data is in `scripts/dev-api.mjs` (`pnpm dev:api`).
 
 ## Auth
 
-| Method | Path                    | Body                                                                              | Response                                                                                                                                                                                                       |
-| ------ | ----------------------- | --------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| POST   | `/auth/login`           | `{ username, password }`                                                          | `{ token, user }`. 401 wrong credentials; 403 with `code: "pending_approval"` if not yet approved                                                                                                              |
-| POST   | `/auth/otp/send`        | `{ channel: "email" \| "phone", target }`                                         | 204. Generate a 6-digit code server-side, expire it in ~5 min, send it out of band. Rate-limit per target and IP                                                                                               |
-| POST   | `/auth/otp/verify`      | `{ channel, target, code }`                                                       | `{ token }` (short-lived, single-use proof). 400 wrong/expired code; 429 after 5 wrong tries                                                                                                                   |
-| POST   | `/auth/register`        | `{ fullName, username, email, emailToken, mobile?, phoneToken?, password, role }` | 201. `emailToken` is required and must match `email`; `mobile` is optional but if sent needs a matching `phoneToken`. Starts as `pending`. 409 if username is taken. Treat `role: "admin"` as a _request_ only |
-| GET    | `/auth/me`              |                                                                                   | `user`                                                                                                                                                                                                         |
-| POST   | `/auth/logout`          |                                                                                   | 204                                                                                                                                                                                                            |
-| POST   | `/auth/change-password` | `{ currentPassword, newPassword }`                                                | 204. 400 if current password is wrong                                                                                                                                                                          |
+| Method | Path                    | Body                                                        | Response                                                                                                                                       |
+| ------ | ----------------------- | ----------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------- |
+| POST   | `/auth/login`           | `{ username, password }`                                    | `{ token, user }`. 401 wrong credentials; 403 with `code: "pending_approval"` if not yet approved                                              |
+| POST   | `/auth/otp/send`        | `{ channel: "email", target }`                              | 204. Generate a 6-digit code server-side, expire it in ~5 min, send it out of band. Rate-limit per target and IP                               |
+| POST   | `/auth/otp/verify`      | `{ channel, target, code }`                                 | `{ token }` (short-lived, single-use proof). 400 wrong/expired code; 429 after 5 wrong tries                                                   |
+| POST   | `/auth/register`        | `{ fullName, username, email, emailToken, password, role }` | 201. `emailToken` is required and must match `email`. Starts as `pending`. 409 if username is taken. Treat `role: "admin"` as a _request_ only |
+| GET    | `/auth/me`              |                                                             | `user`                                                                                                                                         |
+| POST   | `/auth/logout`          |                                                             | 204                                                                                                                                            |
+| POST   | `/auth/change-password` | `{ currentPassword, newPassword }`                          | 204. 400 if current password is wrong                                                                                                          |
 
-`user`: `{ id, username, fullName, email, mobile, role: "admin" | "user", status: "active" | "pending" }`
+`user`: `{ id, username, fullName, email, role: "admin" | "user", status: "active" | "pending" }`
 
 Rate-limit login and registration on the server.
 
@@ -151,15 +151,14 @@ load over the period (energy / hours run, as a share of its rating), not full lo
 the middle efficiency (85 %) is used to work out that load.
 
 Alerts are evaluated **by the backend** on every reading (so they fire even when nobody has the
-page open, and so SMS can be sent to the phone numbers below; SMS stays available but is not
-in use). An alert recovers on its own when the reading is back inside its limit. Alerts are only
+page open, and so owners get a push notification). An alert recovers on its own when the reading is back inside its limit. Alerts are only
 re-checked when data arrives, so if a gateway goes offline an active alert stays active with its
 last reading. The UI shows such an alert as "No data since HH:MM" (machine `updatedAt` older than
 2 minutes) and the normal re-check happens as soon as data returns.
 
-## Thresholds and phone numbers
+## Thresholds
 
-Per owner: each plant owner manages their own thresholds and SMS numbers and sees only theirs.
+Per owner: each plant owner manages their own thresholds and sees only theirs.
 
 | Method | Path              | Body                   | Response        |
 | ------ | ----------------- | ---------------------- | --------------- |
@@ -167,10 +166,6 @@ Per owner: each plant owner manages their own thresholds and SMS numbers and see
 | POST   | `/thresholds`     | threshold without `id` | 201 `threshold` |
 | PUT    | `/thresholds/:id` | threshold              | 200             |
 | DELETE | `/thresholds/:id` |                        | 204             |
-| GET    | `/phones`         |                        | `[phone]`       |
-| POST   | `/phones`         | phone without `id`     | 201 `phone`     |
-| PUT    | `/phones/:id`     | phone                  | 200             |
-| DELETE | `/phones/:id`     |                        | 204             |
 
 `threshold`: `{ id, param, machineId: "all" | "<machine id>", limit: number }`. One limit per
 alert type. A threshold for one machine overrides the "all machines" one for that machine.
@@ -253,9 +248,6 @@ by adding a number when the name is taken. `POST /plants/rename` `{ name, newNam
 409 name already used (case-insensitive), 404 plant not visible to the caller. If the plant is
 shared with a gateway that belongs to someone else, the caller's gateways move to a new plant
 with `newName` and the shared plant keeps its name; otherwise the plant is renamed in place.
-
-`phone`: `{ id, digits: "9000000001", label }`. `digits` is exactly 10 digits
-(Indian mobile, no country code). Reject duplicates with 409.
 
 ## Backend additions (Django, `backend/`)
 

@@ -34,7 +34,6 @@ def user_row(u):
         "username": u.username,
         "fullName": u.full_name,
         "email": u.email,
-        "mobile": u.mobile,
         "status": u.status,
         "registeredAt": to_ms(u.date_joined),
         "decidedAt": to_ms(u.decided_at),

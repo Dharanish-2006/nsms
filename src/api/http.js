@@ -143,15 +143,6 @@ export const httpApi = {
     remove: (id) => request(`/thresholds/${enc(id)}`, { method: "DELETE" }),
   },
 
-  phones: {
-    list: () => request("/phones"),
-    save: (p) =>
-      p.id
-        ? request(`/phones/${enc(p.id)}`, { method: "PUT", body: p })
-        : request("/phones", { method: "POST", body: p }),
-    remove: (id) => request(`/phones/${enc(id)}`, { method: "DELETE" }),
-  },
-
   push: {
     config: () => request("/push/config"),
     subscribe: (body) => request("/push/subscribe", { method: "POST", body }),

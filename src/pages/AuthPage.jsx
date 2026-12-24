@@ -53,7 +53,7 @@ function LoginForm() {
         value={username}
         onChange={setUsername}
         autoComplete="username"
-        placeholder={"email or phone number"}
+        placeholder={"your username"}
       />
       <Field
         label="Password"
@@ -79,7 +79,6 @@ function LoginForm() {
 }
 function fieldFor(message) {
   if (/password/i.test(message)) return "password";
-  if (/mobile|phone/i.test(message)) return "mobile";
   if (/email/i.test(message)) return "email";
   return "username";
 }
@@ -90,29 +89,20 @@ function RegisterForm() {
     fullName: "",
     username: "",
     email: "",
-    mobile: "",
     password: "",
     confirm: "",
   });
   const [errors, setErrors] = useState({});
   const [done, setDone] = useState(false);
   const [busy, setBusy] = useState(false);
-  const [usePhone, setUsePhone] = useState(false);
   const [emailToken, setEmailToken] = useState(null);
-  const [phoneToken, setPhoneToken] = useState(null);
-  const mobileDigits = f.mobile.replace(/\s|-/g, "").replace(/^\+?91/, "");
   const set = (k) => (v) => setF((p) => ({ ...p, [k]: v }));
   const submit = async (e) => {
     e.preventDefault();
-    const mobile = usePhone ? mobileDigits : "";
     const er = {};
     if (f.username.trim().length < 3) er.username = "At least 3 characters";
     if (!/^\S+@\S+\.\S+$/.test(f.email)) er.email = "Enter a valid email";
     if (!emailToken) er.email ||= "Verify your email with the OTP";
-    if (usePhone) {
-      if (!/^\d{10}$/.test(mobile)) er.mobile = "Enter a valid 10-digit number";
-      else if (!phoneToken) er.mobile = "Verify your phone with the OTP";
-    }
     if (f.password.length < 8) er.password = "Use at least 8 characters";
     if (f.confirm !== f.password) er.confirm = "Passwords do not match";
     setErrors(er);
@@ -122,10 +112,8 @@ function RegisterForm() {
     const err = await register({
       ...rest,
       fullName: f.username.trim(),
-      mobile,
       role: "user",
       emailToken,
-      ...(usePhone ? { phoneToken } : {}),
     });
     setBusy(false);
     if (err) return setErrors({ [fieldFor(err)]: err, form: err });
@@ -172,35 +160,6 @@ function RegisterForm() {
         error={errors.email}
         autoComplete="email"
       />
-      <label className="toggle-row">
-        <span>Add a phone number (optional)</span>
-        <input
-          type="checkbox"
-          role="switch"
-          checked={usePhone}
-          onChange={(e) => {
-            setUsePhone(e.target.checked);
-            if (!e.target.checked) setPhoneToken(null);
-          }}
-        />
-        <i aria-hidden="true" />
-      </label>
-      {usePhone && (
-        <OtpVerify
-          channel="phone"
-          label="Mobile number"
-          icon={icons.fieldPhone}
-          value={f.mobile}
-          onChange={set("mobile")}
-          target={mobileDigits}
-          valid={/^\d{10}$/.test(mobileDigits)}
-          verified={Boolean(phoneToken)}
-          onVerified={setPhoneToken}
-          error={errors.mobile}
-          autoComplete="tel"
-          inputMode="tel"
-        />
-      )}
       <Field
         label="Password"
         type="password"

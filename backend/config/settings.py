@@ -189,8 +189,6 @@ RAZORPAY_PLAN_ID_RR5 = os.environ.get("RAZORPAY_PLAN_ID_RR5", "")
 RAZORPAY_PLAN_ID_BR10 = os.environ.get("RAZORPAY_PLAN_ID_BR10", "")
 DEFAULT_FROM_EMAIL = os.environ.get("DEFAULT_FROM_EMAIL", "Rice Mill Monitor <no-reply@example.com>")
 
-SMS_BACKEND = os.environ.get("SMS_BACKEND", "console")
-AWS_REGION = os.environ.get("AWS_REGION", "ap-south-1")
 
 STALE_AFTER_SEC = env_int("STALE_AFTER_SEC", 120)
 MAX_SAMPLE_GAP_SEC = env_int("MAX_SAMPLE_GAP_SEC", 300)
@@ -224,8 +222,8 @@ RAW_RETENTION_DAYS = env_int("RAW_RETENTION_DAYS", 7)
 MAX_CLOCK_SKEW_SEC = env_int("MAX_CLOCK_SKEW_SEC", 300)
 INGEST_MAX_READINGS = env_int("INGEST_MAX_READINGS", 500)
 
-ALERT_SMS_COOLDOWN_MIN = env_int("ALERT_SMS_COOLDOWN_MIN", 30)
-ALERT_SMS_ASYNC = True
+ALERT_COOLDOWN_MIN = env_int("ALERT_COOLDOWN_MIN", 30)
+ALERT_PUSH_ASYNC = True
 
 # Phone notifications for alerts. "webpush" (browser/PWA), "fcm" (Android app) or both are used
 # when their keys are set; "locmem" keeps messages in memory for tests; "off" disables them.

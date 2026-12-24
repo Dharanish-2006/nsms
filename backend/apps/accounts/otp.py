@@ -1,5 +1,4 @@
 import logging
-import re
 import secrets
 from datetime import timedelta
 
@@ -11,7 +10,6 @@ from django.utils import timezone
 from django.utils.crypto import constant_time_compare, salted_hmac
 
 from apps.common.errors import ApiError
-from apps.common.sms import send_sms
 
 from .models import OtpChallenge, OtpProof, hash_secret
 
@@ -33,16 +31,7 @@ def normalise_target(channel, target):
         except DjangoValidationError:
             raise ApiError("Enter a valid email address.", 422, "validation") from None
         return target
-    if channel == "phone":
-        digits = re.sub(r"\D", "", target)
-        if len(digits) == 12 and digits.startswith("91"):
-            digits = digits[2:]
-        elif len(digits) == 11 and digits.startswith("0"):
-            digits = digits[1:]
-        if not re.fullmatch(r"[6-9]\d{9}", digits):
-            raise ApiError("Enter a valid 10-digit mobile number.", 422, "validation")
-        return digits
-    raise ApiError("Channel must be email or phone.", 422, "validation")
+    raise ApiError("Channel must be email.", 422, "validation")
 
 
 def _code_hash(channel, target, code):
@@ -70,10 +59,7 @@ def send_code(channel, target):
     )
     message = f"Your Rice Mill Monitor verification code is {code}. It expires in 5 minutes."
     try:
-        if channel == "email":
-            send_mail("Your verification code", message, None, [target])
-        else:
-            send_sms(target, message)
+        send_mail("Your verification code", message, None, [target])
     except Exception:  # noqa: BLE001
         logger.exception("Could not deliver verification code")
         raise ApiError(

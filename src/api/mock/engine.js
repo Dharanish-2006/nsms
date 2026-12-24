@@ -8,7 +8,6 @@ import { createInitial, MACHINES, PLANTS, tick } from "./sim";
 import { load, save } from "./storage";
 
 const TH_KEY = "rmm.mock.thresholds";
-const PH_KEY = "rmm.mock.phones";
 const DETAILS_KEY = "rmm.mock.details";
 const RATING_KEY = "rmm.mock.ratings";
 
@@ -19,11 +18,6 @@ const DEFAULT_THRESHOLDS = [
   { id: "t4", param: "motorOverload", machineId: "all", limit: 90 },
   { id: "t5", param: "noPaddyRunning", machineId: "all", limit: 30 },
 ];
-const DEFAULT_PHONES = [
-  { id: "p1", digits: "9000000001", label: "Primary contact" },
-  { id: "p2", digits: "9000000002", label: "Maintenance" },
-];
-
 let machines = null;
 let lastTick = 0;
 let alertMap = new Map();
@@ -48,8 +42,6 @@ export function renamePlant(name, newName) {
 export const getThresholds = () =>
   load(TH_KEY, DEFAULT_THRESHOLDS).filter((t) => t.param in PARAMS);
 export const setThresholds = (list) => save(TH_KEY, list);
-export const getPhones = () => load(PH_KEY, DEFAULT_PHONES);
-export const setPhones = (list) => save(PH_KEY, list);
 
 function mockPeriodStats(m, scale, stdFactor = 1) {
   const isMotor = m.def.type !== "sortex";

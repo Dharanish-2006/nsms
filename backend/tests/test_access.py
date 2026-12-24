@@ -4,7 +4,7 @@ from django.utils import timezone
 from apps.alerts.models import Threshold
 from apps.plants.models import Gateway, Machine, Plant
 
-from .conftest import client_for, connect, push
+from .conftest import client_for, connect, push, subscribe
 
 pytestmark = pytest.mark.django_db
 
@@ -53,7 +53,7 @@ def test_admin_has_no_access_to_monitoring_data(admin_client, anon, gateway, mac
     connect(operator, gateway)
     push(anon, gateway, [{"meterId": "1", "kw": 20}])
     for path in ("/api/machines", "/api/machines/usage?range=week", "/api/machines/sheller-1/trend",
-                 "/api/alerts", "/api/reports/daily", "/api/thresholds", "/api/phones",
+                 "/api/alerts", "/api/reports/daily", "/api/thresholds",
                  "/api/settings/notifications", "/api/plants"):  # fmt: skip
         assert admin_client.get(path).status_code == 403, path
 
@@ -113,24 +113,8 @@ def test_threshold_validation_and_ownership(owner_client, other_user, machines):
     assert Threshold.objects.count() == 1
 
 
-def test_phone_numbers_are_per_owner(owner_client, other_user):
-    assert owner_client.post("/api/phones", {"digits": "12345"}, format="json").status_code == 422
-    r = owner_client.post("/api/phones", {"digits": "9000000001", "label": "Primary contact"}, format="json")
-    assert r.status_code == 201 and r.json()["digits"] == "9000000001"
-    assert owner_client.post("/api/phones", {"digits": "9000000001"}, format="json").status_code == 409
-    other = owner_client.post("/api/phones", {"digits": "9000000002"}, format="json").json()
-    assert owner_client.put(f"/api/phones/{other['id']}", {"digits": "9000000001", "label": "x"}, format="json").status_code == 409
-    assert owner_client.put(f"/api/phones/{other['id']}", {"digits": "9000000003", "label": "x"}, format="json").status_code == 200
-
-    theirs = client_for(other_user)
-    assert theirs.get("/api/phones").json() == []
-    assert theirs.post("/api/phones", {"digits": "9000000001"}, format="json").status_code == 201
-    assert theirs.delete(f"/api/phones/{other['id']}").status_code == 404
-    assert owner_client.delete(f"/api/phones/{other['id']}").status_code == 204
-
-
-def test_notification_settings_and_alerts_off_means_no_sms(anon, owner_client, operator, gateway, machines, pf_threshold):
-    from apps.common import sms
+def test_notification_settings_and_alerts_off_means_no_notification(anon, owner_client, operator, gateway, machines, pf_threshold):
+    from apps.common import push as push_service
 
     assert owner_client.get("/api/settings/notifications").json() == {
         "alertsEnabled": True, "autoReports": False, "reportFrequency": "day",
@@ -139,10 +123,10 @@ def test_notification_settings_and_alerts_off_means_no_sms(anon, owner_client, o
     assert r.status_code == 200 and r.json()["reportFrequency"] == "week"
     assert owner_client.put("/api/settings/notifications", {"alertsEnabled": True, "autoReports": True, "reportFrequency": "year"}, format="json").status_code == 422
 
-    owner_client.post("/api/phones", {"digits": "9000000001"}, format="json")
+    subscribe(operator)
     push(anon, gateway, [{"meterId": "3", "kw": 15, "pf": 0.7}])
     assert len(owner_client.get("/api/alerts").json()) == 1
-    assert sms.outbox == []
+    assert push_service.outbox == []
 
 
 def test_owner_can_rename_connected_plant(anon, operator, other_user, gateway, second_gateway, machines):

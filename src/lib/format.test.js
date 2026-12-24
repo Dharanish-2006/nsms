@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { fmt, fmtDuration, fmtPhone, istHm, istDayKey } from "./format";
+import { fmt, fmtDuration, istHm, istDayKey } from "./format";
 
 describe("format helpers", () => {
   it("formats numbers with Indian digit grouping", () => {
@@ -10,10 +10,6 @@ describe("format helpers", () => {
   it("formats durations as hours and minutes", () => {
     expect(fmtDuration(3 * 3600 + 25 * 60 + 59)).toBe("3 h 25 min");
     expect(fmtDuration(0)).toBe("0 h 0 min");
-  });
-
-  it("formats a 10-digit Indian mobile number", () => {
-    expect(fmtPhone("9000000001")).toBe("+91 90000 00001");
   });
 
   it("shows times in Indian Standard Time regardless of the viewer's zone", () => {

@@ -70,7 +70,6 @@ export const fmt = (v, d = 2) =>
     minimumFractionDigits: d,
     maximumFractionDigits: d,
   });
-export const fmtPhone = (digits) => `+91 ${digits.slice(0, 5)} ${digits.slice(5)}`;
 export function downloadCsv(filename, rows) {
   const esc = (v) => {
     const s = String(v);

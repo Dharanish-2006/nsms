@@ -10,7 +10,6 @@ def user_json(user):
         "username": user.username,
         "fullName": user.full_name,
         "email": user.email,
-        "mobile": user.mobile,
         "role": user.role,
         "status": user.status,
         "requestedRole": user.requested_role,
@@ -23,7 +22,7 @@ class LoginSerializer(serializers.Serializer):
 
 
 class OtpSendSerializer(serializers.Serializer):
-    channel = serializers.ChoiceField(["email", "phone"])
+    channel = serializers.ChoiceField(["email"])
     target = serializers.CharField(max_length=254)
 
 
@@ -39,8 +38,6 @@ class RegisterSerializer(serializers.Serializer):
     )
     email = serializers.EmailField(max_length=254)
     emailToken = serializers.CharField(max_length=200)
-    mobile = serializers.CharField(max_length=20, required=False, allow_blank=True, allow_null=True)
-    phoneToken = serializers.CharField(max_length=200, required=False, allow_blank=True, allow_null=True)
     password = serializers.CharField(max_length=256, trim_whitespace=False)
     role = serializers.ChoiceField(["admin", "user"], default="user")
 

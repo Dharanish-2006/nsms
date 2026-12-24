@@ -103,7 +103,6 @@ class RegisterView(PublicView):
         s.is_valid(raise_exception=True)
         d = s.validated_data
         email = otp.normalise_target("email", d["email"])
-        mobile = otp.normalise_target("phone", d["mobile"]) if d.get("mobile") else ""
 
         try:
             with transaction.atomic():
@@ -116,17 +115,11 @@ class RegisterView(PublicView):
                 email_proof = otp.proof_for("email", email, d["emailToken"])
                 if email_proof is None:
                     raise ApiError("Verify your email address first.", 400, "otp_required")
-                phone_proof = None
-                if mobile:
-                    phone_proof = otp.proof_for("phone", mobile, d.get("phoneToken"))
-                    if phone_proof is None:
-                        raise ApiError("Verify your mobile number first.", 400, "otp_required")
 
                 user = User(
                     username=d["username"],
                     email=email,
                     full_name=d["fullName"].strip(),
-                    mobile=mobile,
                     role=User.Role.USER,
                     requested_role=d["role"],
                     status=User.Status.PENDING,
@@ -134,8 +127,6 @@ class RegisterView(PublicView):
                 user.set_password(d["password"])
                 user.save()
                 email_proof.delete()
-                if phone_proof:
-                    phone_proof.delete()
         except IntegrityError:
             raise ApiError("That username or email is already taken.", 409, "conflict") from None
         return Response({"ok": True, "status": "pending"}, status=201)
@@ -184,7 +175,7 @@ class ChangePasswordView(APIView):
 
 
 class DeleteAccountView(APIView):
-    """Lets an owner erase their own account. Their settings, alerts, alert history, phone numbers,
+    """Lets an owner erase their own account. Their settings, alerts, alert history,
     notification devices and sign-ins go with it. The gateway and its readings stay with the
     mill's hardware, only no longer linked to anyone. Admin accounts cannot do this."""
 

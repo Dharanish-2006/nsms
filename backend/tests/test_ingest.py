@@ -5,11 +5,11 @@ from django.db.models import Sum
 from django.utils import timezone
 
 from apps.plants.models import Machine
-from apps.alerts.models import Alert, PhoneNumber, Threshold
-from apps.common import sms
+from apps.alerts.models import Alert, Threshold
+from apps.common import push as push_service
 from apps.telemetry.models import HourlyReport, MachineState, Reading
 
-from .conftest import push
+from .conftest import push, subscribe
 
 pytestmark = pytest.mark.django_db
 
@@ -158,8 +158,8 @@ def test_raw_samples_are_thinned_but_state_changes_are_kept(anon, gateway, machi
     assert Reading.objects.filter(machine_id="sheller-1").count() == 3
 
 
-def test_low_power_factor_raises_alert_and_sends_sms(anon, owner_client, operator, gateway, machines, pf_threshold):
-    PhoneNumber.objects.create(owner=operator, digits="9000000001", label="Primary")
+def test_low_power_factor_raises_alert_and_sends_a_notification(anon, owner_client, operator, gateway, machines, pf_threshold):
+    subscribe(operator)
     now = timezone.now()
     push(anon, gateway, [reading("3", now, kw=15, pf=0.79)])
     alerts = owner_client.get("/api/alerts?plant=Plant 1").json()
@@ -167,22 +167,22 @@ def test_low_power_factor_raises_alert_and_sends_sms(anon, owner_client, operato
     a = alerts[0]
     assert (a["machineId"], a["param"], a["status"]) == ("whitener-2", "powerFactor", "active")
     assert a["reading"] == 0.79 and a["limit"] == 0.8 and a["plant"] == "Plant 1" and a["recoveredAt"] is None
-    assert len(sms.outbox) == 1 and sms.outbox[0][0] == "9000000001" and "power factor" in sms.outbox[0][1]
+    assert len(push_service.outbox) == 1 and "power factor" in push_service.outbox[0][2]["body"]
 
     push(anon, gateway, [reading("3", now + timedelta(seconds=5), kw=15, pf=0.78)])
-    assert len(sms.outbox) == 1
+    assert len(push_service.outbox) == 1
 
 
 def test_alert_raises_and_recovers_with_one_priority(anon, owner_client, operator, gateway, machines, pf_threshold):
-    PhoneNumber.objects.create(owner=operator, digits="9000000001")
+    subscribe(operator)
     t = timezone.now() - timedelta(minutes=1)
     push(anon, gateway, [reading("1", t, pf=0.75)])
     a = owner_client.get("/api/alerts").json()[0]
     assert a["status"] == "active" and "severity" not in a
-    assert len(sms.outbox) == 1
+    assert len(push_service.outbox) == 1
 
     push(anon, gateway, [reading("1", t + timedelta(seconds=5), pf=0.6)])
-    assert len(sms.outbox) == 1  # getting worse does not text again
+    assert len(push_service.outbox) == 1  # getting worse does not notify again
 
     push(anon, gateway, [reading("1", t + timedelta(seconds=10), pf=0.95)])
     a = owner_client.get("/api/alerts").json()[0]
@@ -245,12 +245,12 @@ def test_changing_thresholds_reevaluates_immediately(anon, owner_client, gateway
     assert owner_client.get("/api/alerts").json()[0]["status"] == "active"
 
 
-def test_sms_cooldown_suppresses_flapping(anon, owner_client, operator, gateway, machines, pf_threshold):
-    PhoneNumber.objects.create(owner=operator, digits="9000000001")
+def test_notification_cooldown_suppresses_flapping(anon, owner_client, operator, gateway, machines, pf_threshold):
+    subscribe(operator)
     t = timezone.now() - timedelta(minutes=2)
     for i, pf in enumerate([0.7, 0.95, 0.7, 0.95, 0.7]):
         push(anon, gateway, [reading("3", t + timedelta(seconds=10 * i), pf=pf)])
-    assert len(sms.outbox) == 1
+    assert len(push_service.outbox) == 1
     assert Alert.objects.get().status == "active"
 
 
@@ -260,12 +260,12 @@ def test_state_row_is_created_per_machine(anon, gateway, machines):
     assert not MachineState.objects.filter(machine_id="whitener-2").exists()
 
 
-def test_hovering_at_a_limit_does_not_text_repeatedly(anon, owner_client, operator, gateway, machines, pf_threshold):
-    PhoneNumber.objects.create(owner=operator, digits="9000000001")
+def test_hovering_at_a_limit_does_not_notify_repeatedly(anon, owner_client, operator, gateway, machines, pf_threshold):
+    subscribe(operator)
     t = timezone.now() - timedelta(minutes=2)
     for i, pf in enumerate([0.78, 0.82, 0.78, 0.82, 0.78]):
         push(anon, gateway, [reading("3", t + timedelta(seconds=10 * i), pf=pf)])
-    assert len(sms.outbox) == 1
+    assert len(push_service.outbox) == 1
 
 
 def test_impossible_values_are_rejected_not_stored(anon, gateway, machines):

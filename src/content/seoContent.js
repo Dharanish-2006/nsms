@@ -27,7 +27,7 @@ export const seoSections = [
     id: "maintenance",
     title: "Equipment monitoring and preventive maintenance",
     text: [
-      "Running hours per motor, abnormal power factor and unusual load patterns raise alerts by SMS and on the dashboard. This supports preventive maintenance planning: service a motor by its real running hours, and catch problems before they become breakdowns.",
+      "Running hours per motor, abnormal power factor and unusual load patterns raise alerts on the dashboard and as phone notifications. This supports preventive maintenance planning: service a motor by its real running hours, and catch problems before they become breakdowns.",
     ],
   },
   {

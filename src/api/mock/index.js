@@ -2,7 +2,6 @@ import { ApiError } from "../client";
 import { istDayKey } from "../../lib/format";
 import { tokenStore } from "../token";
 import {
-  getPhones,
   getThresholds,
   listAlerts,
   listMachines,
@@ -13,7 +12,6 @@ import {
   reportsAnalytics,
   reevaluate,
   setMachineDetails,
-  setPhones,
   setRatedKw,
   setThresholds,
 } from "./engine";
@@ -38,10 +36,7 @@ const otpKey = (channel, target) => `${channel}:${String(target).trim().toLowerC
 const checkTarget = (channel, target) => {
   if (channel === "email" && !/^\S+@\S+\.\S+$/.test(target))
     fail(422, "Enter a valid email.", "validation");
-  if (channel === "phone" && !/^\d{10}$/.test(target))
-    fail(422, "Enter a valid 10-digit number.", "validation");
-  if (channel !== "email" && channel !== "phone")
-    fail(422, "Unknown channel.", "validation");
+  if (channel !== "email") fail(422, "Unknown channel.", "validation");
 };
 const PARAMS = [
   "powerFactor",
@@ -62,7 +57,6 @@ function ensureSeed() {
           username: "admin",
           fullName: "Administrator",
           email: "",
-          mobile: "",
           role: "admin",
           status: "active",
           passHash: await hash("admin123"),
@@ -76,7 +70,6 @@ function ensureSeed() {
             username,
             fullName,
             email: `${username}@example.com`,
-            mobile: "",
             role: "user",
             status,
             registeredAt: Date.now() - 86_400_000,
@@ -206,7 +199,6 @@ export const mockApi = {
         proofs.delete(token);
       };
       needProof("email", input.email, input.emailToken);
-      if (input.mobile) needProof("phone", input.mobile, input.phoneToken);
       const list = users();
       if (
         list.some((u) => u.username.toLowerCase() === input.username.trim().toLowerCase())
@@ -219,7 +211,6 @@ export const mockApi = {
           username: input.username.trim(),
           fullName: input.fullName.trim(),
           email: input.email.trim(),
-          mobile: input.mobile || "",
           role: "user",
           status: "pending",
           registeredAt: Date.now(),
@@ -490,28 +481,6 @@ export const mockApi = {
     async unsubscribe() {},
     async test() {
       return { sent: 0 };
-    },
-  },
-
-  phones: {
-    async list() {
-      await currentUser();
-      return getPhones();
-    },
-    async save(p) {
-      await currentUser();
-      if (!/^\d{10}$/.test(p.digits))
-        fail(422, "Enter a valid 10-digit number.", "validation");
-      const list = getPhones();
-      if (list.some((x) => x.digits === p.digits && x.id !== p.id))
-        fail(409, "That number is already added.", "duplicate");
-      const row = { ...p, id: p.id ?? uid() };
-      setPhones(p.id ? list.map((x) => (x.id === p.id ? row : x)) : [...list, row]);
-      return row;
-    },
-    async remove(id) {
-      await currentUser();
-      setPhones(getPhones().filter((x) => x.id !== id));
     },
   },
 

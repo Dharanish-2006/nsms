@@ -71,7 +71,7 @@ def evaluate_machine(machine, state, now=None):
     if not machine.configured:
         return []
     now = now or timezone.now()
-    cooldown = timedelta(minutes=settings.ALERT_SMS_COOLDOWN_MIN)
+    cooldown = timedelta(minutes=settings.ALERT_COOLDOWN_MIN)
     existing = {a.threshold_id: a for a in Alert.objects.filter(machine=machine)}
     events = []
     live_thresholds = set()

@@ -13,14 +13,12 @@ from apps.plants.access import accessible_machines
 from . import autoreport, engine
 from .dispatch import dispatch, refresh_all_dashboards
 from .defaults import ensure_default_thresholds
-from .models import Alert, NotificationSettings, PhoneNumber, PushDevice, Threshold
+from .models import Alert, NotificationSettings, PushDevice, Threshold
 from .serializers import (
     NotificationsSerializer,
-    PhoneSerializer,
     ThresholdSerializer,
     alert_json,
     notifications_json,
-    phone_json,
     threshold_json,
 )
 
@@ -89,33 +87,6 @@ class ThresholdDetailView(OwnerView):
     def delete(self, request, pk):
         get_object_or_404(Threshold, pk=pk, owner=request.user).delete()
         _after_threshold_change(request.user)
-        return Response(status=204)
-
-
-class PhoneListView(OwnerView):
-    def get(self, request):
-        return Response([phone_json(p) for p in PhoneNumber.objects.filter(owner=request.user).order_by("pk")])
-
-    def post(self, request):
-        s = PhoneSerializer(data=request.data, context=self.get_serializer_context())
-        s.is_valid(raise_exception=True)
-        s.check_unique(s.validated_data["digits"])
-        p = PhoneNumber.objects.create(owner=request.user, **s.validated_data)
-        return Response(phone_json(p), status=201)
-
-
-class PhoneDetailView(OwnerView):
-    def put(self, request, pk):
-        p = get_object_or_404(PhoneNumber, pk=pk, owner=request.user)
-        s = PhoneSerializer(data=request.data, context=self.get_serializer_context())
-        s.is_valid(raise_exception=True)
-        s.check_unique(s.validated_data["digits"], exclude_pk=p.pk)
-        p.digits, p.label = s.validated_data["digits"], s.validated_data["label"]
-        p.save()
-        return Response(phone_json(p))
-
-    def delete(self, request, pk):
-        get_object_or_404(PhoneNumber, pk=pk, owner=request.user).delete()
         return Response(status=204)
 
 

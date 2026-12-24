@@ -97,17 +97,17 @@ Graphics (ready, in `docs/play-assets/`): `icon-512.png` (512×512, 32-bit with 
 
 Step 1: collects data **Yes**. Step 2: encrypted in transit **Yes** (HTTPS, MQTT/TLS); account creation: username + password, with mobile OTP at sign-up; delete-account URL https://ricemillmart.com/delete-account; partial deletion offered **No** (leave delete-data URL empty) unless you add one.
 
-| Category            | Type                                     | Collected | Shared | Optional                               | Purpose                               |
-| ------------------- | ---------------------------------------- | --------- | ------ | -------------------------------------- | ------------------------------------- |
-| Personal info       | Name                                     | Yes       | No     | Required                               | App functionality, account management |
-| Personal info       | Email address                            | Yes       | No     | Required                               | App functionality, account management |
-| Personal info       | User IDs (username)                      | Yes       | No     | Required                               | App functionality, account management |
-| Personal info       | Phone number (OTP and SMS alert numbers) | Yes       | No     | Optional for alert numbers             | App functionality                     |
-| Messages            | Other in-app messages (enquiry form)     | Yes       | No     | Optional                               | App functionality                     |
-| Device or other IDs | Push token                               | Yes       | No     | Optional (user turns notifications on) | App functionality                     |
+| Category            | Type                                           | Collected | Shared | Optional                               | Purpose                               |
+| ------------------- | ---------------------------------------------- | --------- | ------ | -------------------------------------- | ------------------------------------- |
+| Personal info       | Name                                           | Yes       | No     | Required                               | App functionality, account management |
+| Personal info       | Email address                                  | Yes       | No     | Required                               | App functionality, account management |
+| Personal info       | User IDs (username)                            | Yes       | No     | Required                               | App functionality, account management |
+| Personal info       | Phone number (package order and enquiry forms) | Yes       | No     | Optional                               | App functionality                     |
+| Messages            | Other in-app messages (enquiry form)           | Yes       | No     | Optional                               | App functionality                     |
+| Device or other IDs | Push token                                     | Yes       | No     | Optional (user turns notifications on) | App functionality                     |
 
 Not collected: location, financial info, health, photos/video, audio, files, contacts, calendar, web browsing, app performance/crash logs, advertising ID.
-"Shared = No" relies on the service-provider exception (AWS hosting, Google Firebase push, email/SMS provider). Machine readings are the mill's operational data, stored on your servers; they are not personal data of the app user.
+"Shared = No" relies on the service-provider exception (AWS hosting, Google Firebase push, email provider). Machine readings are the mill's operational data, stored on your servers; they are not personal data of the app user.
 Preview must match the privacy page: raw readings ≈7 days, alert history 400 days.
 
 ## 7. Testing and release

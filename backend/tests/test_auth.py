@@ -106,14 +106,6 @@ def test_otp_send_is_rate_limited_per_target(anon):
     assert codes == [204, 204, 204, 429]
 
 
-def test_phone_otp_goes_out_by_sms(anon):
-    from apps.common import sms
-
-    assert anon.post("/api/auth/otp/send", {"channel": "phone", "target": "+91 98765 43210"}, format="json").status_code == 204
-    digits, text = sms.outbox[-1]
-    assert digits == "9876543210" and re.search(r"\d{6}", text)
-
-
 def test_login_wrong_password_and_lockout(anon, operator):
     for _ in range(10):
         r = anon.post("/api/auth/login", {"username": "asha", "password": "nope"}, format="json")

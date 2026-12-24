@@ -5,14 +5,13 @@ from django.conf import settings
 
 from apps.common import push
 from apps.common.realtime import gateway_group, group_send
-from apps.common.sms import send_sms
 
-from .models import NotificationSettings, PhoneNumber
+from .models import NotificationSettings
 from .serializers import alert_json
 
 logger = logging.getLogger(__name__)
 
-_sms_pool = ThreadPoolExecutor(max_workers=2, thread_name_prefix="alert-sms")
+_push_pool = ThreadPoolExecutor(max_workers=2, thread_name_prefix="alert-push")
 
 
 _WORDING = {
@@ -42,23 +41,9 @@ def _message(alert):
     )
 
 
-def _send_all(numbers, text):
-    for digits in numbers:
-        try:
-            send_sms(digits, text)
-        except Exception:  # noqa: BLE001 
-            logger.exception("SMS to %s failed", digits)
-
-
 def _alerts_enabled(owner_id):
     prefs = NotificationSettings.objects.filter(owner_id=owner_id).first()
     return prefs is None or prefs.alerts_enabled
-
-
-def _numbers_for(owner_id):
-    if not _alerts_enabled(owner_id):
-        return []
-    return list(PhoneNumber.objects.filter(owner_id=owner_id).values_list("digits", flat=True))
 
 
 def _push_alert(owner_id, alert):
@@ -80,7 +65,6 @@ def _push_alert(owner_id, alert):
 def dispatch(events):
     if not events:
         return
-    numbers_by_gateway = {}
     for event in events:
         alert = event.alert
         gateway_id = alert.machine.gateway_id
@@ -88,19 +72,10 @@ def dispatch(events):
 
         if event.notify:
             owner_id = alert.threshold.owner_id
-            if settings.ALERT_SMS_ASYNC:
-                _sms_pool.submit(_push_alert, owner_id, alert)
+            if settings.ALERT_PUSH_ASYNC:
+                _push_pool.submit(_push_alert, owner_id, alert)
             else:
                 _push_alert(owner_id, alert)
-            if gateway_id not in numbers_by_gateway:
-                numbers_by_gateway[gateway_id] = _numbers_for(owner_id)
-            numbers = numbers_by_gateway[gateway_id]
-            if numbers:
-                text = _message(alert)
-                if settings.ALERT_SMS_ASYNC:
-                    _sms_pool.submit(_send_all, numbers, text)
-                else:
-                    _send_all(numbers, text)
 
 
 def refresh_all_dashboards(user):

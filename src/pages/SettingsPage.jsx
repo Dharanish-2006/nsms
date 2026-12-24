@@ -3,7 +3,6 @@ import { Link } from "react-router-dom";
 import { api } from "../api";
 import { useAuth } from "../context/AuthContext";
 import { useData } from "../context/DataContext";
-import { fmtPhone } from "../lib/format";
 import { disablePush, enablePush, pushState, pushSupport } from "../lib/push";
 import { hpToKw, kwToHp, parseHp } from "../lib/motor";
 import { PARAMS, fmtParam } from "../lib/params";
@@ -11,7 +10,6 @@ import { machinePhoto } from "../redesign/photo";
 import "../redesign/settings.css";
 import "../redesign/extra.css";
 
-const clean = (s) => s.replace(/\s|-/g, "").replace(/^\+?91/, "");
 const TYPES = [
   ["sheller", "Sheller"],
   ["whitener", "Whitener"],
@@ -484,153 +482,6 @@ function PushPanel() {
   );
 }
 
-function PhonePanel() {
-  const { phones, savePhone, removePhone } = useData();
-  const [editId, setEditId] = useState(null);
-  const [editVal, setEditVal] = useState("");
-  const [confirmId, setConfirmId] = useState(null);
-  const [newVal, setNewVal] = useState("");
-  const [error, setError] = useState("");
-  const valid = (v) => /^\d{10}$/.test(clean(v));
-  const confirming = phones.find((p) => p.id === confirmId);
-  const run = async (fn) => {
-    try {
-      await fn();
-      setError("");
-      return true;
-    } catch (err) {
-      setError(err.message);
-      return false;
-    }
-  };
-  const add = async () => {
-    if (!valid(newVal)) return setError("Enter a valid 10-digit number");
-    if (phones.some((p) => p.digits === clean(newVal)))
-      return setError("That number is already added");
-    const saved = await run(() =>
-      savePhone({
-        digits: clean(newVal),
-        label: phones.length ? "Alert contact" : "Primary contact",
-      }),
-    );
-    if (saved) setNewVal("");
-  };
-  return (
-    <section className="x-panel">
-      <h2>Alert phone numbers</h2>
-      <p className="panel-desc">These numbers receive alert messages.</p>
-      {phones.map((p) => (
-        <div className="phone-line" key={p.id}>
-          <span className="x-phone-icon" aria-hidden="true">
-            <svg
-              viewBox="0 0 24 24"
-              width="16"
-              height="16"
-              fill="none"
-              stroke="currentColor"
-              strokeWidth="1.8"
-              strokeLinecap="round"
-              strokeLinejoin="round"
-            >
-              <path d="M22 16.9v3a2 2 0 0 1-2.2 2 19.8 19.8 0 0 1-8.6-3.1 19.5 19.5 0 0 1-6-6A19.8 19.8 0 0 1 2.1 4.2 2 2 0 0 1 4.1 2h3a2 2 0 0 1 2 1.7c.1 1 .4 1.9.7 2.8a2 2 0 0 1-.5 2.1L8 9.9a16 16 0 0 0 6 6l1.3-1.3a2 2 0 0 1 2.1-.4c.9.3 1.8.6 2.8.7a2 2 0 0 1 1.7 2z" />
-            </svg>
-          </span>
-          {editId === p.id ? (
-            <div className="inline-form">
-              <input
-                autoFocus
-                aria-label="Phone number"
-                value={editVal}
-                onChange={(e) => setEditVal(e.target.value)}
-              />
-              <button
-                type="button"
-                className="text-btn primary"
-                onClick={async () => {
-                  if (!valid(editVal)) return setError("Enter a valid 10-digit number");
-                  if (await run(() => savePhone({ ...p, digits: clean(editVal) })))
-                    setEditId(null);
-                }}
-              >
-                Save
-              </button>
-              <button type="button" className="text-btn" onClick={() => setEditId(null)}>
-                Cancel
-              </button>
-            </div>
-          ) : (
-            <>
-              <div className="phone-copy">
-                <strong>{fmtPhone(p.digits)}</strong>
-                <span>{p.label}</span>
-              </div>
-              <button
-                type="button"
-                className="text-btn"
-                onClick={() => {
-                  setEditId(p.id);
-                  setEditVal(p.digits);
-                  setError("");
-                }}
-              >
-                Edit
-              </button>
-              <button
-                type="button"
-                className="text-btn"
-                onClick={() => setConfirmId(p.id)}
-              >
-                Remove
-              </button>
-            </>
-          )}
-        </div>
-      ))}
-      {confirming && (
-        <div className="settings-confirm">
-          <strong>Remove {fmtPhone(confirming.digits)}?</strong>
-          <span>This number will stop receiving alerts.</span>
-          <button type="button" className="text-btn" onClick={() => setConfirmId(null)}>
-            Keep
-          </button>
-          <button
-            type="button"
-            className="text-btn"
-            onClick={async () => {
-              await run(() => removePhone(confirming.id));
-              setConfirmId(null);
-            }}
-          >
-            Yes, remove
-          </button>
-        </div>
-      )}
-      <div className="phone-entry">
-        <label className="x-sr-only" htmlFor="phone">
-          New phone number
-        </label>
-        <input
-          id="phone"
-          type="tel"
-          inputMode="tel"
-          placeholder="New phone number"
-          value={newVal}
-          onChange={(e) => setNewVal(e.target.value)}
-          onKeyDown={(e) => e.key === "Enter" && add()}
-        />
-        <button className="secondary-btn" type="button" onClick={add}>
-          ＋ Add number
-        </button>
-      </div>
-      {error && (
-        <small className="form-note" role="alert">
-          {error}
-        </small>
-      )}
-    </section>
-  );
-}
-
 const parseLimit = (s) => (s.trim() === "" ? NaN : Number(s));
 
 function ThresholdPanel() {
@@ -795,8 +646,8 @@ function DeleteAccountPanel() {
     <section className="x-panel delete-card">
       <h2>Delete account</h2>
       <p className="panel-desc">
-        Permanently deletes your account, alert settings, alert history, phone numbers and
-        notification devices. This cannot be undone. See the{" "}
+        Permanently deletes your account, alert settings, alert history and notification
+        devices. This cannot be undone. See the{" "}
         <Link to="/delete-account">deletion details</Link> and our{" "}
         <Link to="/privacy">privacy policy</Link>.
       </p>
@@ -862,7 +713,6 @@ export default function SettingsPage() {
         </div>
         <div className="stack">
           <PushPanel />
-          <PhonePanel />
           <ThresholdPanel />
           <section className="x-panel logout-card">
             <h2>Log out</h2>

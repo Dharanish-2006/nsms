@@ -33,9 +33,9 @@ function Privacy() {
       <h2>What we collect</h2>
       <ul>
         <li>
-          <strong>Your account:</strong> name, email address, mobile number, username and
-          password (the password is stored only in scrambled form). Email and mobile are
-          checked with a one-time code.
+          <strong>Your account:</strong> name, email address, username and password (the
+          password is stored only in scrambled form). Your email is checked with a
+          one-time code.
         </li>
         <li>
           <strong>Your mill data:</strong> your plant and machine names and ratings, and
@@ -43,8 +43,8 @@ function Privacy() {
           factor, energy and running time.
         </li>
         <li>
-          <strong>Your alert settings:</strong> the limits you set, the phone numbers you
-          add for alerts, and the history of alerts raised.
+          <strong>Your alert settings:</strong> the limits you set and the history of
+          alerts raised.
         </li>
         <li>
           <strong>Notification device:</strong> a code that lets your phone or browser
@@ -155,14 +155,14 @@ function Delete() {
 
       <h2>If you cannot sign in</h2>
       <p>
-        <Contact />. Write from the email address or mobile number on the account and ask
-        us to delete it. We delete the account within 30 days.
+        <Contact />. Write from the email address on the account and ask us to delete it.
+        We delete the account within 30 days.
       </p>
 
       <h2>What is deleted</h2>
       <ul>
-        <li>Your account: name, email, mobile number, username and password.</li>
-        <li>Your alert settings, alert phone numbers and alert history.</li>
+        <li>Your account: name, email, username and password.</li>
+        <li>Your alert settings and alert history.</li>
         <li>Your notification devices and every sign-in.</li>
         <li>
           Your link to the mill&apos;s gateway, so your reports are no longer reachable.
