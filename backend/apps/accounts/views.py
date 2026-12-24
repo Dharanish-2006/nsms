@@ -1,8 +1,10 @@
+from django.conf import settings
 from django.contrib.auth import authenticate
 from django.contrib.auth.password_validation import validate_password
 from django.core.cache import cache
 from django.core.exceptions import ValidationError as DjangoValidationError
 from django.db import IntegrityError, transaction
+from django.utils import timezone
 from rest_framework import serializers
 from rest_framework.permissions import AllowAny
 from rest_framework.response import Response
@@ -11,8 +13,10 @@ from rest_framework.views import APIView
 
 from apps.common.errors import ApiError
 from apps.common.realtime import notify_user_access_changed
+from apps.common.timeutil import to_ms
 
 from . import otp
+from .devices import device_label
 from .models import AuthToken, User
 from .serializers import (
     ChangePasswordSerializer,
@@ -70,7 +74,50 @@ class LoginView(PublicView):
             raise ApiError(
                 "Your account is waiting for administrator approval.", 403, "pending_approval"
             )
-        raw, token = AuthToken.issue(user)
+        device = device_label(request.META.get("HTTP_USER_AGENT", ""))
+        dropped = False
+        with transaction.atomic():
+            # Lock the account so two sign-ins at once cannot both take the last free place.
+            User.objects.select_for_update().get(pk=user.pk)
+            if user.role != User.Role.ADMIN:
+                now = timezone.now()
+                AuthToken.objects.filter(user=user, expires_at__lte=now).delete()
+                end_id = s.validated_data.get("logoutSessionId")
+                if end_id is not None:
+                    dropped = bool(AuthToken.objects.filter(user=user, pk=end_id).delete()[0])
+                    if dropped:
+                        # Accounts that were already past the limit (sign-ins from before it
+                        # existed) are trimmed to make room, keeping the most recently used.
+                        keep = list(
+                            AuthToken.objects.filter(user=user)
+                            .order_by("-last_used_at")
+                            .values_list("pk", flat=True)[: settings.MAX_SESSIONS_PER_ACCOUNT - 1]
+                        )
+                        AuthToken.objects.filter(user=user).exclude(pk__in=keep).delete()
+                active = list(AuthToken.objects.filter(user=user).order_by("-last_used_at"))
+                limit = settings.MAX_SESSIONS_PER_ACCOUNT
+                if len(active) >= limit:
+                    raise ApiError(
+                        f"This account is already signed in on {limit} devices. "
+                        "Log out one of them to continue.",
+                        409,
+                        "session_limit",
+                        details={
+                            "limit": limit,
+                            "sessions": [
+                                {
+                                    "id": t.pk,
+                                    "device": t.device or "Unknown device",
+                                    "createdAt": to_ms(t.created_at),
+                                    "lastUsedAt": to_ms(t.last_used_at),
+                                }
+                                for t in active
+                            ],
+                        },
+                    )
+            raw, token = AuthToken.issue(user, device=device)
+        if dropped:
+            notify_user_access_changed(user.pk)
         return Response({"token": raw, "user": user_json(user)})
 
 

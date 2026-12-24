@@ -25,6 +25,15 @@ function CompanyPanel() {
     </section>
   );
 }
+const sessionTime = (ms) =>
+  new Date(ms).toLocaleString("en-IN", {
+    timeZone: "Asia/Kolkata",
+    day: "numeric",
+    month: "short",
+    hour: "2-digit",
+    minute: "2-digit",
+  });
+
 function LoginForm() {
   const { login } = useAuth();
   const navigate = useNavigate();
@@ -33,17 +42,66 @@ function LoginForm() {
   const [password, setPassword] = useState("");
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
-  const submit = async (e) => {
+  const [limit, setLimit] = useState(null);
+  const attempt = async (logoutSessionId) => {
+    setBusy(true);
+    const res = await login(username, password, logoutSessionId);
+    setBusy(false);
+    if (res && typeof res === "object") {
+      setError("");
+      return setLimit(res);
+    }
+    if (res) {
+      setLimit(null);
+      return setError(res);
+    }
+    navigate(from, { replace: true });
+  };
+  const submit = (e) => {
     e.preventDefault();
     if (!username.trim() || !password) {
       return setError("Enter your username and password.");
     }
-    setBusy(true);
-    const err = await login(username, password);
-    setBusy(false);
-    if (err) return setError(err);
-    navigate(from, { replace: true });
+    return attempt();
   };
+  if (limit) {
+    return (
+      <section className="auth-card session-limit" aria-labelledby="session-limit-title">
+        <h2 id="session-limit-title">Already signed in on {limit.limit ?? 2} devices</h2>
+        <p>
+          This account can be signed in on {limit.limit ?? 2} devices at once. Log out one
+          of them to continue here.
+        </p>
+        <ul className="session-list">
+          {limit.sessions.map((s) => (
+            <li key={s.id}>
+              <div>
+                <strong>{s.device}</strong>
+                <span>Signed in {sessionTime(s.createdAt)}</span>
+                <span>Last active {sessionTime(s.lastUsedAt)}</span>
+              </div>
+              <button
+                type="button"
+                className="secondary-button"
+                disabled={busy}
+                onClick={() => attempt(s.id)}
+              >
+                Log out
+              </button>
+            </li>
+          ))}
+        </ul>
+        {error && (
+          <p className="session-error" role="alert">
+            {error}
+          </p>
+        )}
+        <button type="button" className="link-button" onClick={() => setLimit(null)}>
+          Back to sign in
+        </button>
+      </section>
+    );
+  }
   return (
     <form className="auth-card" onSubmit={submit} noValidate>
       <h2>Sign in</h2>

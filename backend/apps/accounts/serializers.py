@@ -19,6 +19,9 @@ def user_json(user):
 class LoginSerializer(serializers.Serializer):
     username = serializers.CharField(max_length=150)
     password = serializers.CharField(max_length=256, trim_whitespace=False)
+    # Set when the account is already signed in on the maximum number of devices: the id of the
+    # sign-in (from the 409 session_limit answer) to end so this one can continue.
+    logoutSessionId = serializers.IntegerField(required=False)
 
 
 class OtpSendSerializer(serializers.Serializer):

@@ -146,6 +146,7 @@ const adminApi = createAdminMock({
 export const mockApi = {
   auth: {
     async login(username, password) {
+      // The demo has one sign-in per account, so the two-device limit never applies here.
       await ensureSeed();
       const u = users().find(
         (x) => x.username.toLowerCase() === String(username).trim().toLowerCase(),

@@ -37,11 +37,16 @@ export function AuthProvider({ children }) {
     };
   }, []);
 
-  const login = useCallback(async (username, password) => {
+  // Returns null on success, an error message, or { sessions } when the account is already
+  // signed in on the maximum number of devices (the caller asks which one to log out).
+  const login = useCallback(async (username, password, logoutSessionId) => {
     try {
-      setUser(await api.auth.login(username, password));
+      setUser(await api.auth.login(username, password, logoutSessionId));
       return null;
     } catch (err) {
+      if (err?.code === "session_limit" && err.details?.sessions) {
+        return { sessions: err.details.sessions, limit: err.details.limit };
+      }
       return messageOf(err);
     }
   }, []);

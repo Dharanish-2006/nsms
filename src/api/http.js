@@ -5,10 +5,10 @@ const enc = encodeURIComponent;
 
 export const httpApi = {
   auth: {
-    async login(username, password) {
+    async login(username, password, logoutSessionId) {
       const data = await request("/auth/login", {
         method: "POST",
-        body: { username, password },
+        body: { username, password, ...(logoutSessionId ? { logoutSessionId } : {}) },
         auth: false,
       });
       if (data.token) tokenStore.set(data.token);

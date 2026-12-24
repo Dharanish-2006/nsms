@@ -714,3 +714,54 @@ html {
   font-size: 20px;
   line-height: 26px;
 }
+
+/* Two-device limit prompt on the sign-in page */
+.session-limit h2 {
+  margin-bottom: 6px;
+}
+.session-list {
+  display: grid;
+  gap: 10px;
+  margin: 14px 0;
+  padding: 0;
+  list-style: none;
+}
+.session-list li {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 12px;
+  border: 1px solid #dfe5e0;
+  border-radius: 12px;
+}
+.session-list li > div {
+  display: grid;
+  gap: 2px;
+  min-width: 0;
+}
+.session-list strong {
+  overflow-wrap: anywhere;
+}
+.session-list span {
+  font-size: 12px;
+  color: #647168;
+}
+.session-limit .link-button {
+  align-self: flex-start;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: #176b3a;
+  font-weight: 650;
+  cursor: pointer;
+}
+.session-limit .session-error {
+  margin: 0 0 10px;
+  color: #b93b36;
+  font-size: 13px;
+}
+.session-list .secondary-button {
+  flex-shrink: 0;
+  white-space: nowrap;
+}

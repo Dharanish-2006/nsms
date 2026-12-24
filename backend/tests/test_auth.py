@@ -1,3 +1,4 @@
+from rest_framework.test import APIClient
 import re
 
 import pytest
@@ -179,3 +180,71 @@ def test_owner_can_delete_own_account_with_password(owner_client, operator, anon
 def test_admin_cannot_delete_account_here(admin_client, admin):
     r = admin_client.post("/api/auth/delete-account", {"password": "whatever"}, format="json")
     assert r.status_code == 403 and User.objects.filter(pk=admin.pk).exists()
+
+
+def test_third_device_is_asked_to_log_one_out_first(anon, operator):
+    from apps.accounts.models import AuthToken
+
+    ua = "Mozilla/5.0 (Linux; Android 13) AppleWebKit/537.36 Chrome/120.0 Mobile Safari/537.36"
+    first = anon.post("/api/auth/login", {"username": "asha", "password": "S3cure-pass-42"}, format="json", HTTP_USER_AGENT=ua)
+    second = anon.post("/api/auth/login", {"username": "asha", "password": "S3cure-pass-42"}, format="json")
+    assert first.status_code == second.status_code == 200
+    third = anon.post("/api/auth/login", {"username": "asha", "password": "S3cure-pass-42"}, format="json")
+    assert third.status_code == 409 and third.json()["code"] == "session_limit"
+    sessions = third.json()["details"]["sessions"]
+    assert len(sessions) == 2 and {"id", "device", "createdAt", "lastUsedAt"} <= set(sessions[0])
+    assert "Chrome on Android" in {s["device"] for s in sessions}
+    assert AuthToken.objects.filter(user=operator).count() == 2  # nothing was issued
+
+    end = next(s["id"] for s in sessions if s["device"] == "Chrome on Android")
+    ok = anon.post("/api/auth/login", {"username": "asha", "password": "S3cure-pass-42", "logoutSessionId": end}, format="json")
+    assert ok.status_code == 200
+    assert AuthToken.objects.filter(user=operator).count() == 2
+    # the signed-out device can no longer call the API
+    old = APIClient()
+    old.credentials(HTTP_AUTHORIZATION=f"Bearer {first.json()['token']}")
+    assert old.get("/api/auth/me").status_code == 401
+
+
+def test_session_limit_needs_the_right_password_and_only_ends_own_sessions(anon, operator, admin_client):
+    from apps.accounts.models import AuthToken
+
+    from .conftest import make_user
+
+    other = make_user("other")
+    foreign = AuthToken.issue(other)[1]
+    for _ in range(2):
+        assert anon.post("/api/auth/login", {"username": "asha", "password": "S3cure-pass-42"}, format="json").status_code == 200
+    wrong = anon.post("/api/auth/login", {"username": "asha", "password": "nope", "logoutSessionId": 1}, format="json")
+    assert wrong.status_code == 401 and "sessions" not in wrong.json().get("details", {})
+    anon.post("/api/auth/login", {"username": "asha", "password": "S3cure-pass-42", "logoutSessionId": foreign.pk}, format="json")
+    assert AuthToken.objects.filter(pk=foreign.pk).exists()
+
+
+def test_expired_sessions_do_not_count_and_admins_are_not_limited(anon, operator, settings):
+    from datetime import timedelta
+
+    from django.utils import timezone
+
+    from apps.accounts.models import AuthToken
+
+    from .conftest import make_user
+
+    for _ in range(2):
+        AuthToken.issue(operator)
+    AuthToken.objects.filter(user=operator).update(expires_at=timezone.now() - timedelta(minutes=1))
+    assert anon.post("/api/auth/login", {"username": "asha", "password": "S3cure-pass-42"}, format="json").status_code == 200
+
+    make_user("boss", role="admin")
+    for _ in range(4):
+        r = anon.post("/api/auth/login", {"username": "boss", "password": "S3cure-pass-42"}, format="json")
+        assert r.status_code == 200
+
+
+def test_ending_a_session_trims_accounts_that_were_already_over_the_limit(anon, operator):
+    from apps.accounts.models import AuthToken
+
+    ids = [AuthToken.issue(operator)[1].pk for _ in range(5)]
+    r = anon.post("/api/auth/login", {"username": "asha", "password": "S3cure-pass-42", "logoutSessionId": ids[0]}, format="json")
+    assert r.status_code == 200
+    assert AuthToken.objects.filter(user=operator).count() == 2

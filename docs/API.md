@@ -23,15 +23,20 @@ with fake data is in `scripts/dev-api.mjs` (`pnpm dev:api`).
 
 ## Auth
 
-| Method | Path                    | Body                                                        | Response                                                                                                                                       |
-| ------ | ----------------------- | ----------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------- |
-| POST   | `/auth/login`           | `{ username, password }`                                    | `{ token, user }`. 401 wrong credentials; 403 with `code: "pending_approval"` if not yet approved                                              |
-| POST   | `/auth/otp/send`        | `{ channel: "email", target }`                              | 204. Generate a 6-digit code server-side, expire it in ~5 min, send it out of band. Rate-limit per target and IP                               |
-| POST   | `/auth/otp/verify`      | `{ channel, target, code }`                                 | `{ token }` (short-lived, single-use proof). 400 wrong/expired code; 429 after 5 wrong tries                                                   |
-| POST   | `/auth/register`        | `{ fullName, username, email, emailToken, password, role }` | 201. `emailToken` is required and must match `email`. Starts as `pending`. 409 if username is taken. Treat `role: "admin"` as a _request_ only |
-| GET    | `/auth/me`              |                                                             | `user`                                                                                                                                         |
-| POST   | `/auth/logout`          |                                                             | 204                                                                                                                                            |
-| POST   | `/auth/change-password` | `{ currentPassword, newPassword }`                          | 204. 400 if current password is wrong                                                                                                          |
+| Method | Path                    | Body                                                        | Response                                                                                                                                                                       |
+| ------ | ----------------------- | ----------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| POST   | `/auth/login`           | `{ username, password, logoutSessionId? }`                  | `{ token, user }`. 401 wrong credentials; 403 with `code: "pending_approval"` if not yet approved; 409 `session_limit` when an owner account is already signed in on 2 devices |
+| POST   | `/auth/otp/send`        | `{ channel: "email", target }`                              | 204. Generate a 6-digit code server-side, expire it in ~5 min, send it out of band. Rate-limit per target and IP                                                               |
+| POST   | `/auth/otp/verify`      | `{ channel, target, code }`                                 | `{ token }` (short-lived, single-use proof). 400 wrong/expired code; 429 after 5 wrong tries                                                                                   |
+| POST   | `/auth/register`        | `{ fullName, username, email, emailToken, password, role }` | 201. `emailToken` is required and must match `email`. Starts as `pending`. 409 if username is taken. Treat `role: "admin"` as a _request_ only                                 |
+| GET    | `/auth/me`              |                                                             | `user`                                                                                                                                                                         |
+| POST   | `/auth/logout`          |                                                             | 204                                                                                                                                                                            |
+| POST   | `/auth/change-password` | `{ currentPassword, newPassword }`                          | 204. 400 if current password is wrong                                                                                                                                          |
+
+**Device limit.** An owner account can be signed in on `MAX_SESSIONS_PER_ACCOUNT` (default 2) devices at
+once; admins are not limited. A further login with the right password gets 409 `session_limit`
+with `details: { limit, sessions: [{ id, device, createdAt, lastUsedAt }] }`. Repeat the login with
+`logoutSessionId` set to one of those ids to end that sign-in and continue.
 
 `user`: `{ id, username, fullName, email, role: "admin" | "user", status: "active" | "pending" }`
 

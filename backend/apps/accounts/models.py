@@ -56,14 +56,16 @@ class AuthToken(models.Model):
     created_at = models.DateTimeField(auto_now_add=True)
     expires_at = models.DateTimeField(db_index=True)
     last_used_at = models.DateTimeField(default=timezone.now)
+    device = models.CharField(max_length=80, blank=True, default="")
 
     @classmethod
-    def issue(cls, user):
+    def issue(cls, user, device=""):
         raw = secrets.token_urlsafe(32)
         token = cls.objects.create(
             key_hash=hash_secret(raw),
             user=user,
             expires_at=timezone.now() + timedelta(hours=settings.AUTH_TOKEN_TTL_HOURS),
+            device=device[:80],
         )
         return raw, token
 
