@@ -2,6 +2,7 @@ import { lazy, Suspense } from "react";
 import { Navigate, Route, Routes } from "react-router-dom";
 import { ErrorBoundary } from "./components/ErrorBoundary";
 import { Layout } from "./components/Layout";
+import { config } from "./config";
 import { PageLoader } from "./components/PageState";
 import { AuthProvider } from "./context/AuthContext";
 
@@ -36,7 +37,9 @@ export default function App() {
             <Route path="/register" element={<AuthPage mode="register" />} />
             <Route path="/privacy" element={<PolicyPage page="privacy" />} />
             <Route path="/delete-account" element={<PolicyPage page="delete" />} />
-            <Route path="/packages" element={<PackagesPage />} />
+            {config.packagesEnabled && (
+              <Route path="/packages" element={<PackagesPage />} />
+            )}
             <Route path="admin" element={<AdminLayout />}>
               <Route index element={<AdminDashboard />} />
               <Route path="users" element={<AdminUsers />} />

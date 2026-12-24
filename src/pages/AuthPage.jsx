@@ -72,7 +72,12 @@ function LoginForm() {
         New here? <Link to="/register">Create an account</Link>
       </p>
       <p className="auth-switch">
-        <Link to="/packages">Packages</Link> · <Link to="/privacy">Privacy policy</Link>
+        {config.packagesEnabled && (
+          <>
+            <Link to="/packages">Packages</Link> ·{" "}
+          </>
+        )}
+        <Link to="/privacy">Privacy policy</Link>
       </p>
     </form>
   );

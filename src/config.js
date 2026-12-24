@@ -18,6 +18,8 @@ export const config = {
   apiTimeoutMs: num(env.VITE_API_TIMEOUT_MS, 15000),
   pollMs: num(env.VITE_POLL_INTERVAL_MS, 5000),
   staleAfterMs: 120000,
+  // The Packages page (ordering and payment) is hidden until VITE_PACKAGES_ENABLED=true.
+  packagesEnabled: flag(env.VITE_PACKAGES_ENABLED, false),
   company: {
     name: env.VITE_COMPANY_NAME || "RicemillMart",
     address: env.VITE_COMPANY_ADDRESS || "",
