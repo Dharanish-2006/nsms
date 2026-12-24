@@ -40,3 +40,39 @@ export function allMachinesSummary(machines) {
     avgIdleSec: idleN > 0 ? idleSec / idleN : null,
   };
 }
+
+// The same five figures for any report period, from the analytics machine rows.
+// Energy, power factor, kVA and idle time cover motors only; run time counts every machine.
+export function periodSummary(rows = []) {
+  const motors = rows.filter(hasEnergyMetrics);
+  let pfSum = 0;
+  let pfWeight = 0;
+  let kvaSum = 0;
+  let kvaN = 0;
+  let idleSec = 0;
+  let idleN = 0;
+  for (const r of motors) {
+    if (r.avgPf > 0) {
+      const w = r.kwh > 0 ? r.kwh : 1e-6;
+      pfSum += r.avgPf * w;
+      pfWeight += w;
+    }
+    if (r.avgKva > 0) {
+      kvaSum += r.avgKva;
+      kvaN += 1;
+    }
+    if (r.ratedKw > 0) {
+      idleSec += r.idleSec || 0;
+      idleN += 1;
+    }
+  }
+  return {
+    kwh: motors.reduce((s, r) => s + (r.kwh || 0), 0),
+    avgRunSec: rows.length
+      ? rows.reduce((s, r) => s + (r.runSec || 0), 0) / rows.length
+      : 0,
+    avgPf: pfWeight > 0 ? pfSum / pfWeight : null,
+    avgKva: kvaN > 0 ? kvaSum / kvaN : null,
+    avgIdleSec: idleN > 0 ? idleSec / idleN : null,
+  };
+}

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { allMachinesSummary } from "./summary";
+import { allMachinesSummary, periodSummary } from "./summary";
 
 const m = (o) => ({
   type: "motor",
@@ -50,5 +50,35 @@ describe("allMachinesSummary", () => {
     expect(s.avgPf).toBeNull();
     expect(s.avgKva).toBeNull();
     expect(s.avgIdleSec).toBeNull();
+  });
+});
+
+describe("periodSummary", () => {
+  it("averages run time over all machines and leaves the sorter out of motor figures", () => {
+    const s = periodSummary([
+      {
+        type: "huller",
+        kwh: 10,
+        avgPf: 0.8,
+        avgKva: 4,
+        ratedKw: 5,
+        idleSec: 600,
+        runSec: 3600,
+      },
+      {
+        type: "sortex",
+        kwh: 0,
+        avgPf: null,
+        avgKva: 0,
+        ratedKw: 0,
+        idleSec: 0,
+        runSec: 1800,
+      },
+    ]);
+    expect(s.kwh).toBe(10);
+    expect(s.avgRunSec).toBe(2700);
+    expect(s.avgPf).toBeCloseTo(0.8);
+    expect(s.avgKva).toBe(4);
+    expect(s.avgIdleSec).toBe(600);
   });
 });

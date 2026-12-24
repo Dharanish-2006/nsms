@@ -15,6 +15,7 @@ import { fmt, fmtRuntime, istDate, istDayKey } from "../lib/format";
 import { hasEnergyMetrics, hasPowerQuality, periodOf } from "../lib/machine";
 import { OPTIMAL_MIN_PCT, OVERLOAD_PCT, kwToHp, mechanicalOutput } from "../lib/motor";
 import { downloadReportPdf } from "../lib/reportPdf";
+import { periodSummary } from "../lib/summary";
 import { hpText, machinePhoto } from "../redesign/photo";
 import "../redesign/reports.css";
 import "../redesign/extra.css";
@@ -52,6 +53,36 @@ function rangeSubline(range, now) {
     month: "short",
     year: "numeric",
   });
+}
+
+function overallCards(sum, rangeLabel) {
+  const per = rangeLabel.toLowerCase();
+  return [
+    { label: "Total units", value: `${fmt(sum.kwh)} kWh`, note: `Used, ${per}` },
+    {
+      label: "Avg power factor",
+      value: sum.avgPf == null ? "N/A" : fmt(sum.avgPf),
+      note: "While running",
+    },
+    {
+      label: "Avg run time",
+      value: fmtRuntime(sum.avgRunSec),
+      note: `Per machine, ${per}`,
+    },
+    {
+      label: "Avg kVA",
+      value: sum.avgKva == null ? "N/A" : `${fmt(sum.avgKva)} kVA`,
+      note: "While running",
+    },
+    {
+      label: "Idle time",
+      value: sum.avgIdleSec == null ? "N/A" : fmtRuntime(sum.avgIdleSec),
+      note:
+        sum.avgIdleSec == null
+          ? "Set motor HP in Settings"
+          : "Up to 10% load, per machine",
+    },
+  ];
 }
 
 export default function ReportsPage() {
@@ -300,6 +331,19 @@ export default function ReportsPage() {
             </div>
             <span className="subline">{subline}</span>
           </div>
+
+          <section
+            className="overall-cards"
+            aria-label={`Overall performance, ${rangeLabel}`}
+          >
+            {overallCards(periodSummary(analytics.machines), rangeLabel).map((c) => (
+              <article className="overall-card" key={c.label}>
+                <span>{c.label}</span>
+                <strong>{c.value}</strong>
+                <small>{c.note}</small>
+              </article>
+            ))}
+          </section>
 
           <section className="analytics-grid" aria-label="Plant-wide pictorial reports">
             <article className="chart-card chart-card-wide">
