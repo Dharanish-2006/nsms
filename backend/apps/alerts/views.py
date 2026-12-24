@@ -112,6 +112,14 @@ class NotificationSettingsView(OwnerView):
         return Response(notifications_json(n))
 
 
+class LegacyPhonesView(OwnerView):
+    """SMS numbers were removed. Android builds from before that still ask for the list on
+    start-up and show "Could not load data" if it fails, so answer with an empty list."""
+
+    def get(self, request):
+        return Response([])
+
+
 class PushConfigView(OwnerView):
     """What the app needs to subscribe this device."""
 

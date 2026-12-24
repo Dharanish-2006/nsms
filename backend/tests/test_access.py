@@ -146,3 +146,9 @@ def test_owner_can_rename_connected_plant(anon, operator, other_user, gateway, s
     assert client_for(other_user).post("/api/plants/rename", {"name": "Plant 2", "newName": "X"}, format="json").status_code == 404
     # blank name
     assert mine.post("/api/plants/rename", {"name": "PTR RICE AND DHALL MILL", "newName": "   "}, format="json").status_code == 422
+
+
+def test_legacy_phones_endpoint_returns_empty_list_for_old_apps(owner_client):
+    res = owner_client.get("/api/phones")
+    assert res.status_code == 200
+    assert res.json() == []
