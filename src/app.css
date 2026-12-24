@@ -453,6 +453,16 @@ html {
     transform: scale(1);
   }
 }
+@media (max-width: 600px) {
+  .page-loader {
+    min-height: 180px;
+    padding: 0 16px;
+  }
+  .loader-logo {
+    width: 96px;
+    max-width: 35vw;
+  }
+}
 @media (prefers-reduced-motion: reduce) {
   .loader-logo {
     animation: none;
