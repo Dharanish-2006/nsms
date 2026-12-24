@@ -336,3 +336,22 @@ def test_timeline_rejects_a_future_or_bad_date_and_needs_an_owner(anon, owner_cl
     assert owner_client.get("/api/reports/timeline?date=2999-01-01").status_code == 422
     assert owner_client.get("/api/reports/timeline?date=nope").status_code == 422
     assert anon.get("/api/reports/timeline").status_code in (401, 403)
+
+
+def test_timeline_marks_a_fresh_running_stretch_ongoing_and_cuts_one_at_a_data_gap(owner_client, machines):
+    sheller, day0, now = _timeline_setup(machines)
+    for sec in range(0, 300, 30):  # running right up to now
+        _reading(sheller, max(day0, now - timedelta(seconds=300 - sec)), True)
+    tl = owner_client.get("/api/reports/timeline").json()
+    row = next(r for r in tl["machines"] if r["machineId"] == sheller.pk)
+    assert row["stretches"][-1]["ongoing"] is True
+    assert row["stretches"][-1]["endMs"] <= tl["nowMs"]
+
+    from apps.telemetry.models import Reading
+
+    Reading.objects.filter(machine=sheller).delete()
+    _reading(sheller, day0 + timedelta(minutes=10), True)
+    _reading(sheller, day0 + timedelta(minutes=10, seconds=30), True)  # then silence
+    row = next(r for r in owner_client.get("/api/reports/timeline").json()["machines"] if r["machineId"] == sheller.pk)
+    assert row["stretches"] and row["stretches"][-1]["ongoing"] is False
+    assert row["stretches"][-1]["endMs"] - row["stretches"][-1]["startMs"] <= 60000

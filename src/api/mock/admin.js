@@ -103,7 +103,6 @@ export function createAdminMock({ users, saveUsers, requireAdmin, fail }) {
     username: u.username,
     fullName: u.fullName,
     email: u.email,
-    mobile: u.mobile,
     status: u.status,
     registeredAt: u.registeredAt ?? null,
     decidedAt: u.decidedAt ?? null,
