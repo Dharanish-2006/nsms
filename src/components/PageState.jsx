@@ -1,8 +1,10 @@
+import logo from "../assets/images/logo.png";
+
 export function PageLoader({ label = "Loading…" }) {
   return (
     <div className="page-loader" role="status" aria-live="polite">
-      <span className="spinner" aria-hidden="true" />
-      {label}
+      <img className="loader-logo" src={logo} alt="" width="140" />
+      <span>{label}</span>
     </div>
   );
 }

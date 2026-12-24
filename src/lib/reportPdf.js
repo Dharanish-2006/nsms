@@ -1,3 +1,4 @@
+import { periodSummary } from "./summary";
 import { fmt, fmtRuntime, istDate } from "./format";
 import { hexToRgb, timelineColor } from "./timelineColors";
 import { OPTIMAL_MIN_PCT, OVERLOAD_PCT, kwToHp, mechanicalOutput } from "./motor";
@@ -258,6 +259,45 @@ function drawAnalyticsSection(doc, analytics, { M, tw, header, startY }) {
     .setTextColor(...INK);
   doc.text("Pictorial Plant & Motor Analytics", M, y + 2);
   y += 8;
+
+  // Overall performance: the five plant-wide figures for the period
+  {
+    const sum = periodSummary(machines);
+    const cards = [
+      ["Total units", `${fmt(sum.kwh)} kWh`],
+      ["Avg power factor", sum.avgPf == null ? "N/A" : fmt(sum.avgPf)],
+      ["Avg run time", fmtRuntime(sum.avgRunSec)],
+      ["Avg kVA", sum.avgKva == null ? "N/A" : `${fmt(sum.avgKva)} kVA`],
+      ["Idle time", sum.avgIdleSec == null ? "N/A" : fmtRuntime(sum.avgIdleSec)],
+    ];
+    const gap = 2.5;
+    const cw = (tw - gap * 4) / 5;
+    ensureSpace(24);
+    doc
+      .setFont("helvetica", "bold")
+      .setFontSize(10)
+      .setTextColor(...INK);
+    doc.text("Overall Performance", M, y + 1);
+    y += 4;
+    cards.forEach(([label, value], i) => {
+      const cx = M + i * (cw + gap);
+      doc
+        .setDrawColor(...LINE)
+        .setLineWidth(0.3)
+        .roundedRect(cx, y, cw, 14, 2, 2, "S");
+      doc
+        .setFont("helvetica", "normal")
+        .setFontSize(7)
+        .setTextColor(...MUTED);
+      doc.text(label, cx + 2.5, y + 5);
+      doc
+        .setFont("helvetica", "bold")
+        .setFontSize(9)
+        .setTextColor(...INK);
+      doc.text(value, cx + 2.5, y + 10.5, { maxWidth: cw - 4 });
+    });
+    y += 18;
+  }
 
   // 0. Machine Run Timeline
   if (analytics.runTimeline) {
