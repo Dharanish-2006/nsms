@@ -28,7 +28,14 @@ from .ingest import ingest
 from .iot import gateway_for_serial
 from .models import HourlyReport, Reading
 from .payloads import build_payloads
-from .reports import ANALYTICS_RANGES, FORECAST_RANGES, forecast_inputs, owner_report_rows, reports_analytics
+from .reports import (
+    ANALYTICS_RANGES,
+    FORECAST_RANGES,
+    day_timeline,
+    forecast_inputs,
+    owner_report_rows,
+    reports_analytics,
+)
 from .publish import publish_ingest, publish_machine_change
 
 logger = logging.getLogger(__name__)
@@ -325,6 +332,26 @@ class ReportAnalyticsView(APIView):
         plant = request.query_params.get("plant") or None
         machine_id = request.query_params.get("machineId") or None
         return Response(reports_analytics(request.user, plant=plant, range_id=range_id, machine_id=machine_id))
+
+
+class ReportTimelineView(APIView):
+    """GET /api/reports/timeline?plant=&date=YYYY-MM-DD  one production day, run stretches per machine."""
+
+    permission_classes = [IsPlantOwner]
+
+    def get(self, request):
+        now = timezone.now()
+        raw = request.query_params.get("date")
+        day = None
+        if raw:
+            try:
+                day = date_cls.fromisoformat(raw)
+            except ValueError:
+                raise ApiError("date must be YYYY-MM-DD.", 422, "validation")
+            if day > shift_date(now):
+                raise ApiError("date cannot be in the future.", 422, "validation")
+        plant = request.query_params.get("plant") or None
+        return Response(day_timeline(request.user, plant=plant, day=day, now=now))
 
 
 class ReportForecastView(APIView):

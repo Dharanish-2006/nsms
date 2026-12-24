@@ -130,6 +130,8 @@ export const httpApi = {
   reports: {
     forecast: (plant, range, opts) =>
       request("/reports/forecast", { ...opts, query: { plant, range } }),
+    timeline: (plant, date, opts) =>
+      request("/reports/timeline", { ...opts, query: { plant, date } }),
     analytics: (plant, range, machineId, opts) =>
       request("/reports/analytics", { ...opts, query: { plant, range, machineId } }),
   },

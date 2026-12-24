@@ -279,11 +279,18 @@ idle runtime, repeated alert occurrences by alert type, motor load overview, ene
 ranking, and selected-machine load-band insight & kVA demand series. Each machine row carries
 `switchOns` / `switchOffs`: how many times it was switched ON / OFF in the range (counted from
 when the feature was deployed; earlier days show 0).
-`runTimeline` has `hours` (24 labels from 06:00), `days`, and per machine `runPct`: the share of each production hour the machine ran (average over `days` for the 7-day and month ranges). Repeated-problem history
+Repeated-problem history
 starts accumulating after the alert-event migration is applied; older alert occurrences are not
 backfilled.
 `usage`: `consumedKwh` is all metered energy over the last 7 / 30 IST days (today included);
 `actualKwh` is the part used while the machine was running.
+
+`GET /reports/timeline?plant=&date=YYYY-MM-DD` (date defaults to today, not in the future) returns
+one production day (06:00 to 06:00) for the Machine Run Timeline: `startMs`, `endMs`, `nowMs`, `hours`
+(24 labels), `exact`, and per machine `hourRunSec` (24 values: seconds run in each hour) and
+`stretches` (`{startMs, endMs, ongoing}`: each real running stretch, start to stop). Stretches come
+from the raw readings, which are kept 7 days; for older days `exact` is false and `stretches` is
+empty, so only `hourRunSec` is available.
 
 **Realtime.** WebSocket `/api/live/`: send `{"type":"auth","token":"…"}` first, then receive
 `snapshot`, `machines`, `alert` and `alerts` messages (details in

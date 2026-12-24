@@ -10,6 +10,7 @@ import {
   plants,
   renamePlant,
   reportsAnalytics,
+  reportsTimeline,
   reevaluate,
   setMachineDetails,
   setRatedKw,
@@ -439,6 +440,10 @@ export const mockApi = {
         unavailable,
         lastRunAt: Date.now(),
       };
+    },
+    async timeline(plant, date) {
+      await currentUser();
+      return reportsTimeline(plant, date ?? null);
     },
     async analytics(plant, range, machineId) {
       await currentUser();

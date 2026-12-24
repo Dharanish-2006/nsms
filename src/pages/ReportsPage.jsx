@@ -3,12 +3,12 @@ import { api } from "../api";
 import {
   HighEnergyMotorsChart,
   IdleRuntimeChart,
-  MachineTimelineChart,
   MotorKvaDemandChart,
   MotorLoadInsightChart,
   MotorLoadOverviewChart,
   RepeatedProblemsChart,
 } from "../components/ReportCharts";
+import MachineTimeline from "../components/MachineTimeline";
 import ProductionForecast from "../components/ProductionForecast";
 import { useData } from "../context/DataContext";
 import { fmt, fmtRuntime, istDate, istDayKey } from "../lib/format";
@@ -89,6 +89,7 @@ export default function ReportsPage() {
   const { machines, plant, plants, setPlant, lastUpdate } = useData();
   const [range, setRange] = useState("today");
   const [picked, setPicked] = useState(null);
+  const [timelineData, setTimelineData] = useState(null);
   const m = machines.find((x) => x.id === picked) ?? machines[0];
   const [analyticsState, setAnalyticsState] = useState({
     key: "",
@@ -143,6 +144,7 @@ export default function ReportsPage() {
     downloadReportPdf({
       machines,
       analytics,
+      timeline: timelineData,
       plant,
       now: lastUpdate,
       period: range,
@@ -359,12 +361,17 @@ export default function ReportsPage() {
                 <div>
                   <h3>Machine Run Timeline</h3>
                   <p>
-                    How much of each hour every machine ran (06:00 to 06:00). Peaks that
-                    follow one another show the machines start in sequence.
+                    When each machine ran across the 24 hour production day (06:00 to
+                    06:00). Tap or hover a block for start, stop and duration.
                   </p>
                 </div>
               </div>
-              <MachineTimelineChart timeline={analytics.runTimeline} />
+              <MachineTimeline
+                plant={plant}
+                range={range}
+                machines={machines}
+                onData={setTimelineData}
+              />
             </article>
 
             <article className="chart-card">

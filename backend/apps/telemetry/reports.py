@@ -11,7 +11,7 @@ from apps.plants.access import accessible_machines, window_q
 from apps.plants.models import Machine
 
 from . import metrics
-from .models import HourlyReport
+from .models import HourlyReport, Reading
 
 KW_PER_HP = metrics.KW_PER_HP
 ANALYTICS_RANGES = ("today", "yesterday", "last7", "month")
@@ -158,29 +158,94 @@ def owner_report_rows(user, start, end, machines=None):
     return rows
 
 
-def _run_timeline(machines, hourly_by_machine, start, end, now):
-    """Share of each production hour (06:00 to 06:00) a machine was running, per machine.
-    Today and yesterday are that one day; longer ranges are the average over the days so far.
-    Plotting every machine on one axis shows whether they start up in sequence."""
-    first = shift_date(start)
-    last = min(shift_date(end - timedelta(seconds=1)), shift_date(now))
-    days = max(1, (last - first).days + 1)
+TIMELINE_GAP_SEC = 120  # a longer silence in the readings ends a running stretch
+
+
+def _stretches(rows, day_start, day_end, now):
+    """Running stretches [(start, end, ongoing)] from a machine's raw readings, oldest first.
+    `rows` is [(ts, on)] sorted by time and may begin before the day to carry its state in."""
+    out, begin, last_on = [], None, None
+    for ts, on in rows:
+        if begin is not None and (ts - last_on).total_seconds() > TIMELINE_GAP_SEC:
+            out.append([begin, last_on])  # data stopped arriving while it was on
+            begin = None
+        if on:
+            if begin is None:
+                begin = ts
+            last_on = ts
+        elif begin is not None:
+            out.append([begin, ts])
+            begin = None
+    ongoing = False
+    if begin is not None:
+        fresh = (now - last_on).total_seconds() <= TIMELINE_GAP_SEC
+        ongoing = fresh and last_on <= now < day_end
+        out.append([begin, min(now, day_end) if fresh else last_on])
+    clipped = []
+    for i, (st, en) in enumerate(out):
+        st, en = max(st, day_start), min(en, day_end)
+        if en > st:
+            clipped.append(
+                {"startMs": to_ms(st), "endMs": to_ms(en), "ongoing": ongoing and i == len(out) - 1}
+            )
+    return clipped
+
+
+def day_timeline(user, plant=None, day=None, now=None):
+    """One production day (06:00 to 06:00) as a run timeline per machine: the real running
+    stretches from the raw readings (kept RAW_RETENTION_DAYS) and the seconds run in each hour.
+    Older days have no raw readings, so only the hourly seconds are returned ("exact": false)."""
+    now = now or timezone.now()
+    day = day or shift_date(now)
+    day_start = day_start_at(day)
+    day_end = day_start_at(day + timedelta(days=1))
+
+    machines_qs = accessible_machines(user).select_related("gateway__plant")
+    if plant:
+        machines_qs = machines_qs.filter(gateway__plant__name=plant)
+    machines = list(machines_qs.order_by("gateway_id", "meter_id", "name"))
+    ids = [m.pk for m in machines]
+
+    hourly = defaultdict(lambda: [0.0] * 24)
     start_hour = settings.DAY_START_HOUR
+    for r in HourlyReport.objects.filter(
+        window_q(user), machine_id__in=ids, hour__gte=day_start, hour__lt=day_end
+    ):
+        hourly[r.machine_id][(timezone.localtime(r.hour).hour - start_hour) % 24] += r.run_seconds
+
+    # Readings just before the day carry in whether a machine was already running at 06:00.
+    lead = day_start - timedelta(seconds=TIMELINE_GAP_SEC)
+    by_machine = defaultdict(list)
+    for mid, ts, on in (
+        Reading.objects.filter(
+            window_q(user, gateway_field="machine__gateway", time_field="ts", pad=timedelta(0)),
+            machine_id__in=ids, ts__gte=lead, ts__lt=day_end,
+        )
+        .order_by("ts")
+        .values_list("machine_id", "ts", "on")
+        .iterator()
+    ):
+        by_machine[mid].append((ts, on))
+
+    exact = any(by_machine[i] for i in ids)
     rows = []
     for m in machines:
-        secs = [0.0] * 24
-        for r in hourly_by_machine[m.pk]:
-            secs[(timezone.localtime(r.hour).hour - start_hour) % 24] += r.run_seconds
         rows.append(
             {
                 "machineId": m.pk,
                 "machineName": m.name,
-                "runPct": [round(min(100.0, s / (3600 * days) * 100), 1) for s in secs],
+                "hourRunSec": [round(min(3600.0, v), 1) for v in hourly[m.pk]],
+                "stretches": _stretches(by_machine[m.pk], day_start, day_end, now) if exact else [],
             }
         )
     return {
-        "days": days,
+        "date": day.isoformat(),
+        "startMs": to_ms(day_start),
+        "endMs": to_ms(day_end),
+        "nowMs": to_ms(now),
+        "exact": exact,
         "hours": [f"{(start_hour + i) % 24:02d}:00" for i in range(24)],
+        "plant": plant or (machines[0].gateway.plant.name if machines else None),
         "machines": rows,
     }
 
@@ -428,7 +493,6 @@ def reports_analytics(user, plant=None, range_id="today", machine_id=None, now=N
 
     return {
         "range": range_id,
-        "runTimeline": _run_timeline(machines, hourly_by_machine, start, end, now),
         "plant": plant or (machines[0].gateway.plant.name if machines else None),
         "startMs": to_ms(start),
         "endMs": to_ms(end),

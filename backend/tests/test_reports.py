@@ -285,20 +285,54 @@ def test_analytics_counts_switch_on_and_off(owner_client, machines):
     assert row["switchOns"] == 2 and row["switchOffs"] == 1
 
 
-def test_analytics_run_timeline_shows_share_of_each_hour(owner_client, machines):
-    from django.conf import settings
-
-    from apps.common.timeutil import local_hour_start
+def _timeline_setup(machines):
+    from apps.common.timeutil import day_start_at, shift_date
     from apps.plants.models import ConnectionPeriod
+
+    now = timezone.now()
+    ConnectionPeriod.objects.update(start=now - timedelta(days=40))
+    return machines["sheller-1"], day_start_at(shift_date(now)), now
+
+
+def _reading(machine, ts, on):
+    Reading.objects.create(machine=machine, ts=ts, on=on, kw=10 if on else 0, kva=0, kvar=0, current=0)
+
+
+def test_timeline_returns_real_run_stretches_with_start_and_stop(owner_client, machines):
+    sheller, day0, _ = _timeline_setup(machines)
+    # Running 07:00 to 07:30, stopped, then running 10:00 to 10:10, one reading a minute.
+    for minute in range(0, 260):
+        _reading(sheller, day0 + timedelta(minutes=minute), 60 <= minute < 90 or 240 <= minute < 250)
+    tl = owner_client.get("/api/reports/timeline?date=" + timezone.localtime(day0 - timedelta(hours=0)).date().isoformat()).json()
+    row = next(r for r in tl["machines"] if r["machineId"] == sheller.pk)
+    assert tl["exact"] is True and len(tl["hours"]) == 24 and len(row["hourRunSec"]) == 24
+    assert [(x["startMs"], x["endMs"]) for x in row["stretches"]] == [
+        (int((day0 + timedelta(minutes=60)).timestamp() * 1000), int((day0 + timedelta(minutes=90)).timestamp() * 1000)),
+        (int((day0 + timedelta(minutes=240)).timestamp() * 1000), int((day0 + timedelta(minutes=250)).timestamp() * 1000)),
+    ]
+
+
+def test_timeline_carries_a_running_machine_in_from_before_the_day(owner_client, machines):
+    sheller, day0, _ = _timeline_setup(machines)
+    _reading(sheller, day0 - timedelta(seconds=30), True)
+    _reading(sheller, day0 + timedelta(seconds=30), True)
+    _reading(sheller, day0 + timedelta(minutes=20), False)
+    tl = owner_client.get("/api/reports/timeline").json()
+    row = next(r for r in tl["machines"] if r["machineId"] == sheller.pk)
+    assert row["stretches"][0]["startMs"] == int(day0.timestamp() * 1000)
+
+
+def test_timeline_falls_back_to_hourly_seconds_without_raw_readings(owner_client, machines):
     from apps.telemetry.models import HourlyReport
 
-    sheller = machines["sheller-1"]
-    now = timezone.localtime(timezone.now())
-    ConnectionPeriod.objects.update(start=now - timedelta(days=40))
-    hour = local_hour_start(now)
-    HourlyReport.objects.create(machine=sheller, hour=hour, run_seconds=1800)
-    tl = owner_client.get("/api/reports/analytics?range=today").json()["runTimeline"]
-    assert len(tl["hours"]) == 24 and tl["hours"][0] == f"{settings.DAY_START_HOUR:02d}:00"
-    row = next(r for r in tl["machines"] if r["machineName"] == sheller.name)
-    assert max(row["runPct"]) == 50.0
-    assert row["runPct"][(hour.hour - settings.DAY_START_HOUR) % 24] == 50.0
+    sheller, day0, _ = _timeline_setup(machines)
+    HourlyReport.objects.create(machine=sheller, hour=day0, run_seconds=1800)
+    tl = owner_client.get("/api/reports/timeline").json()
+    row = next(r for r in tl["machines"] if r["machineId"] == sheller.pk)
+    assert tl["exact"] is False and row["stretches"] == [] and row["hourRunSec"][0] == 1800
+
+
+def test_timeline_rejects_a_future_or_bad_date_and_needs_an_owner(anon, owner_client, machines):
+    assert owner_client.get("/api/reports/timeline?date=2999-01-01").status_code == 422
+    assert owner_client.get("/api/reports/timeline?date=nope").status_code == 422
+    assert anon.get("/api/reports/timeline").status_code in (401, 403)

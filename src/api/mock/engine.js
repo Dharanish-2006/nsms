@@ -451,25 +451,77 @@ export function reportsAnalytics(plant, range = "today", machineId = null) {
       totalIdleKwh: Number(machineRows.reduce((s, r) => s + r.idleKwh, 0).toFixed(2)),
       totalProblems: machineRows.reduce((s, r) => s + r.problemCount, 0),
     },
-    runTimeline: {
-      days: range === "last7" ? 7 : range === "month" ? 22 : 1,
-      hours: Array.from(
-        { length: 24 },
-        (_, i) => `${String((6 + i) % 24).padStart(2, "0")}:00`,
-      ),
-      machines: machineRows.map((r, idx) => ({
-        machineId: r.machineId,
-        machineName: r.machineName,
-        // each machine starts a little after the one before it, like the real process line
-        runPct: Array.from({ length: 24 }, (_, h) => {
-          const from = 1 + idx * 2;
-          if (r.runSec <= 0 || h < from || h >= from + 12) return 0;
-          return h === from || h === from + 11 ? 55 : 92;
-        }),
-      })),
-    },
     machines: machineRows,
     problemTimeline,
     selectedMachine,
+  };
+}
+
+// One production day as a run timeline per machine, like the real /reports/timeline.
+export function reportsTimeline(plant, date = null) {
+  advance();
+  const H = 3600000;
+  const now = Date.now();
+  const dayKey = (ms) => new Date(ms + 5.5 * H - 6 * H).toISOString().slice(0, 10);
+  const day = date || dayKey(now);
+  const startMs = Date.parse(`${day}T06:00:00+05:30`);
+  const endMs = startMs + 24 * H;
+  const age = Math.floor((now - startMs) / (24 * H));
+  const exact = age <= 7;
+  const list = machines.filter((m) => !plant || m.def.plant === plant);
+  const rows = list.map((m, idx) => {
+    // each machine starts a little after the one before it, like the real process line
+    const blocks = [
+      [1 + idx * 0.4, 4.2 + idx * 0.1],
+      [5.6 + idx * 0.2, 8.4],
+      [9.3, 11.6],
+    ];
+    const stretches = [];
+    blocks.forEach(([from, to], i) => {
+      const st = startMs + from * H;
+      let en = startMs + to * H;
+      let ongoing = false;
+      if (st >= now) return;
+      if (en > now) {
+        en = now;
+        ongoing = m.on;
+        if (!m.on) en = Math.max(st, now - 10 * 60000);
+      }
+      if (en > st)
+        stretches.push({
+          startMs: Math.round(st),
+          endMs: Math.round(en),
+          ongoing: ongoing && i >= 0,
+        });
+    });
+    const hourRunSec = Array.from({ length: 24 }, (_, h) => {
+      const hs = startMs + h * H;
+      return Math.round(
+        stretches.reduce(
+          (sum, s) =>
+            sum + Math.max(0, Math.min(s.endMs, hs + H) - Math.max(s.startMs, hs)) / 1000,
+          0,
+        ),
+      );
+    });
+    return {
+      machineId: m.def.id,
+      machineName: m.def.name,
+      hourRunSec,
+      stretches: exact ? stretches : [],
+    };
+  });
+  return {
+    date: day,
+    startMs,
+    endMs,
+    nowMs: now,
+    exact,
+    hours: Array.from(
+      { length: 24 },
+      (_, i) => `${String((6 + i) % 24).padStart(2, "0")}:00`,
+    ),
+    plant: plant || list[0]?.def.plant || "Plant 1",
+    machines: rows,
   };
 }
