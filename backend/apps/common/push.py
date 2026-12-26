@@ -136,7 +136,9 @@ def send_to_owner(owner_id, title, body, url="/alerts", tag=""):
     payload = {"title": title, "body": body, "url": url, "tag": tag}
     sent = 0
     # The owner's own devices and those of their sub-accounts.
-    devices = PushDevice.objects.filter(Q(owner_id=owner_id) | Q(owner__parent_id=owner_id))
+    devices = PushDevice.objects.filter(
+        Q(owner_id=owner_id) | Q(owner__parent_id=owner_id), owner__is_active=True
+    )
     for device in devices:
         try:
             _deliver(device, payload)

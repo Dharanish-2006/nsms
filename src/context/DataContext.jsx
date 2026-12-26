@@ -189,6 +189,9 @@ export function DataProvider({ children }) {
     [alerts],
   );
 
+  // An account with no mill (yet) has nothing to poll: it is ready, with an empty list.
+  const noMill = staticReady && !plant;
+  const shownStatus = noMill && status === "loading" ? "ready" : status;
   const value = useMemo(
     () => ({
       plants,
@@ -199,7 +202,7 @@ export function DataProvider({ children }) {
       lastUpdate: live.serverTime,
       alerts,
       activeAlertCount,
-      status,
+      status: shownStatus,
       error,
       offline,
       reload,
@@ -217,7 +220,7 @@ export function DataProvider({ children }) {
       live,
       alerts,
       activeAlertCount,
-      status,
+      shownStatus,
       error,
       offline,
       reload,

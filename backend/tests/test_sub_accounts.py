@@ -162,3 +162,15 @@ def test_username_and_password_are_made_up_when_left_out(admin_client, operator,
     assert anon.post("/api/auth/login", {"username": a["username"], "password": new["password"]}, format="json").status_code == 200
     # listing never shows passwords
     assert all("password" not in x for x in _subs(operator, admin_client)["accounts"])
+
+
+def test_disabled_sub_account_gets_no_pushes(admin_client, operator):
+    operator.sub_account_limit = 1
+    operator.save()
+    sub_id = _create(admin_client, operator).json()["id"]
+    sub = User.objects.get(pk=sub_id)
+    PushDevice.objects.create(owner=operator, endpoint="fcm-owner", kind="fcm")
+    PushDevice.objects.create(owner=sub, endpoint="fcm-sub", kind="fcm")
+    assert push_service.send_to_owner(operator.pk, "t", "b") == 2
+    admin_client.patch(f"/api/admin-portal/sub-accounts/{sub_id}", {"active": False}, format="json")
+    assert push_service.send_to_owner(operator.pk, "t", "b") == 1

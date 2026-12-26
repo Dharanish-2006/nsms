@@ -50,7 +50,7 @@ const pageOf = (path) =>
           : "dashboard";
 
 function Shell() {
-  const { status, error, reload } = useData();
+  const { status, error, reload, plant } = useData();
   const { pathname } = useLocation();
   useSeo({ title: `${titleFor(pathname)} | RicemillMart`, path: pathname, index: false });
   const page = pageOf(pathname);
@@ -65,7 +65,19 @@ function Shell() {
       <PushToast />
       {status === "loading" && <PageLoader label="Loading plant data…" />}
       {status === "error" && <ErrorPanel message={error} onRetry={reload} />}
+      {status === "ready" && !plant && page !== "settings" && (
+        <main id="main" className="page">
+          <section className="x-panel" style={{ margin: "24px auto", maxWidth: 560 }}>
+            <h1 style={{ fontSize: 20 }}>No mill to show yet</h1>
+            <p>
+              No mill is connected to this account yet. Once the administrator connects
+              one, it will appear here.
+            </p>
+          </section>
+        </main>
+      )}
       {status === "ready" &&
+        (plant || page === "settings") &&
         (page === "other" ? (
           <main id="main" className="page">
             <Outlet />
