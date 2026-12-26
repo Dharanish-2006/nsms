@@ -1,4 +1,6 @@
+import { useAuth } from "../context/AuthContext";
 import { useData } from "../context/DataContext";
+import { isViewer } from "../lib/roles";
 import { fmt, fmtRuntime, istDayKey, istTime } from "../lib/format";
 import { hasPowerQuality } from "../lib/machine";
 import { OVERLOAD_PCT, kwToHp, mechanicalOutput } from "../lib/motor";
@@ -80,6 +82,7 @@ const loadClass = (pct) =>
         : "output-low";
 // machine card
 function MachineCard({ m, now }) {
+  const viewer = isViewer(useAuth().user);
   const status = statusOf(m, now);
   const on = status === "on";
   const pq = hasPowerQuality(m);
@@ -137,7 +140,9 @@ function MachineCard({ m, now }) {
             <strong>
               {output
                 ? `${hpText(ratedHp)} / ${hpText(output.outputHp)} · ${Math.round(pct)}%`
-                : "Set motor HP in Settings"}
+                : viewer
+                  ? "Motor HP not set"
+                  : "Set motor HP in Settings"}
             </strong>
           </div>
           <div
