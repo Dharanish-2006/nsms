@@ -14,6 +14,14 @@ const ACTIONS = [
   ["gateway_connected", "Gateway connected"],
   ["gateway_disconnected", "Gateway disconnected"],
   ["machine_configured", "Machine named"],
+  ["sub_account_created", "Sub-account created"],
+  ["sub_account_updated", "Sub-account changed"],
+  ["sub_account_removed", "Sub-account removed"],
+  ["sub_account_limit_set", "Sub-account count set"],
+  ["viewer_created", "District/state owner created"],
+  ["viewer_updated", "District/state owner changed"],
+  ["viewer_removed", "District/state owner removed"],
+  ["plant_location_set", "Mill location set"],
 ];
 const label = Object.fromEntries(ACTIONS);
 
