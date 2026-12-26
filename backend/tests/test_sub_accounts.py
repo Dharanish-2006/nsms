@@ -143,3 +143,22 @@ def test_duplicate_username_and_weak_password_are_refused(admin_client, operator
     operator.save()
     assert _create(admin_client, operator, username="asha").status_code == 409
     assert _create(admin_client, operator, password="123").status_code == 422
+
+
+def test_username_and_password_are_made_up_when_left_out(admin_client, operator, anon):
+    operator.sub_account_limit = 2
+    operator.save()
+    r1 = admin_client.post(f"/api/admin-portal/users/{operator.pk}/sub-accounts", {}, format="json")
+    assert r1.status_code == 201, r1.content
+    a = r1.json()
+    assert a["username"] == "asha.1" and len(a["password"]) >= 10
+    r2 = admin_client.post(f"/api/admin-portal/users/{operator.pk}/sub-accounts", {}, format="json").json()
+    assert r2["username"] == "asha.2" and r2["password"] != a["password"]
+    assert anon.post("/api/auth/login", {"username": a["username"], "password": a["password"]}, format="json").status_code == 200
+    # a new password on request, shown once
+    new = admin_client.patch(f"/api/admin-portal/sub-accounts/{a['id']}", {"generatePassword": True}, format="json").json()
+    assert new["password"] and new["password"] != a["password"]
+    assert anon.post("/api/auth/login", {"username": a["username"], "password": a["password"]}, format="json").status_code == 401
+    assert anon.post("/api/auth/login", {"username": a["username"], "password": new["password"]}, format="json").status_code == 200
+    # listing never shows passwords
+    assert all("password" not in x for x in _subs(operator, admin_client)["accounts"])

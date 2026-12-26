@@ -3,7 +3,7 @@ import { api } from "../../api";
 import { act, useLoad } from "./useLoad";
 import { Notice, Pill, when } from "./ui";
 
-const EMPTY = { username: "", fullName: "", email: "", password: "" };
+const EMPTY = { fullName: "", email: "" };
 
 // Extra logins for one mill owner. Each sub-account signs in on its own (one device at a time)
 // and works on the owner's mills. The count is what the owner has bought.
@@ -14,17 +14,30 @@ export default function SubAccountsDialog({ owner, onClose }) {
   );
   const [limit, setLimit] = useState(null);
   const [form, setForm] = useState(EMPTY);
-  const [resetting, setResetting] = useState(null);
-  const [newPass, setNewPass] = useState("");
+  const [creds, setCreds] = useState(null); // shown once, right after creating or resetting
+  const [copied, setCopied] = useState(false);
   const [msg, setMsg] = useState("");
   const [busy, setBusy] = useState(false);
 
   const run = async (fn) => {
     setBusy(true);
-    const err = await act(fn, reload);
+    let result = null;
+    const err = await act(async () => {
+      result = await fn();
+    }, reload);
     setBusy(false);
     setMsg(err);
-    return !err;
+    return err ? null : (result ?? true);
+  };
+  const copyCreds = async () => {
+    const text = `Username: ${creds.username}
+Password: ${creds.password}`;
+    try {
+      await navigator.clipboard.writeText(text);
+      setCopied(true);
+    } catch {
+      setCopied(false);
+    }
   };
   const shownLimit = limit ?? data?.limit ?? 0;
   const used = data?.accounts.length ?? 0;
@@ -89,76 +102,76 @@ export default function SubAccountsDialog({ owner, onClose }) {
                     {a.signedIn && <Pill value="online" label="signed in" />}
                   </span>
                 </div>
-                {resetting === a.id ? (
-                  <div className="adm-sub-reset">
-                    <input
-                      type="text"
-                      autoComplete="off"
-                      placeholder="New password"
-                      value={newPass}
-                      onChange={(e) => setNewPass(e.target.value)}
-                    />
-                    <button
-                      type="button"
-                      className="adm-btn primary"
-                      disabled={busy || !newPass}
-                      onClick={async () => {
-                        if (
-                          await run(() =>
-                            api.admin.updateSubAccount(a.id, { password: newPass }),
-                          )
-                        ) {
-                          setResetting(null);
-                          setNewPass("");
-                        }
-                      }}
-                    >
-                      Set
-                    </button>
-                  </div>
-                ) : (
-                  <div className="adm-actions inline">
-                    <button
-                      type="button"
-                      className="adm-btn"
-                      disabled={busy}
-                      onClick={() =>
-                        run(() => api.admin.updateSubAccount(a.id, { active: !a.active }))
+                <div className="adm-actions inline">
+                  <button
+                    type="button"
+                    className="adm-btn"
+                    disabled={busy}
+                    onClick={() =>
+                      run(() => api.admin.updateSubAccount(a.id, { active: !a.active }))
+                    }
+                  >
+                    {a.active ? "Disable" : "Enable"}
+                  </button>
+                  <button
+                    type="button"
+                    className="adm-btn"
+                    disabled={busy}
+                    onClick={async () => {
+                      if (
+                        !window.confirm(
+                          `Make a new password for ${a.username}? The old one stops working.`,
+                        )
+                      )
+                        return;
+                      const r = await run(() =>
+                        api.admin.updateSubAccount(a.id, { generatePassword: true }),
+                      );
+                      if (r?.password) {
+                        setCreds({ username: a.username, password: r.password });
+                        setCopied(false);
                       }
-                    >
-                      {a.active ? "Disable" : "Enable"}
-                    </button>
-                    <button
-                      type="button"
-                      className="adm-btn"
-                      onClick={() => setResetting(a.id)}
-                    >
-                      Reset password
-                    </button>
-                    <button
-                      type="button"
-                      className="adm-btn danger"
-                      disabled={busy}
-                      onClick={() =>
-                        window.confirm(`Remove ${a.username}? This cannot be undone.`) &&
-                        run(() => api.admin.removeSubAccount(a.id))
-                      }
-                    >
-                      Remove
-                    </button>
-                  </div>
-                )}
+                    }}
+                  >
+                    New password
+                  </button>
+                  <button
+                    type="button"
+                    className="adm-btn danger"
+                    disabled={busy}
+                    onClick={() =>
+                      window.confirm(`Remove ${a.username}? This cannot be undone.`) &&
+                      run(() => api.admin.removeSubAccount(a.id))
+                    }
+                  >
+                    Remove
+                  </button>
+                </div>
               </li>
             ))}
           </ul>
         )}
 
+        {creds && (
+          <div className="adm-creds" role="status">
+            <strong>Login for the owner. Shown only now.</strong>
+            <code>Username: {creds.username}</code>
+            <code>Password: {creds.password}</code>
+            <button type="button" className="adm-btn" onClick={copyCreds}>
+              {copied ? "Copied" : "Copy"}
+            </button>
+          </div>
+        )}
         <form
           className="adm-sub-form"
           onSubmit={async (e) => {
             e.preventDefault();
-            if (await run(() => api.admin.createSubAccount(owner.id, form)))
+            const r = await run(() => api.admin.createSubAccount(owner.id, form));
+            if (r?.password) {
+              setCreds({ username: r.username, password: r.password });
+              setCopied(false);
               setForm(EMPTY);
+            }
           }}
         >
           <h3>Add a sub-account</h3>
@@ -167,15 +180,7 @@ export default function SubAccountsDialog({ owner, onClose }) {
               No places left. Raise the count above after the owner buys more.
             </p>
           )}
-          <label className="adm-field">
-            Username
-            <input
-              value={form.username}
-              onChange={set("username")}
-              required
-              minLength={3}
-            />
-          </label>
+          <p className="adm-note">The username and password are made for you.</p>
           <label className="adm-field">
             Name (optional)
             <input value={form.fullName} onChange={set("fullName")} />
@@ -183,16 +188,6 @@ export default function SubAccountsDialog({ owner, onClose }) {
           <label className="adm-field">
             Email (optional)
             <input type="email" value={form.email} onChange={set("email")} />
-          </label>
-          <label className="adm-field">
-            Password
-            <input
-              type="text"
-              autoComplete="off"
-              value={form.password}
-              onChange={set("password")}
-              required
-            />
           </label>
           <button
             className="adm-btn primary"

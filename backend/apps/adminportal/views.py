@@ -1,3 +1,5 @@
+import secrets
+
 from django.contrib.auth.password_validation import validate_password
 from django.core.exceptions import ValidationError as DjangoValidationError
 from django.db import transaction
@@ -370,6 +372,28 @@ def _owner_or_404(pk):
     )  # fmt: skip
 
 
+_PW_CHARS = "abcdefghjkmnpqrstuvwxyzABCDEFGHJKMNPQRSTUVWXYZ23456789"  # no look-alike characters
+
+
+def _generate_password(user):
+    while True:
+        raw = "".join(secrets.choice(_PW_CHARS) for _ in range(10))
+        if any(c.isdigit() for c in raw) and any(c.islower() for c in raw) and any(c.isupper() for c in raw):
+            try:
+                validate_password(raw, user)
+            except DjangoValidationError:
+                continue
+            return raw
+
+
+def _generate_username(owner):
+    base = owner.username
+    n = owner.sub_accounts.count() + 1
+    while User.objects.filter(username__iexact=f"{base}.{n}").exists():
+        n += 1
+    return f"{base}.{n}"
+
+
 def _check_password(raw, user):
     try:
         validate_password(raw, user)
@@ -378,16 +402,18 @@ def _check_password(raw, user):
 
 
 class SubAccountCreateSerializer(serializers.Serializer):
-    username = serializers.RegexField(r"^[\w.@+-]{3,150}$", max_length=150)
+    # Left out, the server makes the username and password up.
+    username = serializers.RegexField(r"^[\w.@+-]{3,150}$", max_length=150, required=False)
     fullName = serializers.CharField(max_length=150, required=False, allow_blank=True, default="")
     email = serializers.EmailField(required=False, allow_blank=True, default="")
-    password = serializers.CharField(max_length=256, trim_whitespace=False)
+    password = serializers.CharField(max_length=256, trim_whitespace=False, required=False)
 
 
 class SubAccountEditSerializer(serializers.Serializer):
     fullName = serializers.CharField(max_length=150, required=False)
     active = serializers.BooleanField(required=False)
     password = serializers.CharField(max_length=256, trim_whitespace=False, required=False)
+    generatePassword = serializers.BooleanField(required=False)
 
 
 class SubAccountLimitSerializer(serializers.Serializer):
@@ -413,13 +439,14 @@ class OwnerSubAccountsView(AdminView):
                 "This owner has no sub-accounts left. Raise their sub-account count first.",
                 409, "sub_account_limit",
             )  # fmt: skip
-        if User.objects.filter(username__iexact=d["username"]).exists():
+        username = d.get("username") or _generate_username(owner)
+        if User.objects.filter(username__iexact=username).exists():
             raise ApiError("That username is already taken.", 409, "username_taken")
-        email = d["email"].strip().lower() or f"{d['username'].lower()}{SUB_EMAIL_DOMAIN}"
+        email = d["email"].strip().lower() or f"{username.lower()}{SUB_EMAIL_DOMAIN}"
         if User.objects.filter(email__iexact=email).exists():
             raise ApiError("An account with that email already exists.", 409, "email_taken")
         sub = User(
-            username=d["username"],
+            username=username,
             email=email,
             full_name=d["fullName"].strip(),
             role=User.Role.USER,
@@ -429,14 +456,19 @@ class OwnerSubAccountsView(AdminView):
             decided_at=timezone.now(),
             decided_by=request.user,
         )
-        _check_password(d["password"], sub)
-        sub.set_password(d["password"])
+        password = d.get("password")
+        if password:
+            _check_password(password, sub)
+        else:
+            password = _generate_password(sub)
+        sub.set_password(password)
         sub.save()
         AdminAuditLog.record(
             request.user, AdminAuditLog.Action.SUB_ACCOUNT_CREATED, "user", sub.pk,
             f"{sub.username} under {owner.username}",
         )  # fmt: skip
-        return Response(sub_row(sub), status=201)
+        # The password is only ever shown here, to the admin who made it.
+        return Response({**sub_row(sub), "password": password}, status=201)
 
 
 class OwnerSubAccountLimitView(AdminView):
@@ -474,19 +506,27 @@ class SubAccountView(AdminView):
         if "active" in d:
             sub.is_active = d["active"]
             changed.append("enabled" if d["active"] else "disabled")
-        if "password" in d:
+        new_password = None
+        if d.get("generatePassword"):
+            new_password = _generate_password(sub)
+        elif "password" in d:
             _check_password(d["password"], sub)
-            sub.set_password(d["password"])
+            new_password = d["password"]
+        if new_password:
+            sub.set_password(new_password)
             changed.append("password")
         sub.save()
-        if "password" in d or d.get("active") is False:
+        if new_password or d.get("active") is False:
             sub.auth_tokens.all().delete()
             notify_user_access_changed(sub.pk)
         AdminAuditLog.record(
             request.user, AdminAuditLog.Action.SUB_ACCOUNT_UPDATED, "user", sub.pk,
             f"{sub.username}: {', '.join(changed)}",
         )  # fmt: skip
-        return Response(sub_row(sub))
+        out = sub_row(sub)
+        if d.get("generatePassword"):
+            out["password"] = new_password
+        return Response(out)
 
     put = patch
 

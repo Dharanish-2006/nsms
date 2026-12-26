@@ -59,16 +59,16 @@ Rate-limit login and registration on the server.
 
 Served by the Admin Portal; plant owners get a 403.
 
-| Method | Path                                        | Response                                                                                                    |
-| ------ | ------------------------------------------- | ----------------------------------------------------------------------------------------------------------- |
-| GET    | `/admin-portal/users?status=pending`        | `[user]`                                                                                                    |
-| POST   | `/admin-portal/users/:id/approve`           | the updated user                                                                                            |
-| POST   | `/admin-portal/users/:id/reject`            | the updated user. Body `{ reason? }`                                                                        |
-| GET    | `/admin-portal/users/:id/sub-accounts`      | `{ limit, accounts: [{ id, username, fullName, email, active, createdAt, signedIn }] }`                     |
-| POST   | `/admin-portal/users/:id/sub-accounts`      | Body `{ username, password, fullName?, email? }`. 201. 409 `sub_account_limit` when the owner has none left |
-| PUT    | `/admin-portal/users/:id/sub-account-limit` | Body `{ limit }`: how many sub-accounts the owner has bought. Cannot go below the number that exist         |
-| PATCH  | `/admin-portal/sub-accounts/:id`            | Body `{ active?, password?, fullName? }`. Disabling or a new password signs it out                          |
-| DELETE | `/admin-portal/sub-accounts/:id`            | 204                                                                                                         |
+| Method | Path                                        | Response                                                                                                                                                                                                 |
+| ------ | ------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| GET    | `/admin-portal/users?status=pending`        | `[user]`                                                                                                                                                                                                 |
+| POST   | `/admin-portal/users/:id/approve`           | the updated user                                                                                                                                                                                         |
+| POST   | `/admin-portal/users/:id/reject`            | the updated user. Body `{ reason? }`                                                                                                                                                                     |
+| GET    | `/admin-portal/users/:id/sub-accounts`      | `{ limit, accounts: [{ id, username, fullName, email, active, createdAt, signedIn }] }`                                                                                                                  |
+| POST   | `/admin-portal/users/:id/sub-accounts`      | Body `{ fullName?, email? }` (username and password are generated and the password is returned once; `username`/`password` may still be sent). 201. 409 `sub_account_limit` when the owner has none left |
+| PUT    | `/admin-portal/users/:id/sub-account-limit` | Body `{ limit }`: how many sub-accounts the owner has bought. Cannot go below the number that exist                                                                                                      |
+| PATCH  | `/admin-portal/sub-accounts/:id`            | Body `{ active?, password?, generatePassword?, fullName? }` (`generatePassword` returns the new password once). Disabling or a new password signs it out                                                 |
+| DELETE | `/admin-portal/sub-accounts/:id`            | 204                                                                                                                                                                                                      |
 
 ## Plants, machines, alerts (any signed-in user)
 
