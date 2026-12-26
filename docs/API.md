@@ -40,6 +40,14 @@ with `details: { limit, sessions: [{ id, device, createdAt, lastUsedAt }] }`. Re
 
 `user`: `{ id, username, fullName, email, role: "admin" | "user", status: "active" | "pending", isSubAccount }`
 
+**District and state owners.** Roles `district_owner` and `state_owner` are read-only logins that cover a
+district or a state (Tamil Nadu only for now; `user.state` / `user.district` say which). They see every
+mill whose plant has that district/state, with its dashboard, reports and alerts, and get 403 on every
+write. They get no push notifications and cannot reach the admin portal. Admins manage them under
+`/admin-portal/viewers` (GET list + `locations`, POST create, PATCH/DELETE `:id`) and set a mill's place
+with `GET /admin-portal/plants` and `PUT /admin-portal/plants/:id/location` `{ state, district }`.
+A mill with no district is hidden from them.
+
 **Sub-accounts.** An admin can give a mill owner extra logins (up to the count the owner has bought).
 A sub-account has its own username and password and one session at a time, sees and changes what the
 owner does (mills, thresholds, notification settings, reports) and gets the owner's alert pushes. It

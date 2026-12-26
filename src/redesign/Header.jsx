@@ -1,3 +1,4 @@
+import { roleLabel } from "../lib/roles";
 import { NavLink } from "react-router-dom";
 import logo from "../assets/images/logo.png";
 import { USE_MOCK } from "../config";
@@ -91,7 +92,7 @@ export function SiteHeader() {
           {name.slice(0, 2).toUpperCase()}
         </span>
         <span className="site-user">
-          {user?.username} · {user?.role === "admin" ? "Admin" : "User"}
+          {user?.username} · {roleLabel(user)}
         </span>
         <button
           className="site-logout x-logout"

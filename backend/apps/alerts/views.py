@@ -6,7 +6,7 @@ from rest_framework.views import APIView
 
 from apps.common import push
 from apps.common.permissions import IsPlantOwner
-from apps.plants.access import accessible_machines, data_owner
+from apps.plants.access import accessible_machines, data_owner, is_viewer
 
 from . import autoreport, engine
 from .dispatch import dispatch, refresh_all_dashboards
@@ -27,7 +27,9 @@ def alerts_for(user, plant=None):
     machines = accessible_machines(user)
     if plant:
         machines = machines.filter(gateway__plant__name=plant)
-    qs = Alert.objects.filter(machine__in=machines, threshold__owner=data_owner(user)).select_related("machine__gateway__plant")
+    qs = Alert.objects.filter(machine__in=machines).select_related("machine__gateway__plant")
+    if not is_viewer(user):
+        qs = qs.filter(threshold__owner=data_owner(user))
     active = qs.filter(status=Alert.Status.ACTIVE).order_by("-since")
     recovered = qs.filter(status=Alert.Status.RECOVERED).order_by("-recovered_at")[:RECOVERED_KEPT]
     return [alert_json(a) for a in [*active, *recovered]]
@@ -52,6 +54,8 @@ def _after_threshold_change(user):
 
 class ThresholdListView(OwnerView):
     def get(self, request):
+        if is_viewer(request.user):
+            return Response([])  # district / state owners have no limits of their own
         ensure_default_thresholds(data_owner(request.user).pk)
         return Response([threshold_json(t) for t in Threshold.objects.filter(owner=data_owner(request.user)).order_by("pk")])
 
@@ -90,6 +94,8 @@ class ThresholdDetailView(OwnerView):
 
 class NotificationSettingsView(OwnerView):
     def get(self, request):
+        if is_viewer(request.user):
+            return Response(notifications_json(NotificationSettings(owner=request.user)))
         n, _ = NotificationSettings.objects.get_or_create(owner=data_owner(request.user))
         return Response(notifications_json(n))
 

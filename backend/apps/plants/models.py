@@ -13,6 +13,10 @@ LIVE_STATUSES = ("assigned", "connected")
 
 class Plant(models.Model):
     name = models.CharField(max_length=100, unique=True)
+    # Where the mill is. Empty until an admin sets it; district and state owners only see
+    # mills in their own district or state.
+    state = models.CharField(max_length=60, blank=True, default="", db_index=True)
+    district = models.CharField(max_length=60, blank=True, default="", db_index=True)
 
     class Meta:
         ordering = ["name"]

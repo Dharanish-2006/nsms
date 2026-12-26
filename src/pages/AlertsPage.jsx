@@ -1,5 +1,7 @@
 import { useMemo, useState } from "react";
+import { useAuth } from "../context/AuthContext";
 import { useData } from "../context/DataContext";
+import { areaLabel, isViewer } from "../lib/roles";
 import { istHm12, istMonthDay } from "../lib/format";
 import { statusOf } from "../lib/status";
 import { PARAMS, fmtParam } from "../lib/params";
@@ -7,7 +9,10 @@ import "../redesign/alerts.css";
 
 export default function AlertsPage() {
   const { alerts, machines, lastUpdate } = useData();
+  const { user } = useAuth();
+  const viewer = isViewer(user);
   const [machineF, setMachineF] = useState("all");
+  const [millF, setMillF] = useState("all");
   const [statusF, setStatusF] = useState("active");
 
   const filtered = useMemo(
@@ -15,9 +20,10 @@ export default function AlertsPage() {
       alerts.filter(
         (a) =>
           (machineF === "all" || a.machineId === machineF) &&
+          (millF === "all" || a.plant === millF) &&
           (statusF === "all" || a.status === statusF),
       ),
-    [alerts, machineF, statusF],
+    [alerts, machineF, millF, statusF],
   );
   const heading =
     statusF === "recovered"
@@ -31,24 +37,43 @@ export default function AlertsPage() {
       <section className="head">
         <div>
           <h1>Alerts</h1>
+          {viewer && <div className="intro">All mills in {areaLabel(user)}</div>}
         </div>
       </section>
       <section className="alert-filters" aria-label="Filter alerts">
-        <div className="filter">
-          <label htmlFor="machine-filter">Machine</label>
-          <select
-            id="machine-filter"
-            value={machineF}
-            onChange={(e) => setMachineF(e.target.value)}
-          >
-            <option value="all">All machines</option>
-            {machines.map((m) => (
-              <option key={m.id} value={m.id}>
-                {m.name}
-              </option>
-            ))}
-          </select>
-        </div>
+        {viewer ? (
+          <div className="filter">
+            <label htmlFor="mill-filter">Mill</label>
+            <select
+              id="mill-filter"
+              value={millF}
+              onChange={(e) => setMillF(e.target.value)}
+            >
+              <option value="all">All mills</option>
+              {[...new Set(alerts.map((a) => a.plant))].sort().map((p) => (
+                <option key={p} value={p}>
+                  {p}
+                </option>
+              ))}
+            </select>
+          </div>
+        ) : (
+          <div className="filter">
+            <label htmlFor="machine-filter">Machine</label>
+            <select
+              id="machine-filter"
+              value={machineF}
+              onChange={(e) => setMachineF(e.target.value)}
+            >
+              <option value="all">All machines</option>
+              {machines.map((m) => (
+                <option key={m.id} value={m.id}>
+                  {m.name}
+                </option>
+              ))}
+            </select>
+          </div>
+        )}
         <div className="filter">
           <label htmlFor="status-filter">Status</label>
           <select

@@ -16,6 +16,8 @@ const AdminLayout = lazy(() =>
 );
 const AdminDashboard = lazy(() => import("./pages/admin/AdminDashboard"));
 const AdminUsers = lazy(() => import("./pages/admin/AdminUsers"));
+const AdminAreaOwners = lazy(() => import("./pages/admin/AdminAreaOwners"));
+const AdminMills = lazy(() => import("./pages/admin/AdminMills"));
 const AdminGateways = lazy(() => import("./pages/admin/AdminGateways"));
 const AdminGatewayDetail = lazy(() => import("./pages/admin/AdminGatewayDetail"));
 const AdminConnections = lazy(() => import("./pages/admin/AdminConnections"));
@@ -43,6 +45,8 @@ export default function App() {
             <Route path="admin" element={<AdminLayout />}>
               <Route index element={<AdminDashboard />} />
               <Route path="users" element={<AdminUsers />} />
+              <Route path="area-owners" element={<AdminAreaOwners />} />
+              <Route path="mills" element={<AdminMills />} />
               <Route path="gateways" element={<AdminGateways />} />
               <Route path="gateways/:id" element={<AdminGatewayDetail />} />
               <Route path="connections" element={<AdminConnections />} />

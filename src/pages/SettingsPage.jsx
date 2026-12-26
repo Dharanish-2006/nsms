@@ -1,3 +1,4 @@
+import { areaLabel, isViewer } from "../lib/roles";
 import { useCallback, useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 import { api } from "../api";
@@ -697,23 +698,28 @@ function DeleteAccountPanel() {
 
 export default function SettingsPage() {
   const { logout, user } = useAuth();
+  const viewer = isViewer(user);
   return (
     <main className="x-settings-page" id="main">
       <section className="head">
         <div>
           <h1>Settings</h1>
-          <div className="intro">Manage your mill, machines and alert thresholds.</div>
+          <div className="intro">
+            {viewer
+              ? `View-only access to ${areaLabel(user)}. You can change your password here.`
+              : "Manage your mill, machines and alert thresholds."}
+          </div>
         </div>
       </section>
       <div className="settings-grid">
         <div className="stack">
-          <PlantNamePanel />
+          {!viewer && <PlantNamePanel />}
           <PasswordPanel />
-          <MachinesPanel />
+          {!viewer && <MachinesPanel />}
         </div>
         <div className="stack">
-          <PushPanel />
-          <ThresholdPanel />
+          {!viewer && <PushPanel />}
+          {!viewer && <ThresholdPanel />}
           <section className="x-panel logout-card">
             <h2>Log out</h2>
             <p>End your session on this device. You will be asked to confirm.</p>
@@ -725,7 +731,7 @@ export default function SettingsPage() {
               Log out
             </button>
           </section>
-          {!user?.isSubAccount && <DeleteAccountPanel />}
+          {!user?.isSubAccount && !viewer && <DeleteAccountPanel />}
         </div>
       </div>
     </main>

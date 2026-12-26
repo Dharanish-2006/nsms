@@ -7,7 +7,7 @@ from django.utils import timezone
 
 from apps.alerts.models import AlertEvent
 from apps.common.timeutil import day_start_at, local_hour_start, shift_date, to_ms
-from apps.plants.access import accessible_machines, data_owner, window_q
+from apps.plants.access import accessible_machines, data_owner, is_viewer, window_q
 from apps.plants.models import Machine
 
 from . import metrics
@@ -269,12 +269,13 @@ def reports_analytics(user, plant=None, range_id="today", machine_id=None, now=N
 
     events_qs = AlertEvent.objects.filter(
         window_q(user, gateway_field="machine__gateway", time_field="occurred_at"),
-        owner=data_owner(user),
         machine_id__in=ids,
         kind=AlertEvent.Kind.RAISED,
         occurred_at__gte=start,
         occurred_at__lt=end,
     ).order_by("occurred_at")
+    if not is_viewer(user):
+        events_qs = events_qs.filter(owner=data_owner(user))
 
     problems_by_machine = defaultdict(lambda: {"counts": defaultdict(int), "last": None})
     slots = _time_slots(start, end, mode)

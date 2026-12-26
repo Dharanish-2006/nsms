@@ -15,6 +15,7 @@ from apps.common.realtime import notify_user_access_changed
 from apps.common.timeutil import to_ms
 from apps.enquiries.models import Enquiry
 from apps.plants import services
+from apps.plants.locations import LOCATIONS, valid_location
 from apps.plants.models import LIVE_STATUSES, Gateway, GatewayAssignment, Machine, Plant
 from apps.telemetry.publish import publish_machine_change
 from apps.telemetry.views import MachineEditSerializer, apply_machine_edit
@@ -499,3 +500,185 @@ class SubAccountView(AdminView):
         )
         transaction.on_commit(lambda: notify_user_access_changed(sub_id))
         return Response(status=204)
+
+
+# ---- District and state owners: read-only logins that cover a district or a state ----
+
+VIEWER_ROLES = (User.Role.DISTRICT_OWNER, User.Role.STATE_OWNER)
+
+
+def viewer_row(u):
+    return {
+        "id": str(u.pk),
+        "username": u.username,
+        "fullName": u.full_name,
+        "email": "" if u.email.endswith(SUB_EMAIL_DOMAIN) else u.email,
+        "role": u.role,
+        "state": u.state,
+        "district": u.district,
+        "active": u.is_active,
+        "createdAt": to_ms(u.date_joined),
+        "signedIn": u.auth_tokens.exists(),
+    }
+
+
+def _check_scope(role, state, district):
+    if not valid_location(state, district if role == User.Role.DISTRICT_OWNER else ""):
+        raise ApiError("Choose a state and district from the list.", 422, "validation")
+    if role == User.Role.DISTRICT_OWNER and not district:
+        raise ApiError("Choose a district.", 422, "validation")
+
+
+class ViewerCreateSerializer(serializers.Serializer):
+    role = serializers.ChoiceField(VIEWER_ROLES)
+    username = serializers.RegexField(r"^[\w.@+-]{3,150}$", max_length=150)
+    fullName = serializers.CharField(max_length=150, required=False, allow_blank=True, default="")
+    email = serializers.EmailField(required=False, allow_blank=True, default="")
+    password = serializers.CharField(max_length=256, trim_whitespace=False)
+    state = serializers.CharField(max_length=60)
+    district = serializers.CharField(max_length=60, required=False, allow_blank=True, default="")
+
+
+class ViewerEditSerializer(serializers.Serializer):
+    fullName = serializers.CharField(max_length=150, required=False)
+    active = serializers.BooleanField(required=False)
+    password = serializers.CharField(max_length=256, trim_whitespace=False, required=False)
+    state = serializers.CharField(max_length=60, required=False)
+    district = serializers.CharField(max_length=60, required=False, allow_blank=True)
+
+
+class ViewerListView(AdminView):
+    def get(self, request):
+        users = User.objects.filter(role__in=VIEWER_ROLES).order_by("role", "state", "district", "username")
+        return Response(
+            {
+                "locations": LOCATIONS,
+                "accounts": [viewer_row(u) for u in users],
+            }
+        )
+
+    @transaction.atomic
+    def post(self, request):
+        s = ViewerCreateSerializer(data=request.data)
+        s.is_valid(raise_exception=True)
+        d = s.validated_data
+        district = d["district"] if d["role"] == User.Role.DISTRICT_OWNER else ""
+        _check_scope(d["role"], d["state"], district)
+        if User.objects.filter(username__iexact=d["username"]).exists():
+            raise ApiError("That username is already taken.", 409, "username_taken")
+        email = d["email"].strip().lower() or f"{d['username'].lower()}{SUB_EMAIL_DOMAIN}"
+        if User.objects.filter(email__iexact=email).exists():
+            raise ApiError("An account with that email already exists.", 409, "email_taken")
+        u = User(
+            username=d["username"], email=email, full_name=d["fullName"].strip(),
+            role=d["role"], requested_role=User.Role.USER, status=User.Status.ACTIVE,
+            state=d["state"], district=district,
+            decided_at=timezone.now(), decided_by=request.user,
+        )  # fmt: skip
+        _check_password(d["password"], u)
+        u.set_password(d["password"])
+        u.save()
+        AdminAuditLog.record(
+            request.user, AdminAuditLog.Action.VIEWER_CREATED, "user", u.pk,
+            f"{u.username}: {u.role} {district or d['state']}",
+        )  # fmt: skip
+        return Response(viewer_row(u), status=201)
+
+
+class ViewerView(AdminView):
+    @transaction.atomic
+    def patch(self, request, pk):
+        u = get_object_or_404(User.objects.select_for_update(), pk=pk, role__in=VIEWER_ROLES)
+        s = ViewerEditSerializer(data=request.data)
+        s.is_valid(raise_exception=True)
+        d = s.validated_data
+        changed = []
+        if "fullName" in d:
+            u.full_name = d["fullName"].strip()
+            changed.append("name")
+        if "state" in d or "district" in d:
+            state = d.get("state", u.state)
+            district = d.get("district", u.district) if u.role == User.Role.DISTRICT_OWNER else ""
+            _check_scope(u.role, state, district)
+            u.state, u.district = state, district
+            changed.append("area")
+        if "active" in d:
+            u.is_active = d["active"]
+            changed.append("enabled" if d["active"] else "disabled")
+        if "password" in d:
+            _check_password(d["password"], u)
+            u.set_password(d["password"])
+            changed.append("password")
+        u.save()
+        if "password" in d or d.get("active") is False:
+            u.auth_tokens.all().delete()
+        if "state" in d or "district" in d or "password" in d or d.get("active") is False:
+            notify_user_access_changed(u.pk)
+        AdminAuditLog.record(
+            request.user, AdminAuditLog.Action.VIEWER_UPDATED, "user", u.pk,
+            f"{u.username}: {', '.join(changed)}",
+        )  # fmt: skip
+        return Response(viewer_row(u))
+
+    put = patch
+
+    @transaction.atomic
+    def delete(self, request, pk):
+        u = get_object_or_404(User.objects.select_for_update(), pk=pk, role__in=VIEWER_ROLES)
+        uid, name = u.pk, u.username
+        u.delete()
+        AdminAuditLog.record(request.user, AdminAuditLog.Action.VIEWER_REMOVED, "user", uid, name)
+        transaction.on_commit(lambda: notify_user_access_changed(uid))
+        return Response(status=204)
+
+
+class PlantLocationSerializer(serializers.Serializer):
+    state = serializers.CharField(max_length=60, allow_blank=True)
+    district = serializers.CharField(max_length=60, allow_blank=True, required=False, default="")
+
+
+class PlantListAdminView(AdminView):
+    def get(self, request):
+        plants = Plant.objects.annotate(n=Count("gateways")).filter(n__gt=0).order_by("name")
+        live = {}
+        for a in GatewayAssignment.objects.filter(status__in=LIVE_STATUSES).select_related("user", "gateway"):
+            live.setdefault(a.gateway.plant_id, a.user)
+        return Response(
+            {
+                "locations": LOCATIONS,
+                "plants": [
+                    {
+                        "id": p.pk,
+                        "name": p.name,
+                        "state": p.state,
+                        "district": p.district,
+                        "gateways": p.n,
+                        "owner": _person(live.get(p.pk)),
+                    }
+                    for p in plants
+                ],
+            }
+        )
+
+
+class PlantLocationView(AdminView):
+    @transaction.atomic
+    def put(self, request, pk):
+        plant = get_object_or_404(Plant.objects.select_for_update(), pk=pk)
+        s = PlantLocationSerializer(data=request.data)
+        s.is_valid(raise_exception=True)
+        state, district = s.validated_data["state"], s.validated_data["district"]
+        if state or district:
+            if not (state and district and valid_location(state, district)):
+                raise ApiError("Choose a state and district from the list.", 422, "validation")
+        old = f"{plant.district or '-'}, {plant.state or '-'}"
+        plant.state, plant.district = state, district
+        plant.save(update_fields=["state", "district"])
+        AdminAuditLog.record(
+            request.user, AdminAuditLog.Action.PLANT_LOCATION_SET, "plant", plant.pk,
+            f"{plant.name}: {old} -> {district or '-'}, {state or '-'}",
+        )  # fmt: skip
+        # Whoever covers the old or new area sees a different set of mills now.
+        for uid in User.objects.filter(role__in=VIEWER_ROLES, is_active=True).values_list("pk", flat=True):
+            transaction.on_commit(lambda uid=uid: notify_user_access_changed(uid))
+        return Response({"id": plant.pk, "name": plant.name, "state": state, "district": district})

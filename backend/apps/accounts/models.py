@@ -19,6 +19,9 @@ class User(AbstractUser):
     class Role(models.TextChoices):
         ADMIN = "admin"
         USER = "user"
+        # Read-only overseers: they see every mill in their district / state and change nothing.
+        DISTRICT_OWNER = "district_owner"
+        STATE_OWNER = "state_owner"
 
     class Status(models.TextChoices):
         ACTIVE = "active"
@@ -27,14 +30,17 @@ class User(AbstractUser):
 
     email = models.EmailField(unique=True)
     full_name = models.CharField(max_length=150, blank=True)
-    role = models.CharField(max_length=10, choices=Role.choices, default=Role.USER)
-    requested_role = models.CharField(max_length=10, choices=Role.choices, default=Role.USER)
+    role = models.CharField(max_length=20, choices=Role.choices, default=Role.USER)
+    requested_role = models.CharField(max_length=20, choices=Role.choices, default=Role.USER)
     status = models.CharField(max_length=10, choices=Status.choices, default=Status.PENDING)
     decided_at = models.DateTimeField(null=True, blank=True)
     decided_by = models.ForeignKey(
         "self", null=True, blank=True, on_delete=models.SET_NULL, related_name="+"
     )
     rejection_reason = models.CharField(max_length=300, blank=True)
+    # What a district / state owner covers (empty for everybody else).
+    state = models.CharField(max_length=60, blank=True, default="")
+    district = models.CharField(max_length=60, blank=True, default="")
     # A sub-account is an extra login for a mill owner. It is created by an admin, sees and does
     # what the owner does, and is removed with the owner. Owners cannot have a parent.
     parent = models.ForeignKey(
@@ -47,6 +53,10 @@ class User(AbstractUser):
 
     def __str__(self):
         return self.username
+
+    @property
+    def is_viewer(self):
+        return self.role in (self.Role.DISTRICT_OWNER, self.Role.STATE_OWNER)
 
     @property
     def is_sub_account(self):
@@ -115,6 +125,10 @@ class AdminAuditLog(models.Model):
         SUB_ACCOUNT_UPDATED = "sub_account_updated"
         SUB_ACCOUNT_REMOVED = "sub_account_removed"
         SUB_ACCOUNT_LIMIT_SET = "sub_account_limit_set"
+        VIEWER_CREATED = "viewer_created"
+        VIEWER_UPDATED = "viewer_updated"
+        VIEWER_REMOVED = "viewer_removed"
+        PLANT_LOCATION_SET = "plant_location_set"
 
     admin = models.ForeignKey(
         settings.AUTH_USER_MODEL, null=True, on_delete=models.SET_NULL, related_name="audit_entries"

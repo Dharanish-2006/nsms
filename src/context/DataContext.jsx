@@ -9,6 +9,8 @@ import {
 import { api } from "../api";
 import { config } from "../config";
 import { sortAlerts } from "../lib/alerts";
+import { useAuth } from "./AuthContext";
+import { isViewer } from "../lib/roles";
 
 const PLANT_KEY = "rmm.plant";
 const MAX_BACKOFF_MS = 60000;
@@ -31,6 +33,8 @@ const writePlant = (name) => {
 };
 
 export function DataProvider({ children }) {
+  const { user } = useAuth();
+  const viewer = isViewer(user);
   const [plants, setPlants] = useState([]);
   const [plant, setPlantState] = useState(readPlant);
   const [thresholds, setThresholds] = useState([]);
@@ -84,7 +88,8 @@ export function DataProvider({ children }) {
         const opts = { signal: controller.signal };
         const [m, a] = await Promise.all([
           api.machines.list(plant, opts),
-          api.alerts.list(plant, opts),
+          // District / state owners get the alerts of every mill in their area.
+          api.alerts.list(viewer ? undefined : plant, opts),
         ]);
         if (cancelled) return;
         failures = 0;
@@ -119,7 +124,7 @@ export function DataProvider({ children }) {
       controller.abort();
       document.removeEventListener("visibilitychange", onVisible);
     };
-  }, [staticReady, plant, reloadKey, refreshKey]);
+  }, [staticReady, plant, viewer, reloadKey, refreshKey]);
 
   const refresh = useCallback(() => setRefreshKey((n) => n + 1), []);
   const reload = useCallback(() => {

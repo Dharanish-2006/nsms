@@ -14,6 +14,8 @@ def user_json(user):
         "status": user.status,
         "requestedRole": user.requested_role,
         "isSubAccount": user.parent_id is not None,
+        "state": user.state,
+        "district": user.district,
     }
 
 

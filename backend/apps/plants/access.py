@@ -22,6 +22,24 @@ def data_owner(user):
     return user.parent if user.parent_id else user
 
 
+def is_viewer(user):
+    """District / state owners: read-only, see every mill in their district or state."""
+    return (
+        user.role in ("district_owner", "state_owner")
+        and user.status == "active"
+        and user.is_active
+        and bool(user.state)
+        and (user.role == "state_owner" or bool(user.district))
+    )
+
+
+def _viewer_plants(user):
+    qs = Plant.objects.filter(state=user.state)
+    if user.role == "district_owner":
+        qs = qs.filter(district=user.district)
+    return qs
+
+
 def _is_owner(user):
     if not (user.role == "user" and user.status == "active" and user.is_active):
         return False
@@ -33,6 +51,8 @@ def _is_owner(user):
 
 def accessible_gateways(user):
     qs = Gateway.objects.select_related("plant")
+    if is_viewer(user):
+        return qs.filter(plant__in=_viewer_plants(user))
     if not _is_owner(user):
         return qs.none()
     return qs.filter(assignments__user=data_owner(user), assignments__status=CONNECTED)
@@ -40,6 +60,8 @@ def accessible_gateways(user):
 
 def accessible_machines(user):
     qs = Machine.objects.select_related("gateway__plant")
+    if is_viewer(user):
+        return qs.filter(gateway__plant__in=_viewer_plants(user), configured=True)
     if not _is_owner(user):
         return qs.none()
     return qs.filter(
@@ -50,6 +72,8 @@ def accessible_machines(user):
 
 
 def accessible_plants(user):
+    if is_viewer(user):
+        return _viewer_plants(user).filter(gateways__isnull=False).distinct()
     if not _is_owner(user):
         return Plant.objects.none()
     return Plant.objects.filter(
@@ -74,6 +98,8 @@ _HOUR = timedelta(hours=1)
 
 
 def window_q(user, *, gateway_field="machine__gateway", time_field="hour", pad=_HOUR):
+    if is_viewer(user):
+        return Q()  # they oversee the mill, whoever owned it at the time
     now = timezone.now()
     q = Q(pk__in=[])
     periods = ConnectionPeriod.objects.filter(assignment__user=data_owner(user)).select_related("assignment")

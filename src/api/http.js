@@ -87,6 +87,18 @@ export const httpApi = {
       request(`/admin-portal/sub-accounts/${enc(id)}`, { method: "PATCH", body }),
     removeSubAccount: (id) =>
       request(`/admin-portal/sub-accounts/${enc(id)}`, { method: "DELETE" }),
+    viewers: () => request("/admin-portal/viewers"),
+    createViewer: (body) => request("/admin-portal/viewers", { method: "POST", body }),
+    updateViewer: (id, body) =>
+      request(`/admin-portal/viewers/${enc(id)}`, { method: "PATCH", body }),
+    removeViewer: (id) =>
+      request(`/admin-portal/viewers/${enc(id)}`, { method: "DELETE" }),
+    plants: () => request("/admin-portal/plants"),
+    setPlantLocation: (id, state, district) =>
+      request(`/admin-portal/plants/${enc(id)}/location`, {
+        method: "PUT",
+        body: { state, district },
+      }),
     gateways: (query) => request("/admin-portal/gateways", { query }),
     rotateKey: (id, remarks) =>
       request(`/admin-portal/gateways/${enc(id)}/rotate-key`, {

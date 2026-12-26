@@ -258,6 +258,30 @@ export function createAdminMock({ users, saveUsers, requireAdmin, fail }) {
       await requireAdmin();
       fail(501, "Sub-accounts are not available in the demo.", "demo");
     },
+    async viewers() {
+      await requireAdmin();
+      return { locations: {}, accounts: [] };
+    },
+    async plants() {
+      await requireAdmin();
+      return { locations: {}, plants: [] };
+    },
+    async createViewer() {
+      await requireAdmin();
+      fail(501, "District and state owners are not available in the demo.", "demo");
+    },
+    async updateViewer() {
+      await requireAdmin();
+      fail(501, "District and state owners are not available in the demo.", "demo");
+    },
+    async removeViewer() {
+      await requireAdmin();
+      fail(501, "District and state owners are not available in the demo.", "demo");
+    },
+    async setPlantLocation() {
+      await requireAdmin();
+      fail(501, "Mill locations are not available in the demo.", "demo");
+    },
     approveUser: (id) => decide(id, true),
     rejectUser: (id, reason) => decide(id, false, (reason ?? "").trim()),
     async gateways(query = {}) {

@@ -12,6 +12,8 @@ import "./admin.css";
 const items = [
   { label: "Dashboard", to: "/admin", end: true, icon: icons.navDashboard },
   { label: "User approval", to: "/admin/users", icon: icons.navAlerts },
+  { label: "District & state owners", to: "/admin/area-owners", icon: icons.navAlerts },
+  { label: "Mill locations", to: "/admin/mills", icon: icons.navSettings },
   { label: "Gateways", to: "/admin/gateways", icon: icons.navSettings },
   { label: "Enquiries", to: "/admin/enquiries", icon: icons.navAlerts },
   { label: "Orders", to: "/admin/orders", icon: icons.navReports },
