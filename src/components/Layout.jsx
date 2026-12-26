@@ -2,6 +2,7 @@ import { lazy, Suspense, useEffect } from "react";
 import { Navigate, Outlet, useLocation } from "react-router-dom";
 import { USE_MOCK } from "../config";
 import { useAuth } from "../context/AuthContext";
+import { isViewer } from "../lib/roles";
 import { DataProvider, useData } from "../context/DataContext";
 import { SiteHeader } from "../redesign/Header";
 import "../redesign/site.css";
@@ -39,19 +40,23 @@ function Banners() {
 }
 
 const pageOf = (path) =>
-  path.startsWith("/reports")
-    ? "reports"
-    : path.startsWith("/alerts")
-      ? "alerts"
-      : path.startsWith("/settings")
-        ? "settings"
-        : path.startsWith("/machines")
-          ? "other"
-          : "dashboard";
+  path.startsWith("/mills")
+    ? "mills"
+    : path.startsWith("/reports")
+      ? "reports"
+      : path.startsWith("/alerts")
+        ? "alerts"
+        : path.startsWith("/settings")
+          ? "settings"
+          : path.startsWith("/machines")
+            ? "other"
+            : "dashboard";
 
 function Shell() {
   const { status, error, reload, plant } = useData();
+  const { user } = useAuth();
   const { pathname } = useLocation();
+  const viewer = isViewer(user);
   useSeo({ title: `${titleFor(pathname)} | RicemillMart`, path: pathname, index: false });
   const page = pageOf(pathname);
   return (
@@ -65,7 +70,14 @@ function Shell() {
       <PushToast />
       {status === "loading" && <PageLoader label="Loading plant data…" />}
       {status === "error" && <ErrorPanel message={error} onRetry={reload} />}
-      {status === "ready" && !plant && page !== "settings" && (
+      {/* District / state owners pick a mill first. */}
+      {status === "ready" &&
+        viewer &&
+        !plant &&
+        (page === "dashboard" || page === "reports" || page === "other") && (
+          <Navigate to="/mills" replace />
+        )}
+      {status === "ready" && !viewer && !plant && page !== "settings" && (
         <main id="main" className="page">
           <section className="x-panel" style={{ margin: "24px auto", maxWidth: 560 }}>
             <h1 style={{ fontSize: 20 }}>No mill to show yet</h1>
@@ -77,7 +89,12 @@ function Shell() {
         </main>
       )}
       {status === "ready" &&
-        (plant || page === "settings") &&
+        (plant || viewer || page === "settings") &&
+        !(
+          viewer &&
+          !plant &&
+          (page === "dashboard" || page === "reports" || page === "other")
+        ) &&
         (page === "other" ? (
           <main id="main" className="page">
             <Outlet />

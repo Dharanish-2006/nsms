@@ -134,6 +134,7 @@ export const httpApi = {
 
   plants: {
     list: (opts) => request("/plants", opts),
+    mills: (opts) => request("/mills", opts),
     rename: (name, newName) =>
       request("/plants/rename", { method: "POST", body: { name, newName } }),
   },

@@ -1,6 +1,8 @@
 import hmac
+from datetime import timedelta
 
 from django.conf import settings
+from django.utils import timezone
 from rest_framework import serializers
 from rest_framework.permissions import AllowAny
 from rest_framework.response import Response
@@ -9,9 +11,10 @@ from rest_framework.views import APIView
 
 from apps.common.errors import ApiError
 from apps.common.permissions import IsPlantOwner
+from apps.common.timeutil import to_ms
 
-from .access import accessible_gateways, accessible_plants
-from .models import Plant
+from .access import CONNECTED, accessible_gateways, accessible_machines, accessible_plants, is_viewer
+from .models import GatewayAssignment, Plant
 from .services import register_unverified
 
 
@@ -91,3 +94,49 @@ class GatewayProvisionView(APIView):
             {"gatewayId": str(gateway.pk), "apiKey": gateway._first_key, "status": "verified" if gateway.verified else "awaiting_verification"},
             status=201,
         )
+
+
+class MillListView(APIView):
+    """District and state owners: every mill in their area, one row each, to pick from."""
+
+    permission_classes = [IsPlantOwner]
+
+    def get(self, request):
+        user = request.user
+        if not is_viewer(user):
+            return Response([])
+        from django.db.models import Count, Q
+
+        from apps.alerts.models import Alert
+        from apps.telemetry.models import MachineState
+
+        now = timezone.now()
+        fresh = now - timedelta(seconds=settings.MILL_LIVE_SEC)
+        machines = accessible_machines(user)
+        rows = {}
+        for m in machines.values("gateway__plant__name", "gateway__plant__district", "pk"):
+            r = rows.setdefault(
+                m["gateway__plant__name"],
+                {"name": m["gateway__plant__name"], "district": m["gateway__plant__district"],
+                 "machines": 0, "running": 0, "alerts": 0, "lastDataMs": 0, "owner": ""},
+            )  # fmt: skip
+            r["machines"] += 1
+        for st in MachineState.objects.filter(machine__in=machines).select_related("machine__gateway__plant"):
+            r = rows[st.machine.gateway.plant.name]
+            if st.received_at:
+                r["lastDataMs"] = max(r["lastDataMs"], to_ms(st.received_at))
+                if st.on and st.received_at >= fresh:
+                    r["running"] += 1
+        for a in (
+            Alert.objects.filter(machine__in=machines, status="active")
+            .values("machine__gateway__plant__name")
+            .annotate(n=Count("pk"))
+        ):
+            rows[a["machine__gateway__plant__name"]]["alerts"] = a["n"]
+        for a in GatewayAssignment.objects.filter(
+            status=CONNECTED, gateway__in=accessible_gateways(user)
+        ).select_related("user", "gateway__plant"):
+            name = a.gateway.plant.name
+            if name in rows and not rows[name]["owner"]:
+                rows[name]["owner"] = a.user.full_name or a.user.username
+        return Response(sorted(rows.values(), key=lambda r: r["name"].lower()))

@@ -36,7 +36,8 @@ export function DataProvider({ children }) {
   const { user } = useAuth();
   const viewer = isViewer(user);
   const [plants, setPlants] = useState([]);
-  const [plant, setPlantState] = useState(readPlant);
+  // District / state owners start at the mills list every time; nothing is remembered.
+  const [plant, setPlantState] = useState(() => (viewer ? "" : readPlant()));
   const [thresholds, setThresholds] = useState([]);
   const [live, setLive] = useState({ machines: [], alerts: [], serverTime: 0 });
   const [staticReady, setStaticReady] = useState(false);
@@ -53,7 +54,7 @@ export function DataProvider({ children }) {
         if (cancelled) return;
         setPlants(p);
         setThresholds(t);
-        setPlantState((cur) => (p.includes(cur) ? cur : (p[0] ?? "")));
+        setPlantState((cur) => (p.includes(cur) ? cur : viewer ? "" : (p[0] ?? "")));
         setStaticReady(true);
       })
       .catch((err) => {
@@ -64,12 +65,13 @@ export function DataProvider({ children }) {
     return () => {
       cancelled = true;
     };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [reloadKey]);
 
   // Live readings and alerts. Polls, backs off while the server is failing, and
   // pauses while the tab is hidden.
   useEffect(() => {
-    if (!staticReady || !plant) return undefined;
+    if (!staticReady || (!plant && !viewer)) return undefined;
     let cancelled = false;
     let running = false;
     let failures = 0;
@@ -87,7 +89,9 @@ export function DataProvider({ children }) {
       try {
         const opts = { signal: controller.signal };
         const [m, a] = await Promise.all([
-          api.machines.list(plant, opts),
+          plant
+            ? api.machines.list(plant, opts)
+            : { machines: [], serverTime: Date.now() },
           // District / state owners get the alerts of every mill in their area.
           api.alerts.list(viewer ? undefined : plant, opts),
         ]);
@@ -134,10 +138,13 @@ export function DataProvider({ children }) {
     setReloadKey((n) => n + 1);
   }, []);
 
-  const setPlant = useCallback((name) => {
-    setPlantState(name);
-    writePlant(name);
-  }, []);
+  const setPlant = useCallback(
+    (name) => {
+      setPlantState(name);
+      if (!viewer) writePlant(name);
+    },
+    [viewer],
+  );
 
   const renamePlant = useCallback(
     async (oldName, newName) => {
@@ -190,7 +197,7 @@ export function DataProvider({ children }) {
   );
 
   // An account with no mill (yet) has nothing to poll: it is ready, with an empty list.
-  const noMill = staticReady && !plant;
+  const noMill = staticReady && !plant && !viewer;
   const shownStatus = noMill && status === "loading" ? "ready" : status;
   const value = useMemo(
     () => ({

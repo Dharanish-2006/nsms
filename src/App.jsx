@@ -15,6 +15,7 @@ const AdminLayout = lazy(() =>
   import("./pages/admin/AdminLayout").then((m) => ({ default: m.AdminLayout })),
 );
 const AdminDashboard = lazy(() => import("./pages/admin/AdminDashboard"));
+const MillsPage = lazy(() => import("./pages/MillsPage"));
 const AdminUsers = lazy(() => import("./pages/admin/AdminUsers"));
 const AdminAreaOwners = lazy(() => import("./pages/admin/AdminAreaOwners"));
 const AdminMills = lazy(() => import("./pages/admin/AdminMills"));
@@ -59,6 +60,7 @@ export default function App() {
               <Route index element={<DashboardPage />} />
               {/* The old per-machine page was retired; keep old links working. */}
               <Route path="machines/*" element={<Navigate to="/" replace />} />
+              <Route path="mills" element={<MillsPage />} />
               <Route path="alerts" element={<AlertsPage />} />
               <Route path="reports" element={<ReportsPage />} />
               <Route path="settings" element={<SettingsPage />} />

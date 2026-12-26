@@ -129,6 +129,9 @@ AUTH_PASSWORD_VALIDATORS = [
     {"NAME": "django.contrib.auth.password_validation.NumericPasswordValidator"},
 ]
 AUTH_TOKEN_TTL_HOURS = env_int("AUTH_TOKEN_TTL_HOURS", 24 * 7)
+# A machine counts as live on the mills list when its last data is newer than this.
+MILL_LIVE_SEC = env_int("MILL_LIVE_SEC", 120)
+
 # How many devices one login can be signed in on at the same time (admins are not limited).
 # A mill owner who needs more logins gets sub-accounts from an admin.
 MAX_SESSIONS_PER_ACCOUNT = env_int("MAX_SESSIONS_PER_ACCOUNT", 1)

@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { Link } from "react-router-dom";
 import { api } from "../api";
 import {
   HighEnergyMotorsChart,
@@ -10,7 +11,9 @@ import {
 } from "../components/ReportCharts";
 import MachineTimeline from "../components/MachineTimeline";
 import ProductionForecast from "../components/ProductionForecast";
+import { useAuth } from "../context/AuthContext";
 import { useData } from "../context/DataContext";
+import { isViewer } from "../lib/roles";
 import { fmt, fmtRuntime, istDate, istDayKey } from "../lib/format";
 import { hasEnergyMetrics, hasPowerQuality, periodOf } from "../lib/machine";
 import { OPTIMAL_MIN_PCT, OVERLOAD_PCT, kwToHp, mechanicalOutput } from "../lib/motor";
@@ -87,6 +90,7 @@ function overallCards(sum, rangeLabel) {
 
 export default function ReportsPage() {
   const { machines, plant, plants, setPlant, lastUpdate } = useData();
+  const viewer = isViewer(useAuth().user);
   const [range, setRange] = useState("today");
   const [picked, setPicked] = useState(null);
   const [timelineData, setTimelineData] = useState(null);
@@ -158,18 +162,28 @@ export default function ReportsPage() {
           <h1>Reports</h1>
           <div className="reports-mill">{plant}</div>
         </div>
-        <select
-          className="x-plant-select"
-          aria-label="Plant"
-          value={plant}
-          onChange={(e) => setPlant(e.target.value)}
-        >
-          {plants.map((n) => (
-            <option key={n} value={n}>
-              {n}
-            </option>
-          ))}
-        </select>
+        {viewer ? (
+          <Link
+            className="x-plant-select x-back-mills"
+            to="/mills"
+            onClick={() => setPlant("")}
+          >
+            ← All mills
+          </Link>
+        ) : (
+          <select
+            className="x-plant-select"
+            aria-label="Plant"
+            value={plant}
+            onChange={(e) => setPlant(e.target.value)}
+          >
+            {plants.map((n) => (
+              <option key={n} value={n}>
+                {n}
+              </option>
+            ))}
+          </select>
+        )}
       </section>
 
       {analytics && (

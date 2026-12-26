@@ -332,6 +332,10 @@ export const mockApi = {
       await currentUser();
       return plants();
     },
+    async mills() {
+      await currentUser();
+      return [];
+    },
     async rename(name, newName) {
       await currentUser();
       return renamePlant(name, newName);

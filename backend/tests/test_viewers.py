@@ -117,3 +117,26 @@ def test_admin_sets_a_mills_location(admin_client, operator, user_client):
 def test_sub_accounts_and_viewers_do_not_mix(admin_client, operator):
     v = _viewer(admin_client, "district_owner")
     assert admin_client.post(f"/api/admin-portal/users/{v.pk}/sub-accounts", {"username": "x1x", "password": PW}, format="json").status_code == 404
+
+
+def test_viewer_ignores_a_gateway_nobody_is_connected_to(admin_client, operator):
+    plant = _mill("Salem Mill", "Salem", "gw-s", operator)
+    spare = Gateway(name="spare", plant=plant)  # same plant name, no owner connected
+    spare.save()
+    Machine.objects.create(id="spare-m1", name="Meter 2", type="sheller", rated_kw=0, gateway=spare, meter_id="2")
+    c = client_for(_viewer(admin_client, "district_owner"))
+    ids = [m["id"] for m in c.get("/api/machines?plant=Salem Mill").json()["machines"]]
+    assert ids == ["Salem Mill-m1"]
+    assert client_for(operator).get("/api/machines?plant=Salem Mill").json()["machines"][0]["id"] == "Salem Mill-m1"
+
+
+def test_mills_list_for_area_owners(admin_client, operator, other_user, user_client):
+    _mill("Salem Mill", "Salem", "gw-s", operator)
+    _mill("Erode Mill", "Erode", "gw-e", other_user)
+    c = client_for(_viewer(admin_client, "district_owner"))
+    rows = c.get("/api/mills").json()
+    assert [r["name"] for r in rows] == ["Salem Mill"]
+    assert rows[0]["district"] == "Salem" and rows[0]["machines"] == 1 and rows[0]["owner"]
+    s = client_for(_viewer(admin_client, "state_owner", district="", username="st1"))
+    assert [r["name"] for r in s.get("/api/mills").json()] == ["Erode Mill", "Salem Mill"]
+    assert user_client.get("/api/mills").json() == []  # owners have no use for it

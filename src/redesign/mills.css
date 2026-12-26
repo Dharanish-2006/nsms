@@ -1,0 +1,109 @@
+.mills-page {
+  max-width: 1100px;
+  margin: 0 auto;
+  padding: 20px max(16px, env(safe-area-inset-left, 0px)) 40px;
+}
+.mills-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 16px;
+}
+.mills-head h1 {
+  margin: 0;
+  font-size: 26px;
+}
+.mills-head p {
+  margin: 2px 0 0;
+  color: #617068;
+}
+.mills-tools {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  min-width: 0;
+}
+.mills-tools input,
+.mills-tools select {
+  min-height: 42px;
+  padding: 0 12px;
+  border: 1px solid #cfdcd3;
+  border-radius: 12px;
+  background: #fff;
+  font: inherit;
+}
+.mills-tools input {
+  width: min(320px, 100%);
+}
+.mills-list {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(260px, 1fr));
+  gap: 12px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.mills-list button {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 6px;
+  width: 100%;
+  padding: 14px 16px;
+  border: 1px solid #dfe8e1;
+  border-radius: 16px;
+  background: #fff;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+.mills-list button:hover,
+.mills-list button:focus-visible {
+  border-color: #2e8b57;
+  box-shadow: 0 2px 10px rgba(30, 80, 50, 0.12);
+}
+.mill-name {
+  font-weight: 700;
+  font-size: 16px;
+  overflow-wrap: anywhere;
+}
+.mill-sub,
+.mill-time {
+  color: #617068;
+  font-size: 13px;
+}
+.mill-stats {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.mill-pill {
+  padding: 3px 10px;
+  border-radius: 999px;
+  background: #eef2ef;
+  color: #46564c;
+  font-size: 12.5px;
+  font-weight: 600;
+}
+.mill-pill.on {
+  background: #e1f4e6;
+  color: #1c6b3a;
+}
+.mill-pill.alert {
+  background: #fde8e6;
+  color: #b42318;
+}
+.mills-empty {
+  padding: 28px 8px;
+  color: #617068;
+  text-align: center;
+}
+.x-back-mills {
+  display: inline-flex;
+  align-items: center;
+  text-decoration: none;
+  color: inherit;
+  cursor: pointer;
+}

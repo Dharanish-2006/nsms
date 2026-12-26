@@ -1,4 +1,4 @@
-import { roleLabel } from "../lib/roles";
+import { isViewer, roleLabel } from "../lib/roles";
 import { NavLink } from "react-router-dom";
 import logo from "../assets/images/logo.png";
 import { USE_MOCK } from "../config";
@@ -13,6 +13,14 @@ const stroke = {
   strokeLinejoin: "round",
   "aria-hidden": true,
 };
+
+const MILLS_NAV = [
+  "Mills",
+  "/mills",
+  <svg key="m" {...stroke}>
+    <path d="M4 20V9l6 3V9l6 3V5h4v15z" />
+  </svg>,
+];
 
 const NAV = [
   [
@@ -69,17 +77,19 @@ export function SiteHeader() {
         <img className="site-logo" src={logo} alt="RiceMillMart.com" />
       </NavLink>
       <nav className="site-nav" aria-label="Main navigation">
-        {NAV.map(([label, to, icon]) => (
-          <NavLink
-            key={to}
-            to={to}
-            end={to === "/"}
-            className={({ isActive }) => (isActive ? "current" : undefined)}
-          >
-            {icon}
-            <span>{label}</span>
-          </NavLink>
-        ))}
+        {(isViewer(user) ? [MILLS_NAV, ...NAV.filter((n) => n[1] !== "/")] : NAV).map(
+          ([label, to, icon]) => (
+            <NavLink
+              key={to}
+              to={to}
+              end={to === "/"}
+              className={({ isActive }) => (isActive ? "current" : undefined)}
+            >
+              {icon}
+              <span>{label}</span>
+            </NavLink>
+          ),
+        )}
       </nav>
       <div className="site-account">
         {USE_MOCK && (

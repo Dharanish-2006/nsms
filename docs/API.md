@@ -46,7 +46,8 @@ mill whose plant has that district/state, with its dashboard, reports and alerts
 write. They get no push notifications and cannot reach the admin portal. Admins manage them under
 `/admin-portal/viewers` (GET list + `locations`, POST create, PATCH/DELETE `:id`) and set a mill's place
 with `GET /admin-portal/plants` and `PUT /admin-portal/plants/:id/location` `{ state, district }`.
-A mill with no district is hidden from them.
+A mill with no district is hidden from them, and so is any gateway in it that no owner is connected to.
+`GET /mills` lists their mills (`name, district, owner, machines, running, alerts, lastDataMs`) for the mills page.
 
 **Sub-accounts.** An admin can give a mill owner extra logins (up to the count the owner has bought).
 A sub-account has its own username and password and one session at a time, sees and changes what the

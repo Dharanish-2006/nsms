@@ -33,6 +33,15 @@ def is_viewer(user):
     )
 
 
+def _viewer_gateways(user):
+    """Gateways in their area that are connected to an owner. A gateway nobody is connected to
+    (a spare or test unit) is not a working mill, even when it carries the same plant name."""
+    live = GatewayAssignment.objects.filter(status=CONNECTED).values("gateway_id")
+    return Gateway.objects.select_related("plant").filter(
+        plant__in=_viewer_plants(user), pk__in=live
+    )
+
+
 def _viewer_plants(user):
     qs = Plant.objects.filter(state=user.state)
     if user.role == "district_owner":
@@ -52,7 +61,7 @@ def _is_owner(user):
 def accessible_gateways(user):
     qs = Gateway.objects.select_related("plant")
     if is_viewer(user):
-        return qs.filter(plant__in=_viewer_plants(user))
+        return _viewer_gateways(user)
     if not _is_owner(user):
         return qs.none()
     return qs.filter(assignments__user=data_owner(user), assignments__status=CONNECTED)
@@ -61,7 +70,7 @@ def accessible_gateways(user):
 def accessible_machines(user):
     qs = Machine.objects.select_related("gateway__plant")
     if is_viewer(user):
-        return qs.filter(gateway__plant__in=_viewer_plants(user), configured=True)
+        return qs.filter(gateway__in=_viewer_gateways(user), configured=True)
     if not _is_owner(user):
         return qs.none()
     return qs.filter(
@@ -73,7 +82,7 @@ def accessible_machines(user):
 
 def accessible_plants(user):
     if is_viewer(user):
-        return _viewer_plants(user).filter(gateways__isnull=False).distinct()
+        return _viewer_plants(user).filter(gateways__in=_viewer_gateways(user)).distinct()
     if not _is_owner(user):
         return Plant.objects.none()
     return Plant.objects.filter(
@@ -98,11 +107,17 @@ _HOUR = timedelta(hours=1)
 
 
 def window_q(user, *, gateway_field="machine__gateway", time_field="hour", pad=_HOUR):
-    if is_viewer(user):
-        return Q()  # they oversee the mill, whoever owned it at the time
     now = timezone.now()
     q = Q(pk__in=[])
-    periods = ConnectionPeriod.objects.filter(assignment__user=data_owner(user)).select_related("assignment")
+    if is_viewer(user):
+        # Same windows as the owner of each mill: data from while an owner was connected.
+        periods = ConnectionPeriod.objects.filter(
+            assignment__gateway__in=_viewer_gateways(user)
+        ).select_related("assignment")
+    else:
+        periods = ConnectionPeriod.objects.filter(assignment__user=data_owner(user)).select_related(
+            "assignment"
+        )
     for p in periods:
         cond = Q(**{f"{gateway_field}_id": p.assignment.gateway_id, f"{time_field}__gt": p.start - pad})
         if p.end is not None:

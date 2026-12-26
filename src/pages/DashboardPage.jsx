@@ -1,3 +1,4 @@
+import { Link } from "react-router-dom";
 import { useAuth } from "../context/AuthContext";
 import { useData } from "../context/DataContext";
 import { isViewer } from "../lib/roles";
@@ -162,6 +163,7 @@ function MachineCard({ m, now }) {
 }
 
 export default function DashboardPage() {
+  const viewer = isViewer(useAuth().user);
   const { machines, plant, plants, setPlant, lastUpdate } = useData();
   const now = lastUpdate;
   const startHour = machines[0]?.dayStartHour ?? 6;
@@ -182,7 +184,16 @@ export default function DashboardPage() {
           </span>
           <span className="plant-name">{plant}</span>
         </div>
-        {plants.length > 1 && (
+        {viewer && (
+          <Link
+            className="x-plant-select x-back-mills"
+            to="/mills"
+            onClick={() => setPlant("")}
+          >
+            ← All mills
+          </Link>
+        )}
+        {!viewer && plants.length > 1 && (
           <>
             <label className="x-sr-only" htmlFor="plant-select">
               Select plant
