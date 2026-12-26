@@ -172,6 +172,31 @@ export default function ReportsPage() {
         </select>
       </section>
 
+      {analytics && (
+        <>
+          <div className="section-title">
+            <div>
+              <h2>{rangeLabel} · Overall performance</h2>
+              <p>All machines in {plant}</p>
+            </div>
+            <span className="subline">{subline}</span>
+          </div>
+
+          <section
+            className="overall-cards"
+            aria-label={`Overall performance, ${rangeLabel}`}
+          >
+            {overallCards(periodSummary(analytics.machines), rangeLabel).map((c) => (
+              <article className="overall-card" key={c.label}>
+                <span>{c.label}</span>
+                <strong>{c.value}</strong>
+                <small>{c.note}</small>
+              </article>
+            ))}
+          </section>
+        </>
+      )}
+
       <section className="report-toolbar" aria-label="Report options">
         <div className="toolbar-left">
           <div className="ranges" aria-label="Summary period">
@@ -323,27 +348,6 @@ export default function ReportsPage() {
 
       {analytics && (
         <>
-          <div className="section-title">
-            <div>
-              <h2>{rangeLabel} · Overall performance</h2>
-              <p>All machines in {plant}</p>
-            </div>
-            <span className="subline">{subline}</span>
-          </div>
-
-          <section
-            className="overall-cards"
-            aria-label={`Overall performance, ${rangeLabel}`}
-          >
-            {overallCards(periodSummary(analytics.machines), rangeLabel).map((c) => (
-              <article className="overall-card" key={c.label}>
-                <span>{c.label}</span>
-                <strong>{c.value}</strong>
-                <small>{c.note}</small>
-              </article>
-            ))}
-          </section>
-
           <div className="section-title">
             <div>
               <h2>{rangeLabel} · Plant pictorial insights</h2>
