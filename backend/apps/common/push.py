@@ -4,6 +4,7 @@ import json
 import logging
 
 from django.conf import settings
+from django.db.models import Q
 from django.utils import timezone
 
 logger = logging.getLogger(__name__)
@@ -134,7 +135,9 @@ def send_to_owner(owner_id, title, body, url="/alerts", tag=""):
         return 0
     payload = {"title": title, "body": body, "url": url, "tag": tag}
     sent = 0
-    for device in PushDevice.objects.filter(owner_id=owner_id):
+    # The owner's own devices and those of their sub-accounts.
+    devices = PushDevice.objects.filter(Q(owner_id=owner_id) | Q(owner__parent_id=owner_id))
+    for device in devices:
         try:
             _deliver(device, payload)
         except Gone:

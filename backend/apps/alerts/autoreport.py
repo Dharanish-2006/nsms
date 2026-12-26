@@ -183,7 +183,7 @@ def send_due_reports(now=None, ignore_hour=False, only_user=None):
         return 0
     period = last_finished_period("month", now.date())
     sent = 0
-    owners = User.objects.filter(is_active=True, status="active", role="user").exclude(email="")
+    owners = User.objects.filter(is_active=True, status="active", role="user", parent__isnull=True).exclude(email="")
     if only_user is not None:
         owners = owners.filter(pk=only_user.pk)
     for owner in owners:

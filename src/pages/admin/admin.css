@@ -384,3 +384,60 @@
   color: #1a6b3c;
   font-size: 0.9rem;
 }
+
+.adm-sub-dialog {
+  width: min(560px, 100%);
+  max-height: 92vh;
+  overflow-y: auto;
+}
+.adm-sub-dialog h3 {
+  margin: 4px 0 0;
+  font-size: 15px;
+}
+.adm-sub-limit {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: 10px;
+}
+.adm-sub-limit .adm-field {
+  width: 150px;
+}
+.adm-sub-list {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.adm-sub-list li {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 10px 12px;
+  border: 1px solid #dfe8e1;
+  border-radius: 12px;
+}
+.adm-sub-list li > div:first-child {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  min-width: 0;
+}
+.adm-sub-list small {
+  color: #617068;
+  overflow-wrap: anywhere;
+}
+.adm-sub-reset {
+  display: flex;
+  gap: 6px;
+}
+.adm-sub-form {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 8px;
+}

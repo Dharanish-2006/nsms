@@ -35,11 +35,22 @@ class User(AbstractUser):
         "self", null=True, blank=True, on_delete=models.SET_NULL, related_name="+"
     )
     rejection_reason = models.CharField(max_length=300, blank=True)
+    # A sub-account is an extra login for a mill owner. It is created by an admin, sees and does
+    # what the owner does, and is removed with the owner. Owners cannot have a parent.
+    parent = models.ForeignKey(
+        "self", null=True, blank=True, on_delete=models.CASCADE, related_name="sub_accounts"
+    )
+    # How many sub-accounts an admin may create for this owner (what the owner has bought).
+    sub_account_limit = models.PositiveSmallIntegerField(default=0)
 
     objects = UserManager()
 
     def __str__(self):
         return self.username
+
+    @property
+    def is_sub_account(self):
+        return self.parent_id is not None
 
     @property
     def is_admin_role(self):
@@ -100,6 +111,10 @@ class AdminAuditLog(models.Model):
         GATEWAY_DISCONNECTED = "gateway_disconnected"
         MACHINE_CONFIGURED = "machine_configured"
         GATEWAY_PLANT_SET = "gateway_plant_set"
+        SUB_ACCOUNT_CREATED = "sub_account_created"
+        SUB_ACCOUNT_UPDATED = "sub_account_updated"
+        SUB_ACCOUNT_REMOVED = "sub_account_removed"
+        SUB_ACCOUNT_LIMIT_SET = "sub_account_limit_set"
 
     admin = models.ForeignKey(
         settings.AUTH_USER_MODEL, null=True, on_delete=models.SET_NULL, related_name="audit_entries"

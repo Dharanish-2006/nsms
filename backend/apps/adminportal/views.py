@@ -1,3 +1,5 @@
+from django.contrib.auth.password_validation import validate_password
+from django.core.exceptions import ValidationError as DjangoValidationError
 from django.db import transaction
 from django.db.models import Count, Q
 from django.shortcuts import get_object_or_404
@@ -18,6 +20,7 @@ from apps.telemetry.publish import publish_machine_change
 from apps.telemetry.views import MachineEditSerializer, apply_machine_edit
 
 PAGE = 200
+SUB_EMAIL_DOMAIN = "@sub-account.invalid"
 
 
 class AdminView(APIView):
@@ -39,6 +42,20 @@ def user_row(u):
         "decidedAt": to_ms(u.decided_at),
         "decidedBy": _person(u.decided_by),
         "rejectionReason": u.rejection_reason,
+        "subAccountLimit": u.sub_account_limit,
+        "subAccountCount": getattr(u, "sub_count", None) or u.sub_accounts.count(),
+    }
+
+
+def sub_row(u):
+    return {
+        "id": str(u.pk),
+        "username": u.username,
+        "fullName": u.full_name,
+        "email": "" if u.email.endswith(SUB_EMAIL_DOMAIN) else u.email,
+        "active": u.is_active,
+        "createdAt": to_ms(u.date_joined),
+        "signedIn": u.auth_tokens.exists(),
     }
 
 
@@ -96,7 +113,7 @@ def _remarks(request):
 
 class DashboardView(AdminView):
     def get(self, request):
-        owners = User.objects.filter(role=User.Role.USER)
+        owners = User.objects.filter(role=User.Role.USER, parent__isnull=True)
         live = _live_by_gateway()
         gateways = list(Gateway.objects.order_by("name"))
         return Response(
@@ -119,7 +136,12 @@ class DashboardView(AdminView):
 
 class UserListView(AdminView):
     def get(self, request):
-        users = User.objects.filter(role=User.Role.USER).select_related("decided_by").order_by("-date_joined", "-pk")
+        users = (
+            User.objects.filter(role=User.Role.USER, parent__isnull=True)
+            .select_related("decided_by")
+            .annotate(sub_count=Count("sub_accounts"))
+        )
+        users = users.order_by("-date_joined", "-pk")
         status = request.query_params.get("status")
         if status:
             if status not in User.Status.values:
@@ -139,7 +161,7 @@ class RejectSerializer(serializers.Serializer):
 
 def _decide(request, pk, *, approve):
     with transaction.atomic():
-        user = get_object_or_404(User.objects.select_for_update(), pk=pk, role=User.Role.USER)
+        user = get_object_or_404(User.objects.select_for_update(), pk=pk, role=User.Role.USER, parent__isnull=True)
         if user.status != User.Status.PENDING:
             raise ApiError("This request has already been decided.", 409, "already_decided")
         reason = ""
@@ -335,3 +357,145 @@ class MachineEditView(AdminView):
         return Response(machine_row(Machine.objects.select_related("state").get(pk=machine.pk)))
 
     patch = put
+
+
+# ---- Sub-accounts: extra logins for a mill owner, created by an admin ----
+
+
+def _owner_or_404(pk):
+    return get_object_or_404(
+        User.objects.select_for_update(),
+        pk=pk, role=User.Role.USER, parent__isnull=True, status=User.Status.ACTIVE,
+    )  # fmt: skip
+
+
+def _check_password(raw, user):
+    try:
+        validate_password(raw, user)
+    except DjangoValidationError as exc:
+        raise serializers.ValidationError({"password": list(exc.messages)}) from None
+
+
+class SubAccountCreateSerializer(serializers.Serializer):
+    username = serializers.RegexField(r"^[\w.@+-]{3,150}$", max_length=150)
+    fullName = serializers.CharField(max_length=150, required=False, allow_blank=True, default="")
+    email = serializers.EmailField(required=False, allow_blank=True, default="")
+    password = serializers.CharField(max_length=256, trim_whitespace=False)
+
+
+class SubAccountEditSerializer(serializers.Serializer):
+    fullName = serializers.CharField(max_length=150, required=False)
+    active = serializers.BooleanField(required=False)
+    password = serializers.CharField(max_length=256, trim_whitespace=False, required=False)
+
+
+class SubAccountLimitSerializer(serializers.Serializer):
+    limit = serializers.IntegerField(min_value=0, max_value=50)
+
+
+class OwnerSubAccountsView(AdminView):
+    def get(self, request, pk):
+        owner = get_object_or_404(User, pk=pk, role=User.Role.USER, parent__isnull=True)
+        subs = owner.sub_accounts.order_by("date_joined", "pk")
+        return Response(
+            {"limit": owner.sub_account_limit, "accounts": [sub_row(u) for u in subs]}
+        )
+
+    @transaction.atomic
+    def post(self, request, pk):
+        owner = _owner_or_404(pk)
+        s = SubAccountCreateSerializer(data=request.data)
+        s.is_valid(raise_exception=True)
+        d = s.validated_data
+        if owner.sub_accounts.count() >= owner.sub_account_limit:
+            raise ApiError(
+                "This owner has no sub-accounts left. Raise their sub-account count first.",
+                409, "sub_account_limit",
+            )  # fmt: skip
+        if User.objects.filter(username__iexact=d["username"]).exists():
+            raise ApiError("That username is already taken.", 409, "username_taken")
+        email = d["email"].strip().lower() or f"{d['username'].lower()}{SUB_EMAIL_DOMAIN}"
+        if User.objects.filter(email__iexact=email).exists():
+            raise ApiError("An account with that email already exists.", 409, "email_taken")
+        sub = User(
+            username=d["username"],
+            email=email,
+            full_name=d["fullName"].strip(),
+            role=User.Role.USER,
+            requested_role=owner.requested_role,
+            status=User.Status.ACTIVE,
+            parent=owner,
+            decided_at=timezone.now(),
+            decided_by=request.user,
+        )
+        _check_password(d["password"], sub)
+        sub.set_password(d["password"])
+        sub.save()
+        AdminAuditLog.record(
+            request.user, AdminAuditLog.Action.SUB_ACCOUNT_CREATED, "user", sub.pk,
+            f"{sub.username} under {owner.username}",
+        )  # fmt: skip
+        return Response(sub_row(sub), status=201)
+
+
+class OwnerSubAccountLimitView(AdminView):
+    @transaction.atomic
+    def put(self, request, pk):
+        owner = _owner_or_404(pk)
+        s = SubAccountLimitSerializer(data=request.data)
+        s.is_valid(raise_exception=True)
+        limit = s.validated_data["limit"]
+        if limit < owner.sub_accounts.count():
+            raise ApiError(
+                "This owner already has more sub-accounts than that. Remove some first.",
+                409, "sub_account_limit",
+            )  # fmt: skip
+        owner.sub_account_limit = limit
+        owner.save(update_fields=["sub_account_limit"])
+        AdminAuditLog.record(
+            request.user, AdminAuditLog.Action.SUB_ACCOUNT_LIMIT_SET, "user", owner.pk,
+            f"{owner.username}: {limit}",
+        )  # fmt: skip
+        return Response({"limit": limit})
+
+
+class SubAccountView(AdminView):
+    @transaction.atomic
+    def patch(self, request, pk):
+        sub = get_object_or_404(User.objects.select_for_update(), pk=pk, parent__isnull=False)
+        s = SubAccountEditSerializer(data=request.data)
+        s.is_valid(raise_exception=True)
+        d = s.validated_data
+        changed = []
+        if "fullName" in d:
+            sub.full_name = d["fullName"].strip()
+            changed.append("name")
+        if "active" in d:
+            sub.is_active = d["active"]
+            changed.append("enabled" if d["active"] else "disabled")
+        if "password" in d:
+            _check_password(d["password"], sub)
+            sub.set_password(d["password"])
+            changed.append("password")
+        sub.save()
+        if "password" in d or d.get("active") is False:
+            sub.auth_tokens.all().delete()
+            notify_user_access_changed(sub.pk)
+        AdminAuditLog.record(
+            request.user, AdminAuditLog.Action.SUB_ACCOUNT_UPDATED, "user", sub.pk,
+            f"{sub.username}: {', '.join(changed)}",
+        )  # fmt: skip
+        return Response(sub_row(sub))
+
+    put = patch
+
+    @transaction.atomic
+    def delete(self, request, pk):
+        sub = get_object_or_404(User.objects.select_for_update(), pk=pk, parent__isnull=False)
+        sub_id, name = sub.pk, sub.username
+        sub.delete()
+        AdminAuditLog.record(
+            request.user, AdminAuditLog.Action.SUB_ACCOUNT_REMOVED, "user", sub_id, name
+        )
+        transaction.on_commit(lambda: notify_user_access_changed(sub_id))
+        return Response(status=204)

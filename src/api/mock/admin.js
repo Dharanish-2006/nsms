@@ -108,6 +108,8 @@ export function createAdminMock({ users, saveUsers, requireAdmin, fail }) {
     decidedAt: u.decidedAt ?? null,
     decidedBy: u.decidedBy ?? null,
     rejectionReason: u.rejectionReason ?? "",
+    subAccountLimit: 0,
+    subAccountCount: 0,
   });
   const gwRow = (g, l, apiKey) => ({
     ...g,
@@ -234,6 +236,27 @@ export function createAdminMock({ users, saveUsers, requireAdmin, fail }) {
         .filter((u) => !query.status || u.status === query.status)
         .filter((u) => match(`${u.username} ${u.fullName} ${u.email}`, query.q))
         .map(userRow);
+    },
+    // The demo has one login per owner; sub-accounts need the real server.
+    async subAccounts() {
+      await requireAdmin();
+      return { limit: 0, accounts: [] };
+    },
+    async createSubAccount() {
+      await requireAdmin();
+      fail(501, "Sub-accounts are not available in the demo.", "demo");
+    },
+    async setSubAccountLimit() {
+      await requireAdmin();
+      fail(501, "Sub-accounts are not available in the demo.", "demo");
+    },
+    async updateSubAccount() {
+      await requireAdmin();
+      fail(501, "Sub-accounts are not available in the demo.", "demo");
+    },
+    async removeSubAccount() {
+      await requireAdmin();
+      fail(501, "Sub-accounts are not available in the demo.", "demo");
     },
     approveUser: (id) => decide(id, true),
     rejectUser: (id, reason) => decide(id, false, (reason ?? "").trim()),

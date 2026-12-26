@@ -182,7 +182,8 @@ def test_admin_cannot_delete_account_here(admin_client, admin):
     assert r.status_code == 403 and User.objects.filter(pk=admin.pk).exists()
 
 
-def test_third_device_is_asked_to_log_one_out_first(anon, operator):
+def test_third_device_is_asked_to_log_one_out_first(anon, operator, settings):
+    settings.MAX_SESSIONS_PER_ACCOUNT = 2
     from apps.accounts.models import AuthToken
 
     ua = "Mozilla/5.0 (Linux; Android 13) AppleWebKit/537.36 Chrome/120.0 Mobile Safari/537.36"
@@ -206,7 +207,8 @@ def test_third_device_is_asked_to_log_one_out_first(anon, operator):
     assert old.get("/api/auth/me").status_code == 401
 
 
-def test_session_limit_needs_the_right_password_and_only_ends_own_sessions(anon, operator, admin_client):
+def test_session_limit_needs_the_right_password_and_only_ends_own_sessions(anon, operator, admin_client, settings):
+    settings.MAX_SESSIONS_PER_ACCOUNT = 2
     from apps.accounts.models import AuthToken
 
     from .conftest import make_user
@@ -222,6 +224,7 @@ def test_session_limit_needs_the_right_password_and_only_ends_own_sessions(anon,
 
 
 def test_expired_sessions_do_not_count_and_admins_are_not_limited(anon, operator, settings):
+    settings.MAX_SESSIONS_PER_ACCOUNT = 2
     from datetime import timedelta
 
     from django.utils import timezone
@@ -241,10 +244,25 @@ def test_expired_sessions_do_not_count_and_admins_are_not_limited(anon, operator
         assert r.status_code == 200
 
 
-def test_ending_a_session_trims_accounts_that_were_already_over_the_limit(anon, operator):
+def test_ending_a_session_trims_accounts_that_were_already_over_the_limit(anon, operator, settings):
+    settings.MAX_SESSIONS_PER_ACCOUNT = 2
     from apps.accounts.models import AuthToken
 
     ids = [AuthToken.issue(operator)[1].pk for _ in range(5)]
     r = anon.post("/api/auth/login", {"username": "asha", "password": "S3cure-pass-42", "logoutSessionId": ids[0]}, format="json")
     assert r.status_code == 200
     assert AuthToken.objects.filter(user=operator).count() == 2
+
+
+def test_one_login_allows_one_session_by_default(anon, operator):
+    from apps.accounts.models import AuthToken
+
+    body = {"username": "asha", "password": "S3cure-pass-42"}
+    first = anon.post("/api/auth/login", body, format="json")
+    assert first.status_code == 200
+    second = anon.post("/api/auth/login", body, format="json")
+    assert second.status_code == 409 and second.json()["code"] == "session_limit"
+    assert second.json()["details"]["limit"] == 1
+    end = second.json()["details"]["sessions"][0]["id"]
+    ok = anon.post("/api/auth/login", {**body, "logoutSessionId": end}, format="json")
+    assert ok.status_code == 200 and AuthToken.objects.filter(user=operator).count() == 1

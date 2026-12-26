@@ -32,4 +32,8 @@ def group_send(groups, message):
 
 
 def notify_user_access_changed(user_id):
-    group_send([user_group(user_id)], {"type": "access.changed"})
+    from django.contrib.auth import get_user_model
+
+    # Sub-accounts follow their owner's mills, so they hear about the owner's changes too.
+    ids = [user_id, *get_user_model().objects.filter(parent_id=user_id).values_list("pk", flat=True)]
+    group_send([user_group(i) for i in ids], {"type": "access.changed"})

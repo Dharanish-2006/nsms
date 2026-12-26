@@ -15,7 +15,7 @@ def authenticate_token(raw):
     if not raw:
         raise InvalidToken
     try:
-        token = AuthToken.objects.select_related("user").get(key_hash=hash_secret(raw))
+        token = AuthToken.objects.select_related("user__parent").get(key_hash=hash_secret(raw))
     except AuthToken.DoesNotExist:
         raise InvalidToken from None
     now = timezone.now()
@@ -24,6 +24,9 @@ def authenticate_token(raw):
         raise InvalidToken
     user = token.user
     if not user.is_active or user.status != User.Status.ACTIVE:
+        raise InvalidToken
+    parent = user.parent
+    if parent is not None and (not parent.is_active or parent.status != User.Status.ACTIVE):
         raise InvalidToken
     if now - token.last_used_at > timedelta(seconds=60):  # avoid a write on every poll
         AuthToken.objects.filter(pk=token.pk).update(last_used_at=now)

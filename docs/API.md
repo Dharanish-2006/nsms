@@ -23,22 +23,27 @@ with fake data is in `scripts/dev-api.mjs` (`pnpm dev:api`).
 
 ## Auth
 
-| Method | Path                    | Body                                                        | Response                                                                                                                                                                       |
-| ------ | ----------------------- | ----------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| POST   | `/auth/login`           | `{ username, password, logoutSessionId? }`                  | `{ token, user }`. 401 wrong credentials; 403 with `code: "pending_approval"` if not yet approved; 409 `session_limit` when an owner account is already signed in on 2 devices |
-| POST   | `/auth/otp/send`        | `{ channel: "email", target }`                              | 204. Generate a 6-digit code server-side, expire it in ~5 min, send it out of band. Rate-limit per target and IP                                                               |
-| POST   | `/auth/otp/verify`      | `{ channel, target, code }`                                 | `{ token }` (short-lived, single-use proof). 400 wrong/expired code; 429 after 5 wrong tries                                                                                   |
-| POST   | `/auth/register`        | `{ fullName, username, email, emailToken, password, role }` | 201. `emailToken` is required and must match `email`. Starts as `pending`. 409 if username is taken. Treat `role: "admin"` as a _request_ only                                 |
-| GET    | `/auth/me`              |                                                             | `user`                                                                                                                                                                         |
-| POST   | `/auth/logout`          |                                                             | 204                                                                                                                                                                            |
-| POST   | `/auth/change-password` | `{ currentPassword, newPassword }`                          | 204. 400 if current password is wrong                                                                                                                                          |
+| Method | Path                    | Body                                                        | Response                                                                                                                                                                                        |
+| ------ | ----------------------- | ----------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| POST   | `/auth/login`           | `{ username, password, logoutSessionId? }`                  | `{ token, user }`. 401 wrong credentials; 403 with `code: "pending_approval"` if not yet approved; 409 `session_limit` when the login is already signed in on its allowed number of devices (1) |
+| POST   | `/auth/otp/send`        | `{ channel: "email", target }`                              | 204. Generate a 6-digit code server-side, expire it in ~5 min, send it out of band. Rate-limit per target and IP                                                                                |
+| POST   | `/auth/otp/verify`      | `{ channel, target, code }`                                 | `{ token }` (short-lived, single-use proof). 400 wrong/expired code; 429 after 5 wrong tries                                                                                                    |
+| POST   | `/auth/register`        | `{ fullName, username, email, emailToken, password, role }` | 201. `emailToken` is required and must match `email`. Starts as `pending`. 409 if username is taken. Treat `role: "admin"` as a _request_ only                                                  |
+| GET    | `/auth/me`              |                                                             | `user`                                                                                                                                                                                          |
+| POST   | `/auth/logout`          |                                                             | 204                                                                                                                                                                                             |
+| POST   | `/auth/change-password` | `{ currentPassword, newPassword }`                          | 204. 400 if current password is wrong                                                                                                                                                           |
 
-**Device limit.** An owner account can be signed in on `MAX_SESSIONS_PER_ACCOUNT` (default 2) devices at
-once; admins are not limited. A further login with the right password gets 409 `session_limit`
+**Device limit.** Each login (owner or sub-account) can be signed in on `MAX_SESSIONS_PER_ACCOUNT` (default 1)
+device at once; admins are not limited. A further login with the right password gets 409 `session_limit`
 with `details: { limit, sessions: [{ id, device, createdAt, lastUsedAt }] }`. Repeat the login with
 `logoutSessionId` set to one of those ids to end that sign-in and continue.
 
-`user`: `{ id, username, fullName, email, role: "admin" | "user", status: "active" | "pending" }`
+`user`: `{ id, username, fullName, email, role: "admin" | "user", status: "active" | "pending", isSubAccount }`
+
+**Sub-accounts.** An admin can give a mill owner extra logins (up to the count the owner has bought).
+A sub-account has its own username and password and one session at a time, sees and changes what the
+owner does (mills, thresholds, notification settings, reports) and gets the owner's alert pushes. It
+cannot delete the owner's account, and it is removed with the owner.
 
 Rate-limit login and registration on the server.
 
@@ -46,11 +51,16 @@ Rate-limit login and registration on the server.
 
 Served by the Admin Portal; plant owners get a 403.
 
-| Method | Path                                 | Response                             |
-| ------ | ------------------------------------ | ------------------------------------ |
-| GET    | `/admin-portal/users?status=pending` | `[user]`                             |
-| POST   | `/admin-portal/users/:id/approve`    | the updated user                     |
-| POST   | `/admin-portal/users/:id/reject`     | the updated user. Body `{ reason? }` |
+| Method | Path                                        | Response                                                                                                    |
+| ------ | ------------------------------------------- | ----------------------------------------------------------------------------------------------------------- |
+| GET    | `/admin-portal/users?status=pending`        | `[user]`                                                                                                    |
+| POST   | `/admin-portal/users/:id/approve`           | the updated user                                                                                            |
+| POST   | `/admin-portal/users/:id/reject`            | the updated user. Body `{ reason? }`                                                                        |
+| GET    | `/admin-portal/users/:id/sub-accounts`      | `{ limit, accounts: [{ id, username, fullName, email, active, createdAt, signedIn }] }`                     |
+| POST   | `/admin-portal/users/:id/sub-accounts`      | Body `{ username, password, fullName?, email? }`. 201. 409 `sub_account_limit` when the owner has none left |
+| PUT    | `/admin-portal/users/:id/sub-account-limit` | Body `{ limit }`: how many sub-accounts the owner has bought. Cannot go below the number that exist         |
+| PATCH  | `/admin-portal/sub-accounts/:id`            | Body `{ active?, password?, fullName? }`. Disabling or a new password signs it out                          |
+| DELETE | `/admin-portal/sub-accounts/:id`            | 204                                                                                                         |
 
 ## Plants, machines, alerts (any signed-in user)
 

@@ -74,6 +74,10 @@ class LoginView(PublicView):
             raise ApiError(
                 "Your account is waiting for administrator approval.", 403, "pending_approval"
             )
+        if user.parent_id and (
+            user.parent.status != User.Status.ACTIVE or not user.parent.is_active
+        ):
+            raise ApiError("This account is not active. Contact your administrator.", 403, "inactive")
         device = device_label(request.META.get("HTTP_USER_AGENT", ""))
         dropped = False
         with transaction.atomic():
@@ -98,8 +102,12 @@ class LoginView(PublicView):
                 limit = settings.MAX_SESSIONS_PER_ACCOUNT
                 if len(active) >= limit:
                     raise ApiError(
-                        f"This account is already signed in on {limit} devices. "
-                        "Log out one of them to continue.",
+                        (
+                            "This login is already signed in on another device. Log out there to continue, "
+                            "or ask your administrator for another login."
+                            if limit == 1
+                            else f"This account is already signed in on {limit} devices. Log out one of them to continue."
+                        ),
                         409,
                         "session_limit",
                         details={
@@ -232,6 +240,12 @@ class DeleteAccountView(APIView):
         user = request.user
         if user.role != user.Role.USER:
             raise ApiError("Admin accounts cannot be deleted here.", 403, "forbidden")
+        if user.parent_id:
+            raise ApiError(
+                "This is a sub-account. Ask the mill owner or the administrator to remove it.",
+                403,
+                "forbidden",
+            )
         if not user.check_password(str(request.data.get("password") or "")):
             raise ApiError("Password is incorrect.", 400, "wrong_password")
         user_id = user.pk

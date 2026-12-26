@@ -67,10 +67,15 @@ function LoginForm() {
   if (limit) {
     return (
       <section className="auth-card session-limit" aria-labelledby="session-limit-title">
-        <h2 id="session-limit-title">Already signed in on {limit.limit ?? 2} devices</h2>
+        <h2 id="session-limit-title">
+          {(limit.limit ?? 1) === 1
+            ? "Already signed in on another device"
+            : `Already signed in on ${limit.limit} devices`}
+        </h2>
         <p>
-          This account can be signed in on {limit.limit ?? 2} devices at once. Log out one
-          of them to continue here.
+          {(limit.limit ?? 1) === 1
+            ? "This login can be used on one device at a time. Log out there to continue here, or ask your administrator for another login."
+            : `This account can be signed in on ${limit.limit} devices at once. Log out one of them to continue here.`}
         </p>
         <ul className="session-list">
           {limit.sessions.map((s) => (

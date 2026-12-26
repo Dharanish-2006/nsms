@@ -72,6 +72,21 @@ export const httpApi = {
         method: "POST",
         body: { reason },
       }),
+    subAccounts: (ownerId) => request(`/admin-portal/users/${enc(ownerId)}/sub-accounts`),
+    createSubAccount: (ownerId, body) =>
+      request(`/admin-portal/users/${enc(ownerId)}/sub-accounts`, {
+        method: "POST",
+        body,
+      }),
+    setSubAccountLimit: (ownerId, limit) =>
+      request(`/admin-portal/users/${enc(ownerId)}/sub-account-limit`, {
+        method: "PUT",
+        body: { limit },
+      }),
+    updateSubAccount: (id, body) =>
+      request(`/admin-portal/sub-accounts/${enc(id)}`, { method: "PATCH", body }),
+    removeSubAccount: (id) =>
+      request(`/admin-portal/sub-accounts/${enc(id)}`, { method: "DELETE" }),
     gateways: (query) => request("/admin-portal/gateways", { query }),
     rotateKey: (id, remarks) =>
       request(`/admin-portal/gateways/${enc(id)}/rotate-key`, {

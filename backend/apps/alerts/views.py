@@ -6,7 +6,7 @@ from rest_framework.views import APIView
 
 from apps.common import push
 from apps.common.permissions import IsPlantOwner
-from apps.plants.access import accessible_machines
+from apps.plants.access import accessible_machines, data_owner
 
 from . import autoreport, engine
 from .dispatch import dispatch, refresh_all_dashboards
@@ -27,7 +27,7 @@ def alerts_for(user, plant=None):
     machines = accessible_machines(user)
     if plant:
         machines = machines.filter(gateway__plant__name=plant)
-    qs = Alert.objects.filter(machine__in=machines, threshold__owner=user).select_related("machine__gateway__plant")
+    qs = Alert.objects.filter(machine__in=machines, threshold__owner=data_owner(user)).select_related("machine__gateway__plant")
     active = qs.filter(status=Alert.Status.ACTIVE).order_by("-since")
     recovered = qs.filter(status=Alert.Status.RECOVERED).order_by("-recovered_at")[:RECOVERED_KEPT]
     return [alert_json(a) for a in [*active, *recovered]]
@@ -37,7 +37,7 @@ class OwnerView(APIView):
     permission_classes = [IsPlantOwner]
 
     def get_serializer_context(self):
-        return {"user": self.request.user}
+        return {"user": data_owner(self.request.user)}
 
 
 class AlertListView(OwnerView):
@@ -52,8 +52,8 @@ def _after_threshold_change(user):
 
 class ThresholdListView(OwnerView):
     def get(self, request):
-        ensure_default_thresholds(request.user.pk)
-        return Response([threshold_json(t) for t in Threshold.objects.filter(owner=request.user).order_by("pk")])
+        ensure_default_thresholds(data_owner(request.user).pk)
+        return Response([threshold_json(t) for t in Threshold.objects.filter(owner=data_owner(request.user)).order_by("pk")])
 
     @transaction.atomic
     def post(self, request):
@@ -62,42 +62,42 @@ class ThresholdListView(OwnerView):
         d = s.validated_data
         s.check_unique(d)
         t = Threshold.objects.create(
-            owner=request.user, param=d["param"], machine=d["machine"], limit=d["limit"]
+            owner=data_owner(request.user), param=d["param"], machine=d["machine"], limit=d["limit"]
         )
-        _after_threshold_change(request.user)
+        _after_threshold_change(data_owner(request.user))
         return Response(threshold_json(t), status=201)
 
 
 class ThresholdDetailView(OwnerView):
     @transaction.atomic
     def put(self, request, pk):
-        t = get_object_or_404(Threshold, pk=pk, owner=request.user)
+        t = get_object_or_404(Threshold, pk=pk, owner=data_owner(request.user))
         s = ThresholdSerializer(data=request.data, context=self.get_serializer_context())
         s.is_valid(raise_exception=True)
         d = s.validated_data
         s.check_unique(d, exclude_pk=t.pk)
         t.param, t.machine, t.limit = d["param"], d["machine"], d["limit"]
         t.save()
-        _after_threshold_change(request.user)
+        _after_threshold_change(data_owner(request.user))
         return Response(threshold_json(t))
 
     @transaction.atomic
     def delete(self, request, pk):
-        get_object_or_404(Threshold, pk=pk, owner=request.user).delete()
-        _after_threshold_change(request.user)
+        get_object_or_404(Threshold, pk=pk, owner=data_owner(request.user)).delete()
+        _after_threshold_change(data_owner(request.user))
         return Response(status=204)
 
 
 class NotificationSettingsView(OwnerView):
     def get(self, request):
-        n, _ = NotificationSettings.objects.get_or_create(owner=request.user)
+        n, _ = NotificationSettings.objects.get_or_create(owner=data_owner(request.user))
         return Response(notifications_json(n))
 
     def put(self, request):
         s = NotificationsSerializer(data=request.data)
         s.is_valid(raise_exception=True)
         d = s.validated_data
-        n, _ = NotificationSettings.objects.get_or_create(owner=request.user)
+        n, _ = NotificationSettings.objects.get_or_create(owner=data_owner(request.user))
         was = (n.auto_reports, n.report_frequency)
         n.alerts_enabled = d["alertsEnabled"]
         n.auto_reports = d["autoReports"]

@@ -696,7 +696,7 @@ function DeleteAccountPanel() {
 }
 
 export default function SettingsPage() {
-  const { logout } = useAuth();
+  const { logout, user } = useAuth();
   return (
     <main className="x-settings-page" id="main">
       <section className="head">
@@ -725,7 +725,7 @@ export default function SettingsPage() {
               Log out
             </button>
           </section>
-          <DeleteAccountPanel />
+          {!user?.isSubAccount && <DeleteAccountPanel />}
         </div>
       </div>
     </main>

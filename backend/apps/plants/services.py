@@ -37,8 +37,8 @@ def _live_exists(gateway, exclude=None):
 def assign(admin, user_id, gateway_id, remarks=""):
     gateway = get_object_or_404(Gateway.objects.select_for_update(), pk=gateway_id)
     user = get_object_or_404(User.objects.select_for_update(), pk=user_id)
-    if user.role != User.Role.USER or user.status != User.Status.ACTIVE:
-        raise ApiError("Only approved users can be assigned a gateway.", 409, "user_not_approved")
+    if user.role != User.Role.USER or user.status != User.Status.ACTIVE or user.parent_id:
+        raise ApiError("Only approved mill owners can be assigned a gateway.", 409, "user_not_approved")
     if _live_exists(gateway):
         raise ApiError("This gateway is already assigned. Disconnect it first.", 409, "gateway_in_use")
     try:

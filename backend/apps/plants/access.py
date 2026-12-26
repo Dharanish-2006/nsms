@@ -16,15 +16,26 @@ from .models import ConnectionPeriod, Gateway, GatewayAssignment, Machine, Plant
 CONNECTED = GatewayAssignment.Status.CONNECTED
 
 
+def data_owner(user):
+    """The owner whose mills, thresholds and settings this login works on: the owner themself,
+    or for a sub-account the owner it belongs to."""
+    return user.parent if user.parent_id else user
+
+
 def _is_owner(user):
-    return user.role == "user" and user.status == "active"
+    if not (user.role == "user" and user.status == "active" and user.is_active):
+        return False
+    if user.parent_id:
+        parent = user.parent
+        return parent.role == "user" and parent.status == "active" and parent.is_active
+    return True
 
 
 def accessible_gateways(user):
     qs = Gateway.objects.select_related("plant")
     if not _is_owner(user):
         return qs.none()
-    return qs.filter(assignments__user=user, assignments__status=CONNECTED)
+    return qs.filter(assignments__user=data_owner(user), assignments__status=CONNECTED)
 
 
 def accessible_machines(user):
@@ -32,7 +43,9 @@ def accessible_machines(user):
     if not _is_owner(user):
         return qs.none()
     return qs.filter(
-        gateway__assignments__user=user, gateway__assignments__status=CONNECTED, configured=True
+        gateway__assignments__user=data_owner(user),
+        gateway__assignments__status=CONNECTED,
+        configured=True,
     )
 
 
@@ -40,7 +53,7 @@ def accessible_plants(user):
     if not _is_owner(user):
         return Plant.objects.none()
     return Plant.objects.filter(
-        gateways__assignments__user=user, gateways__assignments__status=CONNECTED
+        gateways__assignments__user=data_owner(user), gateways__assignments__status=CONNECTED
     ).distinct()
 
 
@@ -63,7 +76,7 @@ _HOUR = timedelta(hours=1)
 def window_q(user, *, gateway_field="machine__gateway", time_field="hour", pad=_HOUR):
     now = timezone.now()
     q = Q(pk__in=[])
-    periods = ConnectionPeriod.objects.filter(assignment__user=user).select_related("assignment")
+    periods = ConnectionPeriod.objects.filter(assignment__user=data_owner(user)).select_related("assignment")
     for p in periods:
         cond = Q(**{f"{gateway_field}_id": p.assignment.gateway_id, f"{time_field}__gt": p.start - pad})
         if p.end is not None:

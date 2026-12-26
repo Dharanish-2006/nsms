@@ -9,10 +9,11 @@ def user_json(user):
         "id": str(user.pk),
         "username": user.username,
         "fullName": user.full_name,
-        "email": user.email,
+        "email": "" if user.email.endswith("@sub-account.invalid") else user.email,
         "role": user.role,
         "status": user.status,
         "requestedRole": user.requested_role,
+        "isSubAccount": user.parent_id is not None,
     }
 
 

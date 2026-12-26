@@ -3,6 +3,7 @@ import { api } from "../../api";
 import { ErrorPanel } from "../../components/PageState";
 import { act, useLoad } from "./useLoad";
 import { Confirm, Notice, Pill, Table, when } from "./ui";
+import SubAccountsDialog from "./SubAccountsDialog";
 
 const TABS = [
   ["pending", "Pending"],
@@ -28,6 +29,17 @@ export default function AdminUsers() {
     </>,
     <>{u.email}</>,
     when(u.registeredAt),
+    u.status === "active" ? (
+      <button
+        key="sub"
+        className="adm-btn"
+        onClick={() => setDialog({ kind: "subs", u })}
+      >
+        {u.subAccountCount} of {u.subAccountLimit} · Manage
+      </button>
+    ) : (
+      "—"
+    ),
     <Pill
       key="s"
       value={u.status}
@@ -90,7 +102,14 @@ export default function AdminUsers() {
           <p className="adm-empty">Loading…</p>
         ) : (
           <Table
-            head={["Plant owner", "Contact", "Registered", "Status", "Decision"]}
+            head={[
+              "Plant owner",
+              "Contact",
+              "Registered",
+              "Sub-accounts",
+              "Status",
+              "Decision",
+            ]}
             rows={rows}
             empty="No users match."
           />
@@ -116,6 +135,15 @@ export default function AdminUsers() {
           onConfirm={(reason) =>
             act(() => api.admin.rejectUser(dialog.u.id, reason), reload)
           }
+        />
+      )}
+      {dialog?.kind === "subs" && (
+        <SubAccountsDialog
+          owner={dialog.u}
+          onClose={() => {
+            setDialog(null);
+            reload();
+          }}
         />
       )}
       <Notice />
