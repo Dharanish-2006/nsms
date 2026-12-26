@@ -176,8 +176,10 @@ export default function ReportsPage() {
         <>
           <div className="section-title">
             <div>
-              <h2>{rangeLabel} · Overall performance</h2>
-              <p>All machines in {plant}</p>
+              <h2>All machines</h2>
+              <p>
+                Overall performance · {rangeLabel} · {plant}
+              </p>
             </div>
             <span className="subline">{subline}</span>
           </div>
