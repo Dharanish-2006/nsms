@@ -1,7 +1,5 @@
 #!/usr/bin/env bash
-# Run on the server (by hand or by the GitHub Actions deploy job): pull the latest code,
-# rebuild the site and the IoT bridge. The `nsms` alias does not exist in non-interactive
-# shells, so the full docker compose command is spelled out here.
+# The `nsms` alias does not exist in non-interactive shells, so the full compose command is spelled out.
 set -euo pipefail
 
 cd "$HOME/nsms"

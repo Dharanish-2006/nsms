@@ -1,7 +1,6 @@
 name: Server tools
 
-# Manual only (Actions tab > Server tools > Run workflow). Uses the same SSH deploy secrets as the
-# deploy job. NOTE: this repository is public, so backups are encrypted before they are uploaded.
+# Repository is public, so backups are encrypted before upload.
 on:
   workflow_dispatch:
     inputs:
@@ -27,8 +26,6 @@ jobs:
           chmod 600 ~/.ssh/deploy_key
           printf '%s\n' "$DEPLOY_KNOWN_HOSTS" > ~/.ssh/known_hosts
 
-      # Puts the Lightsail default key (public half only, safe to publish) back into
-      # ~/.ssh/authorized_keys so `ssh sms` works from the owner's computer again.
       - name: Restore the Lightsail default public key
         if: inputs.action == 'fix-ssh-key'
         env:
