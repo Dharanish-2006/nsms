@@ -111,8 +111,7 @@ export default function AlertsPage() {
           {filtered.map((a) => {
             const recovered = a.status === "recovered";
             const at = recovered ? (a.recoveredAt ?? a.since) : a.since;
-            // No fresh data (gateway offline): the alert can't be confirmed, so say so instead of
-            // presenting an old reading as live.
+            // No fresh data (gateway offline): the alert can't be confirmed, so say so.
             const machine = machines.find((m) => m.id === a.machineId);
             const noData =
               !recovered && machine && lastUpdate

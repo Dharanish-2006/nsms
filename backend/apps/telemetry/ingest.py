@@ -1,18 +1,3 @@
-"""Receiving gateway data.
-
-One call to `ingest()` handles one HTTP request from a gateway:
-
-  1. validate each reading (bad ones are rejected individually, the rest are kept)
-  2. per machine, in time order and under a row lock:
-       - keep a thinned raw sample (for trend charts)
-       - update the live MachineState (power, run/stop, runtime, energy...)
-       - fold the sample into the consolidated HourlyReport
-       - re-evaluate alerts
-  3. return what changed so the caller can push it to dashboards AFTER the commit
-
-Samples older than a machine's newest applied sample (late or duplicate deliveries)
-never change live state or reports, which makes retries by the gateway safe.
-"""
 
 import math
 from collections import defaultdict
@@ -63,9 +48,7 @@ class ReadingSerializer(serializers.Serializer):
     kwh = FiniteFloat(required=False, allow_null=True, min_value=0, max_value=1e9)
     kvarh = FiniteFloat(required=False, allow_null=True, min_value=0, max_value=1e9)
     kvah = FiniteFloat(required=False, allow_null=True, min_value=0, max_value=1e9)
-    # The meter's own maximum active-power demand (kW), when the gateway reads it.
     maxDemandKw = FiniteFloat(required=False, allow_null=True, min_value=0, max_value=10000)
-    # The meter's own maximum apparent-power demand (kVA), from register 30072.
     maxDemandKva = FiniteFloat(required=False, allow_null=True, min_value=0, max_value=10000)
     on = serializers.BooleanField(required=False, allow_null=True)
 
@@ -92,8 +75,8 @@ class Sample:
     kwh: float | None
     kvarh: float | None
     kvah: float | None
-    on: bool  # confirmed ON/OFF; set by apply_sample (a guess from kW until then)
-    explicit_on: bool | None = None  # the gateway's own on/off, when it sends one
+    on: bool
+    explicit_on: bool | None = None
     max_demand: float | None = None
     max_demand_kva: float | None = None
     kvar_measured: bool = False
@@ -187,8 +170,6 @@ def apply_sample(machine, state, s, hourly):
     running = bool(c["running"])
     s.on = running
 
-    # Energy since the previous sample: the meter's own counter, falling back to power
-    # integration when it is missing, was reset, or jumped implausibly.
     d_kwh = d_kvarh = d_kvah = 0.0
     if prev_ts is not None:
         d_kwh = metrics.update_energy(
@@ -204,7 +185,6 @@ def apply_sample(machine, state, s, hourly):
     if s.kvah is not None:
         state.total_kvah = s.kvah
 
-    # Peak demand: the meter's value when sent, else the highest 15-minute average.
     if not sorter:
         if s.max_demand is not None:
             c["demand_meter"] = s.max_demand
@@ -215,8 +195,6 @@ def apply_sample(machine, state, s, hourly):
         kva_peak, _ = metrics.peak_kva(c)
         hr.max_demand_kva = max(hr.max_demand_kva, kva_peak)
 
-    # kVAr is derived from kVA and kW when the gateway does not send it, so the triangle
-    # check only means something when kVAr was measured.
     ok = metrics.power_triangle_ok(s.kw, s.kvar, s.kva) if s.kvar_measured else None
     if ok is not None:
         c["triangle_ok"] = ok
@@ -331,7 +309,7 @@ def ingest(gateway, data, now=None, ip=None):
                 s = _complete(validated, machine, ts)
                 prev_on, prev_last_ts = state.on, state.last_ts
                 late = prev_last_ts is not None and s.ts <= prev_last_ts
-                if not late:  # a late or duplicate sample is stored raw at most, never counted twice
+                if not late:
                     apply_sample(machine, state, s, hourly)
                     applied += 1
                 if _keep_raw(state, s, prev_on, prev_last_ts):

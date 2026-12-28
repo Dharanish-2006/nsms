@@ -1,9 +1,3 @@
-"""Publishing to dashboards over Channels groups.
-
-Groups:
-  gw.<gateway>   machines on one gateway (the owner connected to it)
-  user.<id>      messages for one user (access changed, sign-out)
-"""
 
 import logging
 
@@ -34,6 +28,5 @@ def group_send(groups, message):
 def notify_user_access_changed(user_id):
     from django.contrib.auth import get_user_model
 
-    # Sub-accounts follow their owner's mills, so they hear about the owner's changes too.
     ids = [user_id, *get_user_model().objects.filter(parent_id=user_id).values_list("pk", flat=True)]
     group_send([user_group(i) for i in ids], {"type": "access.changed"})

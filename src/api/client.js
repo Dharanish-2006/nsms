@@ -63,7 +63,7 @@ export async function request(
       signal: withTimeout(signal),
     });
   } catch (err) {
-    if (signal?.aborted) throw err; // caller cancelled on purpose
+    if (signal?.aborted) throw err;
     const timedOut = err?.name === "TimeoutError";
     throw new ApiError(
       timedOut

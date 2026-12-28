@@ -70,7 +70,6 @@ function Shell() {
       <PushToast />
       {status === "loading" && <PageLoader label="Loading plant data…" />}
       {status === "error" && <ErrorPanel message={error} onRetry={reload} />}
-      {/* District / state owners pick a mill first. */}
       {status === "ready" &&
         viewer &&
         !plant &&

@@ -510,7 +510,6 @@ html {
   padding-inline: 22px;
 }
 
-/* On narrow screens the illustration cannot sit beside the text without covering it. */
 @media (max-width: 900px) {
   .auth-mill {
     display: none;
@@ -589,7 +588,6 @@ html {
   overflow: hidden;
 }
 
-/* Smart-milling summary: period tabs, calculation panels and verdict chips */
 .period-tabs {
   display: flex;
   flex-wrap: wrap;
@@ -668,7 +666,7 @@ html {
   background: #e9ecea;
   color: #5d6b5a;
 }
-/* Dashboard machine cards: even columns, aligned values, no overflow */
+
 @media (min-width: 1101px) {
   .machine-stats {
     grid-template-columns: 0.8fr 1fr 1fr 1.3fr 1.1fr 1fr;
@@ -685,7 +683,7 @@ html {
   text-align: center;
   gap: 8px;
 }
-/* Every column title gets the same height, so the values line up */
+
 .machine-stat > span:first-child,
 .machine-stat > .stat-title {
   min-height: 40px;
@@ -698,7 +696,6 @@ html {
   gap: 8px;
 }
 
-/* Motor Output: let the notes wrap instead of overflowing the column */
 .machine-stat.motor-output {
   gap: 4px;
 }
@@ -715,7 +712,6 @@ html {
   line-height: 26px;
 }
 
-/* Two-device limit prompt on the sign-in page */
 .session-limit h2 {
   margin-bottom: 6px;
 }

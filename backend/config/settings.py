@@ -132,8 +132,7 @@ AUTH_TOKEN_TTL_HOURS = env_int("AUTH_TOKEN_TTL_HOURS", 24 * 7)
 # A machine counts as live on the mills list when its last data is newer than this.
 MILL_LIVE_SEC = env_int("MILL_LIVE_SEC", 120)
 
-# How many devices one login can be signed in on at the same time (admins are not limited).
-# A mill owner who needs more logins gets sub-accounts from an admin.
+# Devices one login can be signed in on at once (admins are not limited).
 MAX_SESSIONS_PER_ACCOUNT = env_int("MAX_SESSIONS_PER_ACCOUNT", 1)
 
 REST_FRAMEWORK = {
@@ -186,7 +185,6 @@ EMAIL_HOST_PASSWORD = os.environ.get("EMAIL_HOST_PASSWORD", "")
 EMAIL_USE_TLS = env_bool("EMAIL_USE_TLS", True)
 ENQUIRY_NOTIFY_EMAIL = os.environ.get("ENQUIRY_NOTIFY_EMAIL", "")
 
-# Razorpay (package orders). Keys come only from the environment; payments stay off until all are set.
 RAZORPAY_KEY_ID = os.environ.get("RAZORPAY_KEY_ID", "")
 RAZORPAY_KEY_SECRET = os.environ.get("RAZORPAY_KEY_SECRET", "")
 RAZORPAY_WEBHOOK_SECRET = os.environ.get("RAZORPAY_WEBHOOK_SECRET", "")
@@ -199,18 +197,15 @@ DEFAULT_FROM_EMAIL = os.environ.get("DEFAULT_FROM_EMAIL", "Rice Mill Monitor <no
 STALE_AFTER_SEC = env_int("STALE_AFTER_SEC", 120)
 MAX_SAMPLE_GAP_SEC = env_int("MAX_SAMPLE_GAP_SEC", 300)
 
-# Smart-milling calculations (see apps/telemetry/metrics.py).
 ON_CONFIRM_READINGS = env_int("ON_CONFIRM_READINGS", 2)
 OFF_CONFIRM_READINGS = env_int("OFF_CONFIRM_READINGS", 2)
 OFF_THRESHOLD_RATIO = float(os.environ.get("OFF_THRESHOLD_RATIO", "0.8"))
-WEEK_START_DAY = env_int("WEEK_START_DAY", 0)  # 0 = Monday
+WEEK_START_DAY = env_int("WEEK_START_DAY", 0)
 # The production day runs from this hour to the same hour next day (6 = 06:00 to 06:00).
 DAY_START_HOUR = env_int("DAY_START_HOUR", 6)
 MAX_ELAPSED_FOR_RUNTIME_SEC = env_int("MAX_ELAPSED_FOR_RUNTIME_SEC", 180)
-# ON/OFF must hold for this many seconds (and at least the readings above) before it counts.
 ON_CONFIRM_SEC = env_int("ON_CONFIRM_SEC", 30)
 OFF_CONFIRM_SEC = env_int("OFF_CONFIRM_SEC", 30)
-# No industrial-standard verdict until the machine has run this long in the period.
 STANDARD_MIN_RUN_SEC = env_int("STANDARD_MIN_RUN_SEC", 600)
 ENERGY_RESET_TOLERANCE_KWH = float(os.environ.get("ENERGY_RESET_TOLERANCE_KWH", "0.1"))
 ENERGY_SPIKE_FACTOR = float(os.environ.get("ENERGY_SPIKE_FACTOR", "2.0"))
@@ -231,8 +226,6 @@ INGEST_MAX_READINGS = env_int("INGEST_MAX_READINGS", 500)
 ALERT_COOLDOWN_MIN = env_int("ALERT_COOLDOWN_MIN", 30)
 ALERT_PUSH_ASYNC = True
 
-# Phone notifications for alerts. "webpush" (browser/PWA), "fcm" (Android app) or both are used
-# when their keys are set; "locmem" keeps messages in memory for tests; "off" disables them.
 PUSH_BACKEND = os.environ.get("PUSH_BACKEND", "auto")
 VAPID_PUBLIC_KEY = os.environ.get("VAPID_PUBLIC_KEY", "")
 VAPID_PRIVATE_KEY = os.environ.get("VAPID_PRIVATE_KEY", "")
@@ -253,6 +246,5 @@ MAX_AUTO_MACHINES_PER_GATEWAY = env_int("MAX_AUTO_MACHINES_PER_GATEWAY", 32)
 IOT_RULE_SECRET = os.environ.get("IOT_RULE_SECRET", "")
 
 AUTO_REPORT_HOUR = env_int("AUTO_REPORT_HOUR", 6)
-# Line voltage used ONLY to estimate current when a gateway sends none but sends kVA.
-# Set it to your site's voltage; send real `current` from the meter to avoid estimating.
+# Line voltage used only to estimate current when a gateway sends kVA but no current.
 NOMINAL_VOLTAGE = float(os.environ.get("NOMINAL_VOLTAGE", "415"))

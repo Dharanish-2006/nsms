@@ -21,7 +21,7 @@ function PlantNamePanel() {
   const { plants, plant, renamePlant } = useData();
   const [target, setTarget] = useState(plant);
   const [name, setName] = useState(plant);
-  const [msg, setMsg] = useState(null); // { ok, text }
+  const [msg, setMsg] = useState(null);
   const [busy, setBusy] = useState(false);
   const pick = (p) => {
     setTarget(p);
@@ -162,7 +162,7 @@ function PasswordPanel() {
 function MachineRow({ m }) {
   const { saveMachineName, saveMotorRating } = useData();
   const hp = m.ratedKw ? kwToHp(m.ratedKw) : null;
-  const [mode, setMode] = useState(null); // "name" | "hp"
+  const [mode, setMode] = useState(null);
   const [text, setText] = useState("");
   const [pending, setPending] = useState(null);
   const [error, setError] = useState("");
@@ -346,7 +346,7 @@ function PushPanel() {
   const [config, setConfig] = useState(null);
   const [state, setState] = useState(null);
   const [busy, setBusy] = useState(false);
-  const [msg, setMsg] = useState(null); // { ok, text }
+  const [msg, setMsg] = useState(null);
 
   const load = useCallback(async () => {
     try {
@@ -384,8 +384,6 @@ function PushPanel() {
     setBusy(false);
     refresh();
   };
-  // In the Android app the test is delayed so the app can be closed first: Android shows
-  // no pop-up while the app is open.
   const native = state?.support === "native";
   const test = () =>
     run(

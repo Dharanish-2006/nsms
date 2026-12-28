@@ -1,16 +1,10 @@
-// Production Forecast arithmetic (the page only draws the result).
-//
-// Starting point: each motor's average load % over last month. The user drags one machine to a
-// target %; every machine gets the same scaling factor, target / (that machine's last-month load),
-// and stops at 100 %. Energy follows load in a straight line: kW at the new load is last month's
-// average running kW times (new load / old load), over last month's running hours.
+// Drag one machine to a target load %; every machine scales by the same factor, capped at 100 %.
 
 export const MIN_LOAD = 1;
 export const MAX_LOAD = 100;
 
 export const clampLoad = (v) => Math.min(MAX_LOAD, Math.max(MIN_LOAD, v));
 
-/** { [machineId]: { loadPct, capped } } for a drag of `selectedId` to `target` %. */
 export function scaleLoads(machines, selectedId, target) {
   const sel = machines.find((m) => m.machineId === selectedId);
   const out = {};
@@ -25,15 +19,8 @@ export function scaleLoads(machines, selectedId, target) {
   return out;
 }
 
-/** Share of the rated kW a motor draws just to turn, with no work (typically 25 to 35 %). */
 export const NO_LOAD_RATIO = 0.3;
 
-/**
- * Estimated running kW and kWh for a machine at `loadPct`, as a range.
- * One end assumes energy follows load in a straight line. The other keeps the fixed no-load
- * draw, which does not change with load: raising a light load then costs less than the straight
- * line says, and lowering it saves less. `kwhLow` and `kwhHigh` are the two ends in order.
- */
 export function forecastFor(machine, loadPct) {
   const ratio = machine.avgLoadPct > 0 ? loadPct / machine.avgLoadPct : 0;
   const straight = machine.avgRunKw * ratio;

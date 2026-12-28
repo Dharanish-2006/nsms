@@ -43,7 +43,7 @@ describe("motor output", async () => {
     expect(efficiencyForHp(60)).toBeNull();
   });
   it("converts active power to mechanical output and load", () => {
-    const r = mechanicalOutput(14.9, 25); // 14.9 x 0.90 / 0.7457
+    const r = mechanicalOutput(14.9, 25);
     expect(r.outputHp).toBeCloseTo(17.983, 2);
     expect(r.loadPct).toBeCloseTo(71.9, 1);
     expect(mechanicalOutput(0, 25).outputHp).toBe(0);

@@ -58,7 +58,6 @@ export default function App() {
             </Route>
             <Route element={<Layout />}>
               <Route index element={<DashboardPage />} />
-              {/* The old per-machine page was retired; keep old links working. */}
               <Route path="machines/*" element={<Navigate to="/" replace />} />
               <Route path="mills" element={<MillsPage />} />
               <Route path="alerts" element={<AlertsPage />} />

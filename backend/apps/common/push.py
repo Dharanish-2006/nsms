@@ -1,4 +1,3 @@
-"""Alert notifications to phones: Web Push (browsers and the installed PWA) and FCM (Android app)."""
 
 import json
 import logging
@@ -9,11 +8,9 @@ from django.utils import timezone
 
 logger = logging.getLogger(__name__)
 
-# Messages sent while PUSH_BACKEND = "locmem" (tests).
 outbox = []
 
 
-# Hosts of the push services that Chrome/Edge/Brave, Firefox, Safari and Samsung Internet use.
 PUSH_SERVICE_SUFFIXES = (
     ".googleapis.com",
     ".push.services.mozilla.com",
@@ -38,7 +35,7 @@ def is_push_service_url(url):
 
 
 class Gone(Exception):
-    """The device is no longer registered (uninstalled or permission withdrawn): forget it."""
+    pass
 
 
 def _backend():
@@ -128,14 +125,12 @@ def _deliver(device, payload):
 
 
 def send_to_owner(owner_id, title, body, url="/alerts", tag=""):
-    """Send one notification to every device of an owner. Returns how many were delivered."""
     from apps.alerts.models import PushDevice
 
     if _backend() == "off":
         return 0
     payload = {"title": title, "body": body, "url": url, "tag": tag}
     sent = 0
-    # The owner's own devices and those of their sub-accounts.
     devices = PushDevice.objects.filter(
         Q(owner_id=owner_id) | Q(owner__parent_id=owner_id), owner__is_active=True
     )

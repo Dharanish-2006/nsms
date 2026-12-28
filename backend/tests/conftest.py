@@ -12,9 +12,7 @@ from apps.plants.models import ConnectionPeriod, Gateway, GatewayAssignment, Mac
 
 @pytest.fixture(autouse=True)
 def _clean(settings):
-    # Most tests push one reading and expect the state at once; the confirmation
-    # behaviour itself is covered in test_metrics.py with the production values.
-    settings.DAY_START_HOUR = 0  # most tests think in calendar days; shifts are tested in test_metrics
+    settings.DAY_START_HOUR = 0
     settings.ON_CONFIRM_READINGS = 1
     settings.OFF_CONFIRM_READINGS = 1
     settings.ON_CONFIRM_SEC = 0
@@ -141,14 +139,12 @@ def push(client, gateway, readings, key=None):
 
 @pytest.fixture(autouse=True)
 def no_default_thresholds(request, monkeypatch):
-    """Most tests set up their own limits; test_default_alerts.py turns the real defaults back on."""
     if request.module.__name__.endswith("test_default_alerts"):
         return
     monkeypatch.setattr("apps.alerts.defaults.DEFAULT_LIMITS", ())
 
 
 def subscribe(owner):
-    """Give an owner one phone that can receive alert notifications."""
     from apps.alerts.models import PushDevice
 
     return PushDevice.objects.create(

@@ -215,8 +215,6 @@ class GatewayPlantSerializer(serializers.Serializer):
 
 
 class GatewayPlantView(AdminView):
-    """Put a gateway in a plant (created if new). Two gateways of one owner share a plant
-    to appear as one mill; give each its own plant to keep the mills separate."""
 
     @transaction.atomic
     def put(self, request, pk):
@@ -362,9 +360,6 @@ class MachineEditView(AdminView):
     patch = put
 
 
-# ---- Sub-accounts: extra logins for a mill owner, created by an admin ----
-
-
 def _owner_or_404(pk):
     return get_object_or_404(
         User.objects.select_for_update(),
@@ -372,7 +367,7 @@ def _owner_or_404(pk):
     )  # fmt: skip
 
 
-_PW_CHARS = "abcdefghjkmnpqrstuvwxyzABCDEFGHJKMNPQRSTUVWXYZ23456789"  # no look-alike characters
+_PW_CHARS = "abcdefghjkmnpqrstuvwxyzABCDEFGHJKMNPQRSTUVWXYZ23456789"
 
 
 def _generate_password(user):
@@ -402,7 +397,6 @@ def _check_password(raw, user):
 
 
 class SubAccountCreateSerializer(serializers.Serializer):
-    # Left out, the server makes the username and password up.
     username = serializers.RegexField(r"^[\w.@+-]{3,150}$", max_length=150, required=False)
     fullName = serializers.CharField(max_length=150, required=False, allow_blank=True, default="")
     email = serializers.EmailField(required=False, allow_blank=True, default="")
@@ -467,7 +461,6 @@ class OwnerSubAccountsView(AdminView):
             request.user, AdminAuditLog.Action.SUB_ACCOUNT_CREATED, "user", sub.pk,
             f"{sub.username} under {owner.username}",
         )  # fmt: skip
-        # The password is only ever shown here, to the admin who made it.
         return Response({**sub_row(sub), "password": password}, status=201)
 
 
@@ -541,8 +534,6 @@ class SubAccountView(AdminView):
         transaction.on_commit(lambda: notify_user_access_changed(sub_id))
         return Response(status=204)
 
-
-# ---- District and state owners: read-only logins that cover a district or a state ----
 
 VIEWER_ROLES = (User.Role.DISTRICT_OWNER, User.Role.STATE_OWNER)
 
@@ -718,7 +709,6 @@ class PlantLocationView(AdminView):
             request.user, AdminAuditLog.Action.PLANT_LOCATION_SET, "plant", plant.pk,
             f"{plant.name}: {old} -> {district or '-'}, {state or '-'}",
         )  # fmt: skip
-        # Whoever covers the old or new area sees a different set of mills now.
         for uid in User.objects.filter(role__in=VIEWER_ROLES, is_active=True).values_list("pk", flat=True):
             transaction.on_commit(lambda uid=uid: notify_user_access_changed(uid))
         return Response({"id": plant.pk, "name": plant.name, "state": state, "district": district})

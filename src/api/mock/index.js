@@ -146,7 +146,6 @@ const adminApi = createAdminMock({
 export const mockApi = {
   auth: {
     async login(username, password) {
-      // The demo has one sign-in per account, so the two-device limit never applies here.
       await ensureSeed();
       const u = users().find(
         (x) => x.username.toLowerCase() === String(username).trim().toLowerCase(),
@@ -396,7 +395,6 @@ export const mockApi = {
   reports: {
     async forecast(plant, range = "month") {
       await currentUser();
-      // The demo has no history, so "last month" is the demo's month-to-date figures.
       const rows = reportsAnalytics(
         plant,
         range === "last7" ? "last7" : "month",
@@ -479,7 +477,6 @@ export const mockApi = {
     },
   },
 
-  // Phone notifications need a real server, so the demo only reports them as unavailable.
   push: {
     async config() {
       await currentUser();

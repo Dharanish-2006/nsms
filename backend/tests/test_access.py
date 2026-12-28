@@ -73,7 +73,6 @@ def test_owner_edits_machine_name_rating_but_not_wiring(owner_client, gateway, m
     r = owner_client.put("/api/machines/sheller-1", {"ratedKw": 37.285, "name": "Sheller One"}, format="json")
     assert r.status_code == 200 and r.json()["ratedKw"] == 37.285
     assert r.json()["name"] == "Sheller One"
-    # a colour sorter has no motor HP
     assert owner_client.put("/api/machines/sheller-1", {"type": "sortex", "ratedKw": 5}, format="json").status_code == 422
     r = owner_client.put("/api/machines/sheller-1", {"type": "sortex"}, format="json")
     assert r.status_code == 200 and r.json()["type"] == "sortex" and r.json()["ratedKw"] == 0
@@ -138,13 +137,10 @@ def test_owner_can_rename_connected_plant(anon, operator, other_user, gateway, s
     assert r.json() == {"name": "PTR RICE AND DHALL MILL"}
     assert mine.get("/api/plants").json() == ["PTR RICE AND DHALL MILL"]
 
-    # a name already used by another plant is refused
     r = mine.post("/api/plants/rename", {"name": "PTR RICE AND DHALL MILL", "newName": "plant 2"}, format="json")
     assert r.status_code == 409
-    # not the owner's plant
     assert mine.post("/api/plants/rename", {"name": "Plant 2", "newName": "X"}, format="json").status_code == 404
     assert client_for(other_user).post("/api/plants/rename", {"name": "Plant 2", "newName": "X"}, format="json").status_code == 404
-    # blank name
     assert mine.post("/api/plants/rename", {"name": "PTR RICE AND DHALL MILL", "newName": "   "}, format="json").status_code == 422
 
 

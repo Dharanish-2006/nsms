@@ -78,7 +78,6 @@ def test_alert_sends_a_phone_notification(anon, owner_client, operator, gateway,
     owner_id, kind, payload = push_service.outbox[0]
     assert owner_id == operator.pk and kind == "webpush"
     assert "Whitener 2" in payload["title"] and "power factor" in payload["body"] and payload["url"] == "/alerts"
-    # getting worse does not notify again, like the SMS cooldown
     ingest(anon, gateway, [reading("3", timezone.now() + timedelta(seconds=5), kw=15, pf=0.78)])
     assert len(push_service.outbox) == 1
 
@@ -138,7 +137,7 @@ def test_generated_vapid_keys_work_with_pywebpush(capsys):
     private = next(line for line in out.splitlines() if line.startswith("VAPID_PRIVATE_KEY=")).split("=", 1)[1]
     public = next(line for line in out.splitlines() if line.startswith("VAPID_PUBLIC_KEY=")).split("=", 1)[1]
     assert Vapid.from_string(private) is not None
-    assert len(public) == 87  # 65-byte uncompressed point, base64url without padding
+    assert len(public) == 87
 
 
 @pytest.mark.parametrize(
@@ -191,4 +190,4 @@ def test_delayed_test_notification_reports_devices_without_sending_yet(owner_cli
     r = owner_client.post("/api/push/test", {"delay": 10}, format="json")
     assert r.status_code == 200 and r.json() == {"sent": 1, "delayed": 10}
     assert [d for d, *_ in started] == [10]
-    assert push_service.outbox == []  # it is sent after the delay, so the person can close the app first
+    assert push_service.outbox == []

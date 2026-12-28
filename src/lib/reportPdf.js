@@ -32,7 +32,6 @@ const PILL = {
   idle: { bg: [233, 236, 240], fg: [75, 85, 99] },
 };
 
-// Small line icons, drawn with plain strokes so no image assets are needed.
 const ICONS = {
   clock: (d, x, y) => {
     d.circle(x, y, 3.4);
@@ -258,7 +257,6 @@ function drawAnalyticsSection(doc, analytics, { M, tw, header, startY, timeline 
   doc.text("Pictorial Plant & Motor Analytics", M, y + 2);
   y += 8;
 
-  // Overall performance: the five plant-wide figures for the period
   {
     const sum = periodSummary(machines);
     const cards = [
@@ -297,13 +295,11 @@ function drawAnalyticsSection(doc, analytics, { M, tw, header, startY, timeline 
     y += 18;
   }
 
-  // 0. Machine Run Timeline
   if (timeline) {
     ensureSpace(16 + 6 + timeline.machines.length * 6 + 10 + 6);
     y += drawTimelineCard(doc, { x: M, y, w: tw, timeline }) + 6;
   }
 
-  // 1. High Energy Consuming Motors
   const rankedEnergy = machines.slice().sort((a, b) => b.kwh - a.kwh);
   const maxKwh = Math.max(...rankedEnergy.map((m) => m.kwh), 1);
   ensureSpace(22 + rankedEnergy.length * 9.5);
@@ -339,7 +335,6 @@ function drawAnalyticsSection(doc, analytics, { M, tw, header, startY, timeline 
       },
     }) + 7;
 
-  // 2. Suspected Idle Runtime
   const idleMotors = motors.slice().sort((a, b) => b.idleSec - a.idleSec);
   const maxRun = Math.max(...idleMotors.map((m) => m.runSec), 1);
   ensureSpace(22 + Math.max(idleMotors.length, 1) * 9.5);
@@ -378,7 +373,6 @@ function drawAnalyticsSection(doc, analytics, { M, tw, header, startY, timeline 
       },
     }) + 7;
 
-  // 3. Motor Load Overview
   const maxPct = Math.max(100, ...motors.map((m) => m.peakLoadPct || 0));
   ensureSpace(22 + Math.max(motors.length, 1) * 9.5);
   y +=
@@ -396,7 +390,6 @@ function drawAnalyticsSection(doc, analytics, { M, tw, header, startY, timeline 
           .setTextColor(...INK);
         doc.text(short(m.machineName), M + 5, ry + 5.2);
         doc.setFillColor(...TRACK).roundedRect(barX, ry + 1.8, barW, 4.6, 1.2, 1.2, "F");
-        // Optimal guide band
         const optX = barX + (OPTIMAL_MIN_PCT / maxPct) * barW;
         const optW = ((OVERLOAD_PCT - OPTIMAL_MIN_PCT) / maxPct) * barW;
         doc.setFillColor(220, 252, 231).rect(optX, ry + 1.3, optW, 5.6, "F");
@@ -429,7 +422,6 @@ function drawAnalyticsSection(doc, analytics, { M, tw, header, startY, timeline 
       },
     }) + 7;
 
-  // 4. Repeated Problems (alert threshold transitions)
   const probMotors = motors.slice().sort((a, b) => b.problemCount - a.problemCount);
   const maxProb = Math.max(...probMotors.map((m) => m.problemCount), 1);
   ensureSpace(22 + Math.max(probMotors.length, 1) * 9.5);
@@ -467,7 +459,6 @@ function drawAnalyticsSection(doc, analytics, { M, tw, header, startY, timeline 
       },
     }) + 7;
 
-  // 5 & 6. Selected Machine Deep Dive (Motor Load Insight + KVA Demand)
   const sm = analytics.selectedMachine;
   if (sm && sm.type !== "sortex") {
     ensureSpace(64);
@@ -603,7 +594,6 @@ export async function downloadReportPdf({
       .setFontSize(26)
       .setTextColor(...GREEN);
     const millName = (plant || analytics?.plant || "Rice mill").toUpperCase();
-    // A long mill name gets a smaller title so it always fits the page.
     for (let size = 26; size > 12 && doc.getTextWidth(millName) > W - 2 * M; size -= 1)
       doc.setFontSize(size);
     doc.text(millName, W / 2, y, { align: "center" });

@@ -237,7 +237,6 @@ export function createAdminMock({ users, saveUsers, requireAdmin, fail }) {
         .filter((u) => match(`${u.username} ${u.fullName} ${u.email}`, query.q))
         .map(userRow);
     },
-    // The demo has one login per owner; sub-accounts need the real server.
     async subAccounts() {
       await requireAdmin();
       return { limit: 0, accounts: [] };

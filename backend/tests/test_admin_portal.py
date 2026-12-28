@@ -337,7 +337,6 @@ def test_each_new_gateway_gets_its_own_plant(anon, settings):
 def test_admin_can_put_gateways_in_one_plant_or_separate_ones(admin_client, gateway, second_gateway):
     r = admin_client.put(f"/api/admin-portal/gateways/{gateway.pk}/plant", {"name": "Ram Mill"}, format="json")
     assert r.status_code == 200 and r.json()["plant"] == "Ram Mill"
-    # same name again joins the existing plant (case-insensitive)
     admin_client.put(f"/api/admin-portal/gateways/{second_gateway.pk}/plant", {"name": "ram mill"}, format="json")
     gateway.refresh_from_db(), second_gateway.refresh_from_db()
     assert gateway.plant_id == second_gateway.plant_id

@@ -1,5 +1,3 @@
-// Every alert has the same priority: active ones first (newest first),
-// then recovered ones (most recently recovered first).
 export function sortAlerts(list) {
   return list.slice().sort((a, b) => {
     if (a.status !== b.status) return a.status === "active" ? -1 : 1;

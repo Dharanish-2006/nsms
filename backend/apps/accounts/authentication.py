@@ -28,7 +28,7 @@ def authenticate_token(raw):
     parent = user.parent
     if parent is not None and (not parent.is_active or parent.status != User.Status.ACTIVE):
         raise InvalidToken
-    if now - token.last_used_at > timedelta(seconds=60):  # avoid a write on every poll
+    if now - token.last_used_at > timedelta(seconds=60):
         AuthToken.objects.filter(pk=token.pk).update(last_used_at=now)
     return user, token
 

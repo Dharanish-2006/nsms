@@ -61,9 +61,6 @@ function ChartEmpty({ title, message }) {
   );
 }
 
-/* -------------------------------------------------------------------------- */
-/* 1. Suspected Idle Runtime (Plant-wide Horizontal Stacked Bar Chart)        */
-/* -------------------------------------------------------------------------- */
 export function IdleRuntimeChart({ machines = [], totals }) {
   const motors = machines
     .filter((m) => m.type !== "sortex")
@@ -172,9 +169,6 @@ export function IdleRuntimeChart({ machines = [], totals }) {
   );
 }
 
-/* -------------------------------------------------------------------------- */
-/* 2. Repeated Problems (Alert Occurrences: Bars + Timeline)                  */
-/* -------------------------------------------------------------------------- */
 const PROBLEM_TYPES = [
   { key: "powerFactor", label: "Low PF", color: COLOR.amber },
   { key: "overVoltage", label: "Over voltage", color: COLOR.red },
@@ -350,9 +344,6 @@ export function RepeatedProblemsChart({ machines = [], timeline = [], totals }) 
   );
 }
 
-/* -------------------------------------------------------------------------- */
-/* 3. Motor Load Overview (Plant-wide Avg & Peak Load % with Optimal Band)    */
-/* -------------------------------------------------------------------------- */
 export function MotorLoadOverviewChart({ machines = [] }) {
   const motors = machines.filter((m) => m.type !== "sortex");
   if (!motors.length) {
@@ -386,7 +377,6 @@ export function MotorLoadOverviewChart({ machines = [] }) {
         role="img"
         aria-label="Average and peak motor load percentage across all motors"
       >
-        {/* Zone bands */}
         <rect
           x={px(0)}
           y={topPad - 4}
@@ -521,9 +511,6 @@ export function MotorLoadOverviewChart({ machines = [] }) {
   );
 }
 
-/* -------------------------------------------------------------------------- */
-/* 4. Motor Load Insight (Selected Machine: Donut + Bands + HP Gauge)         */
-/* -------------------------------------------------------------------------- */
 export function MotorLoadInsightChart({ machine }) {
   if (!machine) {
     return (
@@ -678,9 +665,6 @@ export function MotorLoadInsightChart({ machine }) {
   );
 }
 
-/* -------------------------------------------------------------------------- */
-/* 5. High Energy Consuming Motors (Ranked Bar Chart + Share Strip)           */
-/* -------------------------------------------------------------------------- */
 export function HighEnergyMotorsChart({ machines = [], totals }) {
   const ranked = machines.slice().sort((a, b) => b.kwh - a.kwh);
   const totalKwh = totals?.totalKwh ?? ranked.reduce((s, m) => s + m.kwh, 0);
@@ -790,9 +774,6 @@ export function HighEnergyMotorsChart({ machines = [], totals }) {
   );
 }
 
-/* -------------------------------------------------------------------------- */
-/* 6. Motor KVA Demand (Selected Machine: Columns + Active kW Overlay + Peak) */
-/* -------------------------------------------------------------------------- */
 export function MotorKvaDemandChart({ machine }) {
   if (!machine) {
     return (

@@ -1,4 +1,3 @@
-// Public landing-page copy for search. It only describes what the system really does.
 export const seoSections = [
   {
     id: "monitoring",

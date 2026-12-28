@@ -4,7 +4,6 @@ import { ErrorPanel } from "../../components/PageState";
 import { act, useLoad } from "./useLoad";
 import { Notice, Table } from "./ui";
 
-// Which district each mill is in. District and state owners only see mills placed here.
 export default function AdminMills() {
   const { data, error, reload } = useLoad(() => api.admin.plants(), []);
   const [msg, setMsg] = useState("");

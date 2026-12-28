@@ -52,7 +52,7 @@ def now_at(day, hour):
 
 def test_every_owner_gets_last_months_report_on_the_1st_without_opting_in(owner, machines):
     hours(machines["sheller-1"], date(2026, 10, 12), 40)
-    assert not NotificationSettings.objects.filter(owner=owner).exists()  # nothing was switched on
+    assert not NotificationSettings.objects.filter(owner=owner).exists()
     assert send_due_reports(now_at(date(2026, 11, 1), 7)) == 1
     msg = mail.outbox[0]
     assert msg.to == [owner.email] and "October 2026" in msg.subject and "40.0 kWh" in msg.body
@@ -88,14 +88,13 @@ def test_waits_for_the_configured_hour(owner, machines):
 
 @override_settings(DAY_START_HOUR=6)
 def test_month_boundary_is_the_6am_production_day(owner, machines):
-    # 05:00 on 1 Nov still belongs to October's last production day; 06:30 on 1 Nov to November.
     for day, hour, kwh in ((date(2026, 11, 1), 5, 10), (date(2026, 11, 1), 6, 99)):
         HourlyReport.objects.create(
             machine=machines["sheller-1"], hour=at(day.year, day.month, day.day, hour), kwh=kwh, run_kwh=kwh,
             run_seconds=3600, samples=10, sum_kw=10, max_kw=12, max_current=20, pf_samples=10, sum_pf=9,
         )  # fmt: skip
-    send_due_reports(now_at(date(2026, 12, 1), 8))  # November
-    send_due_reports(now_at(date(2026, 11, 1), 8))  # October
+    send_due_reports(now_at(date(2026, 12, 1), 8))
+    send_due_reports(now_at(date(2026, 11, 1), 8))
     by_key = {m.attachments[1][0]: m.attachments[1][1] for m in mail.outbox}
     oct_rows = {r["Machine"]: r for r in csv.DictReader(io.StringIO(by_key["rice-mill-report-2026-10.csv"]))}
     assert float(oct_rows["Sheller"]["Energy (kWh)"]) == 10
@@ -114,7 +113,7 @@ def test_pdf_has_the_report_rows(owner, machines):
 def test_only_the_owners_connected_hours_are_reported(owner, machines):
     hours(machines["sheller-1"], date(2026, 10, 12), 40)
     ConnectionPeriod.objects.update(start=at(2026, 10, 20, 12))
-    assert send_due_reports(now_at(date(2026, 11, 1), 8)) == 0  # nothing of theirs that month
+    assert send_due_reports(now_at(date(2026, 11, 1), 8)) == 0
     assert mail.outbox == []
 
 

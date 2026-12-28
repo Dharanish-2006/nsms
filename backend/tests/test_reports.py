@@ -130,7 +130,6 @@ def test_machine_payload_carries_idle_time_and_average_kva_for_the_dashboard(
 def test_reports_analytics_covers_idle_problems_load_energy_and_kva(
     anon, owner_client, gateway, machines, pf_threshold, operator
 ):
-    # Sheller (36 kW) runs at low load (4 kW -> ~12% -> idle), plus a normal 24 kW run
     t0 = timezone.now() - timedelta(minutes=25)
     rows = []
     for i in range(11):
@@ -144,12 +143,10 @@ def test_reports_analytics_covers_idle_problems_load_energy_and_kva(
                 "kwh": 100.0 + 4.0 * i / 60,
             }
         )
-    # Sortex runs too: should never produce motor load bands, kVA demand, or PF problems
     rows.append({"meterId": "4", "ts": ms(t0), "kw": 12.0, "pf": 0.70, "kva": 17.1, "kwh": 50.0})
     rows.append({"meterId": "4", "ts": ms(t0 + timedelta(minutes=5)), "kw": 12.0, "pf": 0.70, "kva": 17.1, "kwh": 51.0})
     assert push(anon, gateway, rows).status_code == 202
 
-    # Whitener 2 (22 kW) breaches the low-PF limit, recovers, then breaches it again.
     for i, pf in enumerate([0.75, 0.95, 0.75]):
         assert (
             push(
@@ -183,8 +180,8 @@ def test_reports_analytics_covers_idle_problems_load_energy_and_kva(
     assert sheller["loadBands"]["idleSec"] == sheller["idleSec"]
     assert sheller["peakDemandKva"] > 0
     assert sheller["demandKvaSource"] == "SOFTWARE"
-    assert sheller["avgPf"] is None or 0 < sheller["avgPf"] <= 1  # power factor for the period
-    assert sheller["kwh"] == sheller["runKwh"]  # same energy figure as the report cards
+    assert sheller["avgPf"] is None or 0 < sheller["avgPf"] <= 1
+    assert sheller["kwh"] == sheller["runKwh"]
     assert body["totals"]["totalKwh"] == pytest.approx(sum(m["runKwh"] for m in body["machines"]), abs=0.05)
 
     whitener = next(m for m in body["machines"] if m["machineId"] == "whitener-2")
@@ -200,7 +197,6 @@ def test_reports_analytics_covers_idle_problems_load_energy_and_kva(
     assert len(body["selectedMachine"]["kvaDemand"]["series"]) >= 1
     assert body["totals"]["totalProblems"] == 2
 
-    # All 4 ranges succeed and invalid range returns 422
     for rng in ("yesterday", "last7", "month"):
         assert owner_client.get(f"/api/reports/analytics?range={rng}").status_code == 200
     assert owner_client.get("/api/reports/analytics?range=bogus").status_code == 422
@@ -219,7 +215,7 @@ def _last_month_hours(machine, hours, kw):
         HourlyReport.objects.create(
             machine=machine, hour=start + timedelta(hours=i + 1), run_seconds=3600, run_kwh=kw, kwh=kw
         )
-    HourlyReport.objects.create(  # this month: must not be counted
+    HourlyReport.objects.create(
         machine=machine, hour=day_start_at(today.replace(day=1)) + timedelta(hours=1), run_seconds=3600, run_kwh=99, kwh=99
     )
 
@@ -227,7 +223,7 @@ def _last_month_hours(machine, hours, kw):
 def test_forecast_inputs_use_last_calendar_month_and_motors_only(owner_client, machines):
     from apps.telemetry import metrics
 
-    sheller = machines["sheller-1"]  # 36 kW rated
+    sheller = machines["sheller-1"]
     _last_month_hours(sheller, hours=10, kw=18.0)
     r = owner_client.get("/api/reports/forecast")
     assert r.status_code == 200
@@ -236,9 +232,8 @@ def test_forecast_inputs_use_last_calendar_month_and_motors_only(owner_client, m
     row = body["machines"][0]
     assert row["runHours"] == 10 and row["avgRunKw"] == 18.0
     assert row["avgLoadPct"] == pytest.approx(round(metrics.load_pct(18.0, 36), 1))
-    assert "expectedMinKw" not in row  # the page works the range out itself
+    assert "expectedMinKw" not in row
     assert body["period"]["label"]
-    # The others are explained, and the colour sorter is simply not a motor.
     assert {u["machineName"] for u in body["unavailable"]} == {"Whitener 2"}
     assert body["unavailable"][0]["reason"] == "It did not run in this period."
 
@@ -263,7 +258,6 @@ def test_forecast_can_use_the_last_seven_days(owner_client, machines):
     assert body["period"]["label"] == "Last 7 days"
     assert [m["machineName"] for m in body["machines"]] == ["Sheller"]
     assert body["machines"][0]["runHours"] == 4 and body["machines"][0]["avgRunKw"] == 12.0
-    # nothing ran in last calendar month, so that range has no machines
     assert owner_client.get("/api/reports/forecast?range=month").json()["machines"] == []
     assert body["lastRunAt"] is not None
     assert owner_client.get("/api/reports/forecast?range=year").status_code == 422
@@ -300,7 +294,6 @@ def _reading(machine, ts, on):
 
 def test_timeline_returns_real_run_stretches_with_start_and_stop(owner_client, machines):
     sheller, day0, _ = _timeline_setup(machines)
-    # Running 07:00 to 07:30, stopped, then running 10:00 to 10:10, one reading a minute.
     for minute in range(0, 260):
         _reading(sheller, day0 + timedelta(minutes=minute), 60 <= minute < 90 or 240 <= minute < 250)
     tl = owner_client.get("/api/reports/timeline?date=" + timezone.localtime(day0 - timedelta(hours=0)).date().isoformat()).json()
@@ -340,7 +333,7 @@ def test_timeline_rejects_a_future_or_bad_date_and_needs_an_owner(anon, owner_cl
 
 def test_timeline_marks_a_fresh_running_stretch_ongoing_and_cuts_one_at_a_data_gap(owner_client, machines):
     sheller, day0, now = _timeline_setup(machines)
-    for sec in range(0, 300, 30):  # running right up to now
+    for sec in range(0, 300, 30):
         _reading(sheller, max(day0, now - timedelta(seconds=300 - sec)), True)
     tl = owner_client.get("/api/reports/timeline").json()
     row = next(r for r in tl["machines"] if r["machineId"] == sheller.pk)
@@ -351,7 +344,7 @@ def test_timeline_marks_a_fresh_running_stretch_ongoing_and_cuts_one_at_a_data_g
 
     Reading.objects.filter(machine=sheller).delete()
     _reading(sheller, day0 + timedelta(minutes=10), True)
-    _reading(sheller, day0 + timedelta(minutes=10, seconds=30), True)  # then silence
+    _reading(sheller, day0 + timedelta(minutes=10, seconds=30), True)
     row = next(r for r in owner_client.get("/api/reports/timeline").json()["machines"] if r["machineId"] == sheller.pk)
     assert row["stretches"] and row["stretches"][-1]["ongoing"] is False
     assert row["stretches"][-1]["endMs"] - row["stretches"][-1]["startMs"] <= 60000

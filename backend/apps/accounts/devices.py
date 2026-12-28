@@ -2,7 +2,6 @@ import re
 
 
 def device_label(user_agent):
-    """A short, readable name for a sign-in, such as "Chrome on Android" or "Android app"."""
     ua = user_agent or ""
     if "Android" in ua and re.search(r"; wv\)|Version/\d+\.\d+ Chrome", ua):
         return "RicemillMart Android app"

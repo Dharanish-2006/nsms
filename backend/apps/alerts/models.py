@@ -23,8 +23,6 @@ class Threshold(models.Model):
         return f"{self.param} {self.machine_id or 'all'}"
 
 
-
-
 class Alert(models.Model):
     class Status(models.TextChoices):
         ACTIVE = "active"
@@ -83,20 +81,17 @@ class NotificationSettings(models.Model):
     auto_reports = models.BooleanField(default=False)
     report_frequency = models.CharField(max_length=10, choices=Frequency.choices, default=Frequency.DAY)
     last_report_key = models.CharField(max_length=20, blank=True)
-    # True once the default alert limits were created for this owner (so a deleted one stays deleted).
     defaults_seeded = models.BooleanField(default=False)
 
 
 class PushDevice(models.Model):
-    """A phone or browser that receives alert notifications for its owner."""
 
     class Kind(models.TextChoices):
-        WEBPUSH = "webpush"  # browser / installed PWA
-        FCM = "fcm"  # Android app (Firebase Cloud Messaging)
+        WEBPUSH = "webpush"
+        FCM = "fcm"
 
     owner = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name="push_devices")
     kind = models.CharField(max_length=10, choices=Kind.choices)
-    # The browser's push endpoint URL, or the FCM registration token.
     endpoint = models.TextField(unique=True)
     p256dh = models.CharField(max_length=200, blank=True)
     auth = models.CharField(max_length=100, blank=True)

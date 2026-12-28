@@ -37,7 +37,6 @@ class PlantRenameSerializer(serializers.Serializer):
 
 
 class PlantRenameView(APIView):
-    """A plant owner can rename a plant they are connected to."""
 
     permission_classes = [IsPlantOwner]
 
@@ -53,8 +52,6 @@ class PlantRenameView(APIView):
                 raise ApiError("A plant with this name already exists.", 409, "plant_name_taken")
             mine = accessible_gateways(request.user).filter(plant=plant)
             if plant.gateways.exclude(pk__in=mine.values("pk")).exists():
-                # The plant is shared with someone else's gateway: give this owner a plant of
-                # their own instead of renaming it for everybody.
                 plant = Plant.objects.create(name=new)
                 mine.update(plant=plant)
             else:
@@ -97,7 +94,6 @@ class GatewayProvisionView(APIView):
 
 
 class MillListView(APIView):
-    """District and state owners: every mill in their area, one row each, to pick from."""
 
     permission_classes = [IsPlantOwner]
 

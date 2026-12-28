@@ -106,7 +106,7 @@ class OrderCreateView(APIView):
         s = OrderSerializer(data=request.data)
         s.is_valid(raise_exception=True)
         d = s.validated_data
-        if d["website"]:  # a hidden field that only bots fill in
+        if d["website"]:
             return Response({"orderId": "", "payOnline": False}, status=201)
         pkg = PACKAGES[d["package"]]
         order = Order.objects.create(
@@ -138,7 +138,7 @@ class OrderCreateView(APIView):
                     status=201,
                 )
             except razorpay.GatewayError:
-                pass  # fall through: keep the order and let the team arrange payment
+                pass
         if notify_team(order, f"New order request: {pkg['name']}"):
             Order.objects.filter(pk=order.pk).update(emailed=True)
         return Response({"orderId": str(order.public_id), "payOnline": False}, status=201)
@@ -201,7 +201,7 @@ class RazorpayWebhookView(APIView):
             event = payload["event"]
             sub_id = payload["payload"]["subscription"]["entity"]["id"]
         except (ValueError, KeyError, TypeError):
-            return Response({"ok": True})  # not an event we use
+            return Response({"ok": True})
         order = Order.objects.filter(subscription_id=sub_id).first()
         if order is None:
             return Response({"ok": True})

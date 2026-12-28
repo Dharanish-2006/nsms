@@ -1,9 +1,6 @@
 import { api } from "../api";
 import { isStandalone } from "../pwa";
 
-// Phone notifications for alerts. Browsers and the installed PWA use Web Push; the Android app
-// (Capacitor) uses Firebase Cloud Messaging through the push-notifications plugin.
-
 const TOKEN_KEY = "rmm.fcmToken";
 export const isNative = () => window.Capacitor?.isNativePlatform?.() === true;
 
@@ -25,7 +22,6 @@ const store = {
   },
 };
 
-/** "native" | "web" | "needs-install" (iPhone Safari tab) | "unsupported" */
 export function pushSupport() {
   if (isNative()) return "native";
   const web =
@@ -45,7 +41,6 @@ async function webRegistration() {
   return (await navigator.serviceWorker.getRegistration()) || null;
 }
 
-/** { support, permission: "granted"|"denied"|"default", subscribed } */
 export async function pushState() {
   const support = pushSupport();
   if (support === "native") {
@@ -113,15 +108,13 @@ export async function disablePush() {
   try {
     await api.push.unsubscribe({ endpoint: sub.endpoint });
   } finally {
-    await sub.unsubscribe(); // even if the server could not be told (expired session)
+    await sub.unsubscribe();
   }
 }
 
-/** Tapping a notification in the Android app opens the Alerts page. */
 export async function initNativePush() {
   if (!isNative()) return;
   const { PushNotifications } = await import("@capacitor/push-notifications");
-  // Android shows no pop-up while the app is open, so show the alert inside the app instead.
   PushNotifications.addListener("pushNotificationReceived", (n) => {
     window.dispatchEvent(
       new CustomEvent("nsms:push", { detail: { title: n.title, body: n.body } }),

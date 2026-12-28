@@ -12,7 +12,6 @@ import "./packages.css";
 const WEBSITE = "https://ricemillmart.com";
 const inr = (n) => `₹${Number(n).toLocaleString("en-IN")}`;
 
-// Photos exist for some machines only; the rest get a neutral tile with their initials.
 const PHOTOS = [
   [/sheller/i, shellerImg],
   [/whitener/i, whitenerImg],
@@ -71,7 +70,7 @@ function OrderForm({ pkg, onDone }) {
   const [f, setF] = useState(EMPTY);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
-  const [pending, setPending] = useState(null); // an order waiting for payment
+  const [pending, setPending] = useState(null);
   const set = (k) => (e) => setF((x) => ({ ...x, [k]: e.target.value }));
 
   async function pay(order) {

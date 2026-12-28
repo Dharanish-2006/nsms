@@ -5,8 +5,6 @@ import { Notice, Pill, when } from "./ui";
 
 const EMPTY = { fullName: "", email: "" };
 
-// Extra logins for one mill owner. Each sub-account signs in on its own (one device at a time)
-// and works on the owner's mills. The count is what the owner has bought.
 export default function SubAccountsDialog({ owner, onClose }) {
   const { data, error, reload } = useLoad(
     () => api.admin.subAccounts(owner.id),
@@ -14,7 +12,7 @@ export default function SubAccountsDialog({ owner, onClose }) {
   );
   const [limit, setLimit] = useState(null);
   const [form, setForm] = useState(EMPTY);
-  const [creds, setCreds] = useState(null); // shown once, right after creating or resetting
+  const [creds, setCreds] = useState(null);
   const [copied, setCopied] = useState(false);
   const [msg, setMsg] = useState("");
   const [busy, setBusy] = useState(false);

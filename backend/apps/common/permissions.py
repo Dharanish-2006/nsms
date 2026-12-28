@@ -13,7 +13,6 @@ class IsAdminRole(BasePermission):
 
 
 class IsPlantOwner(BasePermission):
-    """Mill owners can read and change. District and state owners can only read."""
 
     def has_permission(self, request, view):
         user = request.user

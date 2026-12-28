@@ -537,8 +537,7 @@
     font-size: 9px;
   }
 }
-/* site.css last, as in the mockup */
-/* RiceMillMart shared design system — loaded last on every page so all pages look the same. */
+
 .rm {
   --green: #176b3a;
   --green-dark: #124f2c;
@@ -594,7 +593,6 @@
   color: inherit;
 }
 
-/* ---------- Header (same on every page) ---------- */
 .rm .site-header {
   min-height: 68px;
   padding: 0 var(--page-pad);
@@ -819,7 +817,6 @@
   }
 }
 
-/* ---------- Page frame ---------- */
 .rm main,
 .rm main.app,
 .rm main.x-page {
@@ -903,7 +900,6 @@
   }
 }
 
-/* ---------- Cards ---------- */
 .rm .x-panel,
 .rm .x-metric,
 .rm .run-card,
@@ -959,7 +955,6 @@
   }
 }
 
-/* ---------- Form controls ---------- */
 .rm label,
 .rm .filter label,
 .rm .field label {
@@ -1059,7 +1054,6 @@
   outline-offset: 2px;
 }
 
-/* ---------- Readability: no tiny text ---------- */
 .rm .state,
 .rm .machine-meta-title span,
 .rm .motor-times,
@@ -1138,7 +1132,6 @@
   }
 }
 
-/* Machine chooser: keep the horizontal scroll affordance visible on small screens. */
 .rm .machine-strip-wrap {
   position: relative;
   min-width: 0;
@@ -1182,7 +1175,6 @@
   }
 }
 
-/* Settings: compact the password form and keep its action above mobile navigation. */
 .rm .x-settings-page .settings-grid {
   gap: 14px;
 }
@@ -1210,7 +1202,6 @@
   }
 }
 
-/* Keep the dashboard update time beside its report period. */
 .rm .period-note.last-updated-inline {
   width: auto;
   margin: 0 2px;
@@ -1224,14 +1215,12 @@
   }
 }
 
-/* Use three columns for the five remaining report summary cards on desktop. */
 @media (min-width: 901px) {
   .rm .report-grid {
     grid-template-columns: repeat(3, minmax(0, 1fr));
   }
 }
 
-/* Plant identity below the Reports title. */
 .rm .reports-mill {
   margin-top: 5px;
   color: var(--green-dark);

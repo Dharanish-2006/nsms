@@ -13,8 +13,6 @@ LIVE_STATUSES = ("assigned", "connected")
 
 class Plant(models.Model):
     name = models.CharField(max_length=100, unique=True)
-    # Where the mill is. Empty until an admin sets it; district and state owners only see
-    # mills in their own district or state.
     state = models.CharField(max_length=60, blank=True, default="", db_index=True)
     district = models.CharField(max_length=60, blank=True, default="", db_index=True)
 
@@ -92,8 +90,7 @@ class GatewayAssignment(models.Model):
     class Meta:
         ordering = ["-assigned_at", "-pk"]
         constraints = [
-            # The database itself refuses a second live record for one gateway, even if two
-            # admins click at the same moment.
+            # The database itself refuses a second live record for one gateway.
             models.UniqueConstraint(
                 fields=["gateway"],
                 condition=models.Q(status__in=["assigned", "connected"]),

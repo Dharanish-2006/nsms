@@ -4,7 +4,7 @@ from datetime import datetime, timedelta, timezone as dt_timezone
 from django.utils import timezone
 from django.utils.dateparse import parse_datetime
 
-# Anything below this is read as epoch *seconds* (1e11 s is year 5138; 1e11 ms is 1973).
+# Anything below this is read as epoch seconds.
 _SECONDS_LIMIT = 1e11
 
 
@@ -44,13 +44,10 @@ def local_hour_start(dt):
 
 
 def shift_date(dt):
-    """The production day a moment belongs to. With DAY_START_HOUR = 6, 05:59 still belongs
-    to the previous day and 06:00 starts the new one."""
     return (timezone.localtime(dt) - timedelta(hours=settings.DAY_START_HOUR)).date()
 
 
 def day_start_at(day):
-    """Start (aware, local) of the production day `day`."""
     start = datetime.combine(day, datetime.min.time()) + timedelta(hours=settings.DAY_START_HOUR)
     return timezone.make_aware(start)
 

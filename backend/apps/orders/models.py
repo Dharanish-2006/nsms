@@ -5,7 +5,7 @@ from django.db import models
 
 class Order(models.Model):
     class Status(models.TextChoices):
-        REQUESTED = "requested", "Requested"  # saved, payment to be arranged by the team
+        REQUESTED = "requested", "Requested"
         AWAITING = "awaiting_payment", "Awaiting payment"
         PAID = "paid", "Paid"
         FULFILLED = "fulfilled", "Fulfilled"

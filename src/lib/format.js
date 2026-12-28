@@ -86,7 +86,6 @@ export function downloadCsv(filename, rows) {
   URL.revokeObjectURL(url);
 }
 
-// Running time as "4 hrs 35 mins". Days are never shown: 51 hours reads "51 hrs 5 mins".
 export const fmtRuntime = (sec) => {
   const s = Math.max(0, Math.floor(Number(sec) || 0));
   const h = Math.floor(s / 3600);

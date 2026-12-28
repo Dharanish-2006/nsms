@@ -20,7 +20,6 @@ urlpatterns = [
     ),
 ]
 
-# The Django admin is a second login page that nobody needs day to day (the app has its own admin
-# portal) and nothing throttles it, so it is off unless DJANGO_ADMIN_ENABLED=1 (or DEBUG).
+# Django admin is off unless DJANGO_ADMIN_ENABLED=1 (or DEBUG): nothing throttles it.
 if settings.ADMIN_ENABLED:
     urlpatterns.append(path("django-admin/", admin.site.urls))

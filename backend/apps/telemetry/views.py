@@ -88,8 +88,6 @@ class IotIngestView(APIView):
             raise ApiError("AWS IoT ingest is turned off.", 404, "not_found")
         body = request.data if isinstance(request.data, dict) else {}
 
-        # AWS asks the endpoint to confirm itself once, before a rule may use it. That request
-        # carries no secret; log the token so the operator can confirm it with the AWS CLI.
         token = body.get("confirmationToken")
         if token and "readings" not in body:
             logger.warning("AWS IoT destination confirmation token: %s", token)
@@ -141,7 +139,6 @@ def apply_machine_edit(machine, d):
         if src in d:
             setattr(machine, dst, d[src])
     if machine.type == Machine.Type.SORTEX:
-        # A colour sorter has no motor rating: it only reports running time and units.
         if d.get("ratedKw"):
             raise ApiError("A colour sorter has no motor HP.", 422, "validation")
         machine.rated_kw = 0
@@ -335,7 +332,6 @@ class ReportAnalyticsView(APIView):
 
 
 class ReportTimelineView(APIView):
-    """GET /api/reports/timeline?plant=&date=YYYY-MM-DD  one production day, run stretches per machine."""
 
     permission_classes = [IsPlantOwner]
 
@@ -355,7 +351,6 @@ class ReportTimelineView(APIView):
 
 
 class ReportForecastView(APIView):
-    """GET /api/reports/forecast?plant=&range=month|last7  average motor load per machine."""
 
     permission_classes = [IsPlantOwner]
 

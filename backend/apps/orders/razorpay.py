@@ -1,5 +1,3 @@
-"""Razorpay Subscriptions over plain HTTPS. The customer pays the setup charge when they approve the
-monthly mandate; the monthly fee then starts one month later. Keys come only from the environment."""
 
 import hashlib
 import hmac
@@ -12,7 +10,7 @@ from django.conf import settings
 logger = logging.getLogger(__name__)
 API = "https://api.razorpay.com/v1"
 MONTH_SEC = 30 * 24 * 3600
-CYCLES = 120  # ten years of months; the customer or the team can cancel any time
+CYCLES = 120
 
 
 class GatewayError(Exception):

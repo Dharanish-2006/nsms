@@ -1,17 +1,3 @@
-"""Realtime dashboard feed: WebSocket at /api/live/.
-
-Protocol (JSON text frames)
-  client -> {"type":"auth","token":"<bearer token>"}   first message, within 10 s
-  server -> {"type":"snapshot","serverTime",ms,"machines":[machine],"alerts":[alert]}
-  server -> {"type":"machines","serverTime":ms,"machines":[machine]}   whenever data arrives
-  server -> {"type":"alert","kind":"raised|recovered","alert":{...}}
-  server -> {"type":"alerts","alerts":[alert]}        after thresholds change
-  client -> {"type":"ping"}  (every ~30 s)  server -> {"type":"pong"}
-
-The token goes in a message rather than the URL so it never lands in access logs.
-A plant owner only receives the machines of gateways they are connected to; admins get none.
-Close code 4401 means "not signed in" (bad, expired or revoked token).
-"""
 
 import asyncio
 import time

@@ -1,14 +1,12 @@
-"""Guards that fail the build if a new endpoint is left open by accident."""
 
 from django.conf import settings
 from django.urls import URLPattern, URLResolver, get_resolver
 from rest_framework.permissions import AllowAny
 
-# Endpoints that are meant to be reachable without signing in (each has its own secret or throttle).
 PUBLIC = {
     "LoginView", "OtpSendView", "OtpVerifyView", "RegisterView",
     "IngestView", "IotIngestView", "GatewayProvisionView", "ContactView",
-    "PackagesView", "OrderCreateView", "OrderVerifyView", "RazorpayWebhookView",  # webhook: signature-checked
+    "PackagesView", "OrderCreateView", "OrderVerifyView", "RazorpayWebhookView",
 }  # fmt: skip
 
 

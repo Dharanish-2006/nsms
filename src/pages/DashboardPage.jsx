@@ -81,7 +81,6 @@ const loadClass = (pct) =>
       : pct >= 50
         ? "output-medium"
         : "output-low";
-// machine card
 function MachineCard({ m, now }) {
   const viewer = isViewer(useAuth().user);
   const status = statusOf(m, now);

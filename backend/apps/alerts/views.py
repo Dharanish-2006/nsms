@@ -55,7 +55,7 @@ def _after_threshold_change(user):
 class ThresholdListView(OwnerView):
     def get(self, request):
         if is_viewer(request.user):
-            return Response([])  # district / state owners have no limits of their own
+            return Response([])
         ensure_default_thresholds(data_owner(request.user).pk)
         return Response([threshold_json(t) for t in Threshold.objects.filter(owner=data_owner(request.user)).order_by("pk")])
 
@@ -109,23 +109,18 @@ class NotificationSettingsView(OwnerView):
         n.auto_reports = d["autoReports"]
         n.report_frequency = d["reportFrequency"]
         if n.auto_reports and (n.auto_reports, n.report_frequency) != was:
-            # Turned on (or the schedule changed): start with the next period, not a report for
-            # a period that has already ended.
             n.last_report_key = autoreport.current_period(n.report_frequency).key
         n.save()
         return Response(notifications_json(n))
 
 
 class LegacyPhonesView(OwnerView):
-    """SMS numbers were removed. Android builds from before that still ask for the list on
-    start-up and show "Could not load data" if it fails, so answer with an empty list."""
 
     def get(self, request):
         return Response([])
 
 
 class PushConfigView(OwnerView):
-    """What the app needs to subscribe this device."""
 
     def get(self, request):
         return Response({**push.public_config(), "devices": PushDevice.objects.filter(owner=request.user).count()})
@@ -146,12 +141,10 @@ class PushSubscribeView(OwnerView):
         else:
             raise ValidationError({"kind": "Unknown kind."})
         if kind == PushDevice.Kind.WEBPUSH and not push.is_push_service_url(endpoint):
-            # The server POSTs to this address, so it must be a real browser push service
-            # (otherwise an owner could aim the server at internal addresses).
+            # The server POSTs to this address, so it must be a real browser push service.
             raise ValidationError({"subscription": "Invalid endpoint."})
         if not endpoint or len(endpoint) > 2000:
             raise ValidationError({"subscription": "Invalid endpoint."})
-        # A browser keeps one endpoint: if another account used it before, it moves to this one.
         PushDevice.objects.update_or_create(
             endpoint=endpoint,
             defaults={
@@ -179,7 +172,6 @@ class PushTestView(OwnerView):
         except (TypeError, ValueError):
             delay = 0
         if delay:
-            # Lets the person close the app first: Android shows no pop-up while it is open.
             import threading
 
             owner_id = request.user.pk

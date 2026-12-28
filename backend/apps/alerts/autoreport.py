@@ -33,7 +33,6 @@ class Period:
 
 
 def _midnight(day):
-    """Start of the production day (06:00), so e-mailed figures match the dashboard and the PDF."""
     return day_start_at(day)
 
 
@@ -95,7 +94,6 @@ def _hm(seconds):
 
 
 def report_lines(machine, row):
-    """The Metric / Reading rows for one machine (same figures as the Reports page PDF)."""
     hours = row["runSeconds"] / 3600
     lines = [("Running time", _hm(row["runSeconds"]))]
     if machine.type == "sortex":
@@ -118,7 +116,6 @@ def report_lines(machine, row):
 
 
 def build_pdf(machines, rows, period):
-    """One PDF: mill name centred, date top right, a Metric / Reading table per machine."""
     from reportlab.lib import colors
     from reportlab.lib.pagesizes import A4
     from reportlab.lib.styles import ParagraphStyle
@@ -176,8 +173,6 @@ def send_report(owner, period):
 
 
 def send_due_reports(now=None, ignore_hour=False, only_user=None):
-    """Every mill owner gets last month's report by e-mail from the 1st of the month. There is
-    no opt-in. A run that finds the report already sent (or missed on the 1st) is safe to repeat."""
     now = timezone.localtime(now or timezone.now())
     if not ignore_hour and now.hour < settings.AUTO_REPORT_HOUR:
         return 0
@@ -192,7 +187,7 @@ def send_due_reports(now=None, ignore_hour=False, only_user=None):
             continue
         machines = list(accessible_machines(owner))
         rows = owner_report_rows(owner, period.start, period.end, machines) if machines else []
-        if not any(r["samples"] for r in rows):  # nothing connected, or no data that month
+        if not any(r["samples"] for r in rows):
             NotificationSettings.objects.filter(pk=prefs.pk).update(last_report_key=period.key)
             continue
         try:

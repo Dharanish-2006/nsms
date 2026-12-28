@@ -1,4 +1,3 @@
-"""States and districts a mill can be placed in (only Tamil Nadu for now)."""
 
 LOCATIONS = {
     "Tamil Nadu": [

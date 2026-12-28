@@ -50,7 +50,6 @@ function mockPeriodStats(m, scale, stdFactor = 1) {
   const energyKwh = Number((todayKwh * scale * stdFactor).toFixed(2));
   if (!isMotor) return { runSec, energyKwh };
   const hours = runSec / 3600;
-  // Standard at the average load: rated kW x load / efficiency (90 % lowest, 80 % highest).
   const avgKw = hours > 0 ? energyKwh / hours : 0;
   const load = m.def.ratedKw ? Math.min(1.5, (avgKw * 0.85) / m.def.ratedKw) : 0;
   const expectedMinKwh = m.def.ratedKw
@@ -238,7 +237,6 @@ export function reportsAnalytics(plant, range = "today", machineId = null) {
     const ratedHp = ratedKw ? kwToHp(ratedKw) : null;
     const period = mockPeriodStats(m, scale, 1);
     const runSec = period.runSec;
-    // Realistic varied profiles across demo machines
     const idleShare = !isMotor ? 0 : idx === 1 ? 0.28 : idx === 0 ? 0.08 : 0.14;
     const idleSec = isMotor ? Math.round(runSec * idleShare) : 0;
     const loadedSec = Math.max(0, runSec - idleSec);
@@ -457,7 +455,6 @@ export function reportsAnalytics(plant, range = "today", machineId = null) {
   };
 }
 
-// One production day as a run timeline per machine, like the real /reports/timeline.
 export function reportsTimeline(plant, date = null) {
   advance();
   const H = 3600000;
@@ -470,7 +467,6 @@ export function reportsTimeline(plant, date = null) {
   const exact = age <= 7;
   const list = machines.filter((m) => !plant || m.def.plant === plant);
   const rows = list.map((m, idx) => {
-    // each machine starts a little after the one before it, like the real process line
     const blocks = [
       [1 + idx * 0.4, 4.2 + idx * 0.1],
       [5.6 + idx * 0.2, 8.4],

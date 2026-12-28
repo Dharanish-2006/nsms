@@ -7,8 +7,6 @@ class MachineState(models.Model):
     machine = models.OneToOneField(Machine, primary_key=True, on_delete=models.CASCADE, related_name="state")
     last_ts = models.DateTimeField(null=True, blank=True)
     last_raw_ts = models.DateTimeField(null=True, blank=True)
-    # When the server last got NEW data for this machine. Liveness uses this, not the
-    # gateway's clock, so a skewed gateway clock cannot make a live machine look dead.
     received_at = models.DateTimeField(null=True, blank=True)
     on = models.BooleanField(default=False)
 
@@ -35,8 +33,6 @@ class MachineState(models.Model):
     today_sec = models.FloatField(default=0)
     total_runtime_sec = models.FloatField(default=0)
 
-    # Working state of the smart-milling calculations (see metrics.py): ON/OFF streaks,
-    # running time and energy for today / week / month / total, peak demand, last run.
     calc = models.JSONField(default=dict, blank=True)
 
 
@@ -80,7 +76,6 @@ class HourlyReport(models.Model):
     sum_kva = models.FloatField(default=0)
     max_kva = models.FloatField(default=0)
     max_demand_kva = models.FloatField(default=0)
-    # how many times the machine was switched ON / OFF during this hour
     starts = models.PositiveIntegerField(default=0)
     stops = models.PositiveIntegerField(default=0)
 

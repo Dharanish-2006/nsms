@@ -1,4 +1,4 @@
-// A colour sorter is not a motor load, so it has no power factor or production output.
+// A colour sorter has no power factor or production output: only ON/OFF and running time.
 export const hasPowerQuality = (m) => m.type !== "sortex";
 
 export const utilisationPct = (running, consumed) =>
@@ -6,7 +6,6 @@ export const utilisationPct = (running, consumed) =>
     ? Math.min(100, Math.max(0, Math.round((running / consumed) * 100)))
     : null;
 
-// Energy figures apply to motors; a sorter only has ON/OFF and running time.
 export const hasEnergyMetrics = (m) => m.type !== "sortex";
 
 export const PERIODS = [
@@ -18,5 +17,4 @@ export const PERIODS = [
   { id: "total", label: "Total" },
 ];
 
-// The server's figures for one period, or null when the server did not send any.
 export const periodOf = (m, id) => m.periods?.[id] ?? null;

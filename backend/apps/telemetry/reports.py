@@ -49,7 +49,6 @@ def _time_slots(start, end, mode):
     if mode == "hour":
         cursor = local_hour_start(start)
         limit = end
-        # Include at least the start hour, up to the hour containing `end`
         while (cursor < limit or not slots) and len(slots) < 48:
             slots.append((cursor, cursor.strftime("%H:00")))
             cursor += timedelta(hours=1)
@@ -162,12 +161,10 @@ TIMELINE_GAP_SEC = 120  # a longer silence in the readings ends a running stretc
 
 
 def _stretches(rows, day_start, day_end, now):
-    """Running stretches [(start, end, ongoing)] from a machine's raw readings, oldest first.
-    `rows` is [(ts, on)] sorted by time and may begin before the day to carry its state in."""
     out, begin, last_on = [], None, None
     for ts, on in rows:
         if begin is not None and (ts - last_on).total_seconds() > TIMELINE_GAP_SEC:
-            out.append([begin, last_on])  # data stopped arriving while it was on
+            out.append([begin, last_on])
             begin = None
         if on:
             if begin is None:
@@ -192,9 +189,6 @@ def _stretches(rows, day_start, day_end, now):
 
 
 def day_timeline(user, plant=None, day=None, now=None):
-    """One production day (06:00 to 06:00) as a run timeline per machine: the real running
-    stretches from the raw readings (kept RAW_RETENTION_DAYS) and the seconds run in each hour.
-    Older days have no raw readings, so only the hourly seconds are returned ("exact": false)."""
     now = now or timezone.now()
     day = day or shift_date(now)
     day_start = day_start_at(day)
@@ -213,7 +207,6 @@ def day_timeline(user, plant=None, day=None, now=None):
     ):
         hourly[r.machine_id][(timezone.localtime(r.hour).hour - start_hour) % 24] += r.run_seconds
 
-    # Readings just before the day carry in whether a machine was already running at 06:00.
     lead = day_start - timedelta(seconds=TIMELINE_GAP_SEC)
     by_machine = defaultdict(list)
     for mid, ts, on in (
@@ -288,7 +281,6 @@ def reports_analytics(user, plant=None, range_id="today", machine_id=None, now=N
         if slot_key in problem_buckets:
             problem_buckets[slot_key][ev.param] += 1
 
-    # Energy while running, the same figure as the report cards (stand-by draw is left out).
     total_plant_kwh = sum(sum(r.run_kwh for r in hourly_by_machine[m.pk]) for m in machines)
     machine_rows = []
     selected_obj = None
@@ -514,12 +506,6 @@ FORECAST_RANGES = ("month", "last7")
 
 
 def forecast_inputs(user, plant=None, range_id="month", now=None):
-    """Average motor load per machine over last calendar month ("month") or the last 7 production
-    days ("last7"): the starting point of the Production Forecast. The page does the what-if arithmetic; this only supplies the facts.
-
-    Only motor machines with a rated HP and some running time can be forecast; the others are
-    listed under "unavailable" with the reason, so the page can explain their absence.
-    """
     now = now or timezone.now()
     today = shift_date(timezone.localtime(now))
     first_this = today.replace(day=1)
@@ -547,7 +533,7 @@ def forecast_inputs(user, plant=None, range_id="month", now=None):
     usable, unavailable = [], []
     for m in machines:
         if m.type == Machine.Type.SORTEX:
-            continue  # no motor rating, so no load to forecast
+            continue
         run_sec = hourly[m.pk]["run_sec"]
         if m.rated_kw <= 0:
             unavailable.append({"machineName": m.name, "reason": "Motor HP is not set."})
@@ -579,5 +565,5 @@ def forecast_inputs(user, plant=None, range_id="month", now=None):
         "period": {"start": to_ms(start), "end": to_ms(end), "label": label},
         "machines": usable,
         "unavailable": unavailable,
-        "lastRunAt": to_ms(last_run) if last_run else None,  # lets the page say when data last arrived
+        "lastRunAt": to_ms(last_run) if last_run else None,
     }

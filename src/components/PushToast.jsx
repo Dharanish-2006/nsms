@@ -1,7 +1,6 @@
 import { useEffect, useState } from "react";
 import { useNavigate } from "react-router-dom";
 
-/** An alert that arrives while the Android app is open (the system shows no pop-up then). */
 export function PushToast() {
   const [note, setNote] = useState(null);
   const navigate = useNavigate();

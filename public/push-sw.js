@@ -1,4 +1,3 @@
-// Loaded by the service worker (see vite.config.js): shows alert notifications when the app is closed.
 self.addEventListener("push", (event) => {
   let data = {};
   try {
@@ -12,7 +11,7 @@ self.addEventListener("push", (event) => {
       body: data.body || "",
       icon: "/favicon-192.png",
       badge: "/favicon-96.png",
-      tag: data.tag || undefined, // the same alert replaces its earlier notification
+      tag: data.tag || undefined,
       renotify: Boolean(data.tag),
       data: { url: data.url || "/alerts" },
     }),

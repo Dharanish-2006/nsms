@@ -4,8 +4,7 @@ import { VitePWA } from "vite-plugin-pwa";
 
 export default defineConfig(({ mode }) => {
   const env = loadEnv(mode, process.cwd(), "");
-  // "capacitor" builds go inside the Android/iOS app, which ships its own copy of the
-  // files, so they get no service worker (see docs/MOBILE-APP.md).
+  // Capacitor builds ship their own files, so they get no service worker.
   const native = mode === "capacitor";
   return {
     base: env.VITE_BASE_PATH || "/",
@@ -13,7 +12,7 @@ export default defineConfig(({ mode }) => {
       react(),
       VitePWA({
         disable: native,
-        injectRegister: false, // registered in src/pwa.js
+        injectRegister: false,
         registerType: "autoUpdate",
         manifest: {
           name: "RicemillMart Smart Milling System",
@@ -38,8 +37,7 @@ export default defineConfig(({ mode }) => {
           ],
         },
         workbox: {
-          // Only the app shell is cached (so the app opens instantly and offline).
-          // Live data is never cached: /api and the Django pages always go to the network.
+          // Only the app shell is cached; /api and the Django pages always go to the network.
           globPatterns: ["**/*.{js,css,html,svg,png,ico,woff2}"],
           globIgnores: ["og-image.png", "push-sw.js"],
           maximumFileSizeToCacheInBytes: 3 * 1024 * 1024,
@@ -50,7 +48,7 @@ export default defineConfig(({ mode }) => {
             /^\/static\//,
             /^\/(sitemap\.xml|robots\.txt)$/,
           ],
-          importScripts: ["/push-sw.js"], // alert notifications (public/push-sw.js)
+          importScripts: ["/push-sw.js"],
           cleanupOutdatedCaches: true,
           clientsClaim: true,
           skipWaiting: true,

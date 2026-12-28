@@ -30,7 +30,6 @@ const RANGES = [
   { id: "month", label: "This month" },
 ];
 
-// "2 hrs 45 mins" -> value "2 hrs 45", unit "mins" (the design sets the unit smaller)
 const splitRuntime = (sec) => {
   const t = fmtRuntime(sec);
   const i = t.lastIndexOf(" ");
@@ -136,8 +135,6 @@ export default function ReportsPage() {
     motor && hp && hours > 0 ? mechanicalOutput(p.energyKwh / hours, hp) : null;
   const [rt, rtUnit] = splitRuntime(p?.runSec ?? m?.todaySec ?? 0);
   const subline = rangeSubline(range, lastUpdate);
-  // Power factor and peak kVA are for the chosen period: the report data has them per period.
-  // Until it loads, only today's figures can be shown from the live machine data.
   const row = analytics?.machines?.find((x) => x.machineId === m?.id);
   const livePf = range === "yesterday" || range === "last7" ? p?.avgPf : m?.avgPfRun;
   const pf = row ? row.avgPf : range === "today" ? livePf : null;

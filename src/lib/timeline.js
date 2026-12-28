@@ -23,10 +23,8 @@ export function duration(sec) {
   return m % 60 ? `${h} hr ${m % 60} min` : `${h} hr`;
 }
 
-/** Production day (06:00 to 06:00 IST) a moment belongs to, as YYYY-MM-DD. */
 export const productionDay = (ms, startHour = 6) => istDayKey(ms - startHour * H);
 
-/** The production days a report range covers, newest first (the day picker's choices). */
 export function daysForRange(range, now, startHour = 6) {
   const today = productionDay(now, startHour);
   const at = (key) => Date.parse(`${key}T12:00:00+05:30`);
@@ -44,7 +42,6 @@ export function daysForRange(range, now, startHour = 6) {
   return out;
 }
 
-/** Short label for a day choice: "Today", "Yesterday" or "Mon 21 Dec". */
 export function dayLabel(key, now, startHour = 6) {
   const today = productionDay(now, startHour);
   if (key === today) return "Today";
@@ -61,11 +58,6 @@ export function dayLabel(key, now, startHour = 6) {
   });
 }
 
-/**
- * The 24 hour cells of one machine's row. With real readings each cell is worked out from the
- * running stretches (so a stretch still in progress grows to `now`); older days only have the
- * seconds run per hour.
- */
 export function buildCells(row, timeline, now) {
   const exact = timeline.exact;
   return Array.from({ length: 24 }, (_, i) => {
@@ -99,7 +91,6 @@ export function buildCells(row, timeline, now) {
   });
 }
 
-/** Lines for a cell's tooltip. */
 export function cellTip(machineName, cell, exact) {
   const lines = [];
   const span = `${clock(cell.startMs)} to ${clock(cell.endMs)}`;

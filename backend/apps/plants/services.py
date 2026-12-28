@@ -44,7 +44,7 @@ def assign(admin, user_id, gateway_id, remarks=""):
     try:
         with transaction.atomic():
             a = GatewayAssignment.objects.create(gateway=gateway, user=user, assigned_by=admin)
-    except IntegrityError:  # two admins at once: the database constraint decides
+    except IntegrityError:
         raise ApiError("This gateway is already assigned. Disconnect it first.", 409, "gateway_in_use") from None
     AdminAuditLog.record(admin, Action.GATEWAY_ASSIGNED, "assignment", a.pk, remarks or f"{gateway} -> {user.username}")
     return a
@@ -97,7 +97,6 @@ def ensure_verified(gateway):
 
 
 def unique_plant_name(base):
-    """Every mill gets its own plant; add a number when the name is taken (case-insensitive)."""
     from .models import Plant
 
     base = " ".join(base.split())[:90] or "Plant"
@@ -122,6 +121,6 @@ def register_unverified(serial, name=""):
     try:
         with transaction.atomic():
             gateway.save()
-    except IntegrityError:  # two first messages at once: the other one won
+    except IntegrityError:
         return Gateway.objects.get(serial_number__iexact=serial), False
     return gateway, True

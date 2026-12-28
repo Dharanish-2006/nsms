@@ -10,7 +10,6 @@ import "../redesign/mills.css";
 
 const REFRESH_MS = 30000;
 
-// District and state owners start here: pick a mill, then see only that mill.
 export default function MillsPage() {
   const { user } = useAuth();
   const { setPlant } = useData();

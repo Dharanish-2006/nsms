@@ -1,5 +1,3 @@
-"""The packages on sale. Prices are in rupees and live here, in one place, so the website, the app
-and the payment all agree; the browser is never trusted to say what something costs."""
 
 PACKAGES = {
     "rr5": {

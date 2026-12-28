@@ -36,14 +36,13 @@ export function DataProvider({ children }) {
   const { user } = useAuth();
   const viewer = isViewer(user);
   const [plants, setPlants] = useState([]);
-  // District / state owners start at the mills list every time; nothing is remembered.
   const [plant, setPlantState] = useState(() => (viewer ? "" : readPlant()));
   const [thresholds, setThresholds] = useState([]);
   const [live, setLive] = useState({ machines: [], alerts: [], serverTime: 0 });
   const [staticReady, setStaticReady] = useState(false);
   const [status, setStatus] = useState("loading");
   const [error, setError] = useState("");
-  const [offline, setOffline] = useState(false); // live refresh failing after a good load
+  const [offline, setOffline] = useState(false);
   const [reloadKey, setReloadKey] = useState(0);
   const [refreshKey, setRefreshKey] = useState(0);
 
@@ -68,8 +67,7 @@ export function DataProvider({ children }) {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [reloadKey]);
 
-  // Live readings and alerts. Polls, backs off while the server is failing, and
-  // pauses while the tab is hidden.
+  // Polls live readings and alerts; backs off on failure and pauses while the tab is hidden.
   useEffect(() => {
     if (!staticReady || (!plant && !viewer)) return undefined;
     let cancelled = false;
@@ -92,7 +90,6 @@ export function DataProvider({ children }) {
           plant
             ? api.machines.list(plant, opts)
             : { machines: [], serverTime: Date.now() },
-          // District / state owners get the alerts of every mill in their area.
           api.alerts.list(viewer ? undefined : plant, opts),
         ]);
         if (cancelled) return;
@@ -196,7 +193,6 @@ export function DataProvider({ children }) {
     [alerts],
   );
 
-  // An account with no mill (yet) has nothing to poll: it is ready, with an empty list.
   const noMill = staticReady && !plant && !viewer;
   const shownStatus = noMill && status === "loading" ? "ready" : status;
   const value = useMemo(

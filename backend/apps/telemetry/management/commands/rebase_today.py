@@ -26,7 +26,6 @@ class Command(BaseCommand):
         for state in MachineState.objects.select_related("machine"):
             rows = HourlyReport.objects.filter(machine=state.machine, hour__gte=start)
             run_sec = rows.aggregate(s=Sum("run_seconds"))["s"] or 0
-            # energy while running: the hourly total for each hour the motor ran in
             energy = rows.filter(run_seconds__gt=0).aggregate(s=Sum("kwh"))["s"] or 0
             c = metrics.get_calc(state)
             before = (round(c["runtime"]["today"]), round(c["energy"]["today"], 2))

@@ -10,8 +10,6 @@ const hidden = () => {
   }
 };
 
-// Offers to install the site as an app. Android Chrome gives us a real install prompt;
-// iPhone Safari has none, so it gets a one-line how-to instead.
 export function InstallPrompt() {
   const [event, setEvent] = useState(null);
   const [closed, setClosed] = useState(hidden);

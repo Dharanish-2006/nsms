@@ -63,7 +63,6 @@ def test_viewers_cannot_change_anything(admin_client, operator):
     assert c.post("/api/auth/delete-account", {"password": PW}, format="json").status_code == 403
     assert not PushDevice.objects.exists()
     assert Plant.objects.filter(name="Salem Mill").exists()
-    # and cannot reach the admin portal
     assert c.get("/api/admin-portal/users").status_code == 403
 
 
@@ -111,7 +110,7 @@ def test_admin_sets_a_mills_location(admin_client, operator, user_client):
     assert (p.state, p.district) == ("Tamil Nadu", "Salem")
     assert admin_client.put(f"/api/admin-portal/plants/{p.pk}/location", {"state": "Tamil Nadu", "district": "Nope"}, format="json").status_code == 422
     assert user_client.put(f"/api/admin-portal/plants/{p.pk}/location", {"state": "", "district": ""}, format="json").status_code == 403
-    assert admin_client.put(f"/api/admin-portal/plants/{p.pk}/location", {"state": "", "district": ""}, format="json").status_code == 200  # cleared
+    assert admin_client.put(f"/api/admin-portal/plants/{p.pk}/location", {"state": "", "district": ""}, format="json").status_code == 200
 
 
 def test_sub_accounts_and_viewers_do_not_mix(admin_client, operator):
@@ -121,7 +120,7 @@ def test_sub_accounts_and_viewers_do_not_mix(admin_client, operator):
 
 def test_viewer_ignores_a_gateway_nobody_is_connected_to(admin_client, operator):
     plant = _mill("Salem Mill", "Salem", "gw-s", operator)
-    spare = Gateway(name="spare", plant=plant)  # same plant name, no owner connected
+    spare = Gateway(name="spare", plant=plant)
     spare.save()
     Machine.objects.create(id="spare-m1", name="Meter 2", type="sheller", rated_kw=0, gateway=spare, meter_id="2")
     c = client_for(_viewer(admin_client, "district_owner"))
@@ -139,4 +138,4 @@ def test_mills_list_for_area_owners(admin_client, operator, other_user, user_cli
     assert rows[0]["district"] == "Salem" and rows[0]["machines"] == 1 and rows[0]["owner"]
     s = client_for(_viewer(admin_client, "state_owner", district="", username="st1"))
     assert [r["name"] for r in s.get("/api/mills").json()] == ["Erode Mill", "Salem Mill"]
-    assert user_client.get("/api/mills").json() == []  # owners have no use for it
+    assert user_client.get("/api/mills").json() == []

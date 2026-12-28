@@ -32,7 +32,6 @@ def run_once(days=2):
     AuthToken.objects.filter(expires_at__lte=now).delete()
     OtpChallenge.objects.filter(expires_at__lte=now).delete()
     OtpProof.objects.filter(expires_at__lte=now).delete()
-    # Alert history feeds the reports (at most a month back); keep a year and a bit.
     AlertEvent.objects.filter(occurred_at__lt=now - timedelta(days=400)).delete()
     reports = send_due_reports()
     return rows, pruned, reports

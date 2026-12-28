@@ -173,8 +173,8 @@ def test_owner_can_delete_own_account_with_password(owner_client, operator, anon
     r = owner_client.post("/api/auth/delete-account", {"password": "S3cure-pass-42"}, format="json")
     assert r.status_code == 204
     assert not User.objects.filter(pk=operator.pk).exists()
-    assert not Threshold.objects.filter(owner_id=operator.pk).exists()  # their settings go too
-    assert owner_client.get("/api/auth/me").status_code == 401  # the old sign-in no longer works
+    assert not Threshold.objects.filter(owner_id=operator.pk).exists()
+    assert owner_client.get("/api/auth/me").status_code == 401
 
 
 def test_admin_cannot_delete_account_here(admin_client, admin):
@@ -195,13 +195,12 @@ def test_third_device_is_asked_to_log_one_out_first(anon, operator, settings):
     sessions = third.json()["details"]["sessions"]
     assert len(sessions) == 2 and {"id", "device", "createdAt", "lastUsedAt"} <= set(sessions[0])
     assert "Chrome on Android" in {s["device"] for s in sessions}
-    assert AuthToken.objects.filter(user=operator).count() == 2  # nothing was issued
+    assert AuthToken.objects.filter(user=operator).count() == 2
 
     end = next(s["id"] for s in sessions if s["device"] == "Chrome on Android")
     ok = anon.post("/api/auth/login", {"username": "asha", "password": "S3cure-pass-42", "logoutSessionId": end}, format="json")
     assert ok.status_code == 200
     assert AuthToken.objects.filter(user=operator).count() == 2
-    # the signed-out device can no longer call the API
     old = APIClient()
     old.credentials(HTTP_AUTHORIZATION=f"Bearer {first.json()['token']}")
     assert old.get("/api/auth/me").status_code == 401

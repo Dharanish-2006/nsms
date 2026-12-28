@@ -28,9 +28,8 @@ def test_admin_needs_a_count_before_creating_sub_accounts(admin_client, operator
     assert _subs(operator, admin_client)["limit"] == 2
     assert len(_subs(operator, admin_client)["accounts"]) == 1
     assert _create(admin_client, operator, username="second", password="Another-pass-77").status_code == 201
-    assert _create(admin_client, operator, username="third").status_code == 409  # count used up
+    assert _create(admin_client, operator, username="third").status_code == 409
     assert AdminAuditLog.objects.filter(action="sub_account_created").count() == 2
-    # the count cannot go below what exists
     low = admin_client.put(f"/api/admin-portal/users/{operator.pk}/sub-account-limit", {"limit": 1}, format="json")
     assert low.status_code == 409
 
@@ -55,7 +54,6 @@ def test_sub_account_sees_and_edits_the_owners_mill(admin_client, operator, gate
     mine = Threshold.objects.create(owner=operator, param="powerFactor", machine=None, limit=0.8)
     rows = c.get("/api/thresholds").json()
     assert str(mine.pk) in {str(t["id"]) for t in rows}
-    # a change by the sub-account is the owner's change
     r = c.put(f"/api/thresholds/{mine.pk}", {"param": "powerFactor", "limit": 0.7}, format="json")
     assert r.status_code == 200
     mine.refresh_from_db()
@@ -69,7 +67,6 @@ def test_sub_account_cannot_delete_the_owner_and_is_not_an_owner(admin_client, o
     sub = operator.sub_accounts.get()
     r = client_for(sub).post("/api/auth/delete-account", {"password": NEW["password"]}, format="json")
     assert r.status_code == 403 and User.objects.filter(pk=sub.pk).exists()
-    # it never appears as an owner to approve or assign
     ids = [u["id"] for u in admin_client.get("/api/admin-portal/users").json()]
     assert str(sub.pk) not in ids and str(operator.pk) in ids
     assign = admin_client.post(
@@ -87,7 +84,6 @@ def test_each_login_gets_one_session(admin_client, operator, anon):
         assert anon.post("/api/auth/login", body, format="json").status_code == 200
         again = anon.post("/api/auth/login", body, format="json")
         assert again.status_code == 409 and again.json()["code"] == "session_limit"
-    # owner and sub-account are separate logins: both can be in at once
     assert AuthToken.objects.filter(user=operator).count() == 1
     assert AuthToken.objects.filter(user__username="asha.shift2").count() == 1
 
@@ -103,15 +99,15 @@ def test_disable_password_reset_and_remove(admin_client, operator, anon):
     assert live.get("/api/auth/me").status_code == 200
 
     assert admin_client.patch(f"/api/admin-portal/sub-accounts/{sub_id}", {"active": False}, format="json").status_code == 200
-    assert live.get("/api/auth/me").status_code == 401  # signed out at once
+    assert live.get("/api/auth/me").status_code == 401
     assert anon.post("/api/auth/login", body, format="json").status_code == 401
     admin_client.patch(f"/api/admin-portal/sub-accounts/{sub_id}", {"active": True, "password": "Brand-new-pass-9"}, format="json")
-    assert anon.post("/api/auth/login", body, format="json").status_code == 401  # old password
+    assert anon.post("/api/auth/login", body, format="json").status_code == 401
     assert anon.post("/api/auth/login", {**body, "password": "Brand-new-pass-9"}, format="json").status_code == 200
 
     assert admin_client.delete(f"/api/admin-portal/sub-accounts/{sub_id}").status_code == 204
     assert not User.objects.filter(pk=sub_id).exists()
-    assert _create(admin_client, operator).status_code == 201  # the place is free again
+    assert _create(admin_client, operator).status_code == 201
 
 
 def test_sub_account_stops_when_the_owner_is_rejected_or_deleted(admin_client, operator, anon):
@@ -155,12 +151,10 @@ def test_username_and_password_are_made_up_when_left_out(admin_client, operator,
     r2 = admin_client.post(f"/api/admin-portal/users/{operator.pk}/sub-accounts", {}, format="json").json()
     assert r2["username"] == "asha.2" and r2["password"] != a["password"]
     assert anon.post("/api/auth/login", {"username": a["username"], "password": a["password"]}, format="json").status_code == 200
-    # a new password on request, shown once
     new = admin_client.patch(f"/api/admin-portal/sub-accounts/{a['id']}", {"generatePassword": True}, format="json").json()
     assert new["password"] and new["password"] != a["password"]
     assert anon.post("/api/auth/login", {"username": a["username"], "password": a["password"]}, format="json").status_code == 401
     assert anon.post("/api/auth/login", {"username": a["username"], "password": new["password"]}, format="json").status_code == 200
-    # listing never shows passwords
     assert all("password" not in x for x in _subs(operator, admin_client)["accounts"])
 
 

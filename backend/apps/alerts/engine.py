@@ -11,9 +11,8 @@ from apps.plants.models import Machine
 from .defaults import ensure_default_thresholds
 from .models import Alert, AlertEvent as AlertEventRecord, Threshold
 
-KW_PER_HP = 0.7457  # same constant as apps.telemetry.metrics and src/lib/motor.js
+KW_PER_HP = 0.7457
 
-# Alerts that fire when the reading rises ABOVE the limit; every other type fires when it falls BELOW.
 ABOVE = {"overVoltage", "overCurrent", "motorOverload"}
 
 
@@ -25,7 +24,6 @@ class AlertEvent:
 
 
 def motor_load_pct(kw, rated_kw):
-    """Motor load %: output HP (kW x efficiency / KW_PER_HP) over rated HP. Mirrors src/lib/motor.js."""
     if not rated_kw or kw is None or kw < 0:
         return None
     rated_hp = rated_kw / KW_PER_HP
@@ -97,8 +95,6 @@ def evaluate_machine(machine, state, now=None):
             )
             events.append(AlertEvent("raised", alert, notify=True))
         elif alert.status == Alert.Status.RECOVERED:
-            # Re-raised: text again unless one went out inside the cool-down, so a value
-            # hovering at the limit does not flood phones.
             quiet = bool(alert.notified_at and now - alert.notified_at < cooldown)
             alert.status = Alert.Status.ACTIVE
             alert.reading, alert.limit_value = value, th.limit
@@ -111,7 +107,6 @@ def evaluate_machine(machine, state, now=None):
             alert.reading, alert.limit_value = value, th.limit
             alert.save(update_fields=["reading", "limit_value"])
 
-    # Alerts of thresholds that no longer apply to this machine (overridden) recover.
     for threshold_id, alert in existing.items():
         if threshold_id not in live_thresholds and alert.status == Alert.Status.ACTIVE:
             alert.status = Alert.Status.RECOVERED

@@ -14,8 +14,6 @@ from .models import HourlyReport
 
 
 def hourly_rows_today(machine_ids, now):
-    """Hourly reports of the last 7 production days (today included). The live figures only
-    use today's rows; yesterday and the last 7 days are summed from the rest."""
     rows = defaultdict(list)
     machine_ids = list(machine_ids)
     qs = HourlyReport.objects.filter(machine_id__in=machine_ids, hour__gte=local_day_start(now, 6))
@@ -31,7 +29,6 @@ def hourly_rows_today(machine_ids, now):
 
 
 def _standard_kw(machine, avg_kw=None):
-    """Expected input kW; at today's average running kW when the machine has run, else full load."""
     if not machine.rated_kw:
         return None
     low, high = metrics.expected_power_range(machine.rated_kw, avg_kw or None)
@@ -49,8 +46,6 @@ def machine_payload(machine, state, hourly_rows, now):
     today_kvah = 0.0
     today_sum_kva = 0.0
     today_samples = 0
-    # Slots run in clock-hour order; a slot is still in the future when it comes after `now`
-    # within the production day (DAY_START_HOUR to DAY_START_HOUR next day).
     start_hour = settings.DAY_START_HOUR
     done = (local_now.hour - start_hour) % 24
     hour_on = [0 if (h - start_hour) % 24 <= done else 2 for h in range(24)]
@@ -66,7 +61,6 @@ def machine_payload(machine, state, hourly_rows, now):
             today_samples += row.samples
             hour_on[local.hour] = 1 if row.run_seconds > 0 else 0
 
-    # Average kVA while running: kVAh over run hours, else the mean of the day's samples.
     if today_run_sec > 0 and today_kvah > 0:
         today_avg_kva = today_kvah / (today_run_sec / 3600)
     elif today_samples > 0 and today_sum_kva > 0:
@@ -97,7 +91,6 @@ def machine_payload(machine, state, hourly_rows, now):
             "lastRun": None, "readingCheck": None,
         }  # fmt: skip
 
-    # Electrical values read 0 while the machine is off, except power factor, which keeps the last reading.
     kw = state.kw if on else 0
     pf = state.pf or 0
     kva = state.kva if on else 0

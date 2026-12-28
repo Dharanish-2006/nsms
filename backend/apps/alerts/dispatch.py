@@ -47,7 +47,6 @@ def _alerts_enabled(owner_id):
 
 
 def _push_alert(owner_id, alert):
-    """Phone notification (browser / Android app). Quiet when the owner switched alerts off."""
     if not _alerts_enabled(owner_id):
         return
     what = _TITLE.get(alert.param, alert.param)

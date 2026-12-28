@@ -1,8 +1,5 @@
 import { hasEnergyMetrics } from "./machine";
 
-// Today's figures for the whole plant, averaged per machine so they stay readable
-// (adding every machine's hours together gives numbers longer than a day). The colour
-// sorter has no power data, so it only counts towards the average run time.
 export function allMachinesSummary(machines) {
   let runSec = 0;
   let kwh = 0;
@@ -26,7 +23,6 @@ export function allMachinesSummary(machines) {
       kvaSum += m.todayAvgKva;
       kvaN += 1;
     }
-    // Idle time needs the motor rating, as it is time spent up to 10 % load.
     if (m.ratedKw > 0) {
       idleSec += m.todayIdleSec || 0;
       idleN += 1;
@@ -41,8 +37,6 @@ export function allMachinesSummary(machines) {
   };
 }
 
-// The same five figures for any report period, from the analytics machine rows.
-// Energy, power factor, kVA and idle time cover motors only; run time counts every machine.
 export function periodSummary(rows = []) {
   const motors = rows.filter(hasEnergyMetrics);
   let pfSum = 0;

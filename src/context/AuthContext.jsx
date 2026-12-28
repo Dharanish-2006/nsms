@@ -37,8 +37,7 @@ export function AuthProvider({ children }) {
     };
   }, []);
 
-  // Returns null on success, an error message, or { sessions } when the account is already
-  // signed in on the maximum number of devices (the caller asks which one to log out).
+  // Returns null on success, an error message, or { sessions } when the device limit is reached.
   const login = useCallback(async (username, password, logoutSessionId) => {
     try {
       setUser(await api.auth.login(username, password, logoutSessionId));
@@ -89,7 +88,6 @@ export function AuthProvider({ children }) {
 
   const logout = useCallback(async () => {
     try {
-      // This phone must stop receiving the previous owner's alerts.
       await disablePush();
     } catch {
       // ignore
@@ -109,7 +107,7 @@ export function AuthProvider({ children }) {
       } catch (e) {
         return e?.message || "Could not delete the account. Try again.";
       }
-      await logout(); // the account is gone; this just clears this device
+      await logout();
       return null;
     },
     [logout],

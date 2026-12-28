@@ -116,7 +116,7 @@ svg {
   .alert-list .reading strong {
     font-size: 20px;
   }
-  /* index.css hides the reading on small screens; keep it visible. */
+
   .alert-row .reading {
     display: flex;
   }
@@ -456,7 +456,6 @@ svg {
   opacity: 0.6;
 }
 .notify-panel .toggle-row input {
-  /* the invisible checkbox fills the row; keep the visible switch in flow */
   z-index: 1;
 }
 @media (max-width: 760px) {

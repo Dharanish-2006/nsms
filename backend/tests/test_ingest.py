@@ -58,7 +58,7 @@ def test_ingest_updates_live_state_and_report(anon, owner_client, gateway, machi
     assert m["kw"] == 26 and m["pf"] == 0.93
     assert m["totalKwh"] == 1000.85
     assert m["runSec"] == 120 and m["todaySec"] == 120
-    assert m["runKwh"] == pytest.approx(0.833, abs=0.001)  # kW x credited time, per the guide
+    assert m["runKwh"] == pytest.approx(0.833, abs=0.001)
     assert m["loadFactor"] == pytest.approx(26 / 36 * 100, abs=0.1)
     assert m["avgPfRun"] == 0.93
     assert m["runStart"] == ms(t0) and m["lastStop"] is None
@@ -82,7 +82,7 @@ def test_off_machine_reports_zeroes_and_stop_time(anon, owner_client, gateway, m
     m = machine_json(owner_client, "sheller-1")
     assert m["on"] is False
     assert (m["kw"], m["pf"], m["kva"], m["current"], m["loadFactor"], m["runKwh"], m["runSec"]) == (0,) * 7
-    assert m["avgPfRun"] == 0.93 and m["runStart"] is None  # last run average is kept after stop
+    assert m["avgPfRun"] == 0.93 and m["runStart"] is None
     assert m["lastStop"] == ms(t0 + timedelta(seconds=30))
     assert m["todaySec"] == 30
 
@@ -182,7 +182,7 @@ def test_alert_raises_and_recovers_with_one_priority(anon, owner_client, operato
     assert len(push_service.outbox) == 1
 
     push(anon, gateway, [reading("1", t + timedelta(seconds=5), pf=0.6)])
-    assert len(push_service.outbox) == 1  # getting worse does not notify again
+    assert len(push_service.outbox) == 1
 
     push(anon, gateway, [reading("1", t + timedelta(seconds=10), pf=0.95)])
     a = owner_client.get("/api/alerts").json()[0]
@@ -307,7 +307,7 @@ def test_reset_history_keeps_setup_and_needs_confirmation(anon, gateway, machine
     assert not Reading.objects.exists()
     assert not MachineState.objects.exists()
     assert not Alert.objects.exists()
-    assert not AlertEvent.objects.exists()  # the Repeated Problems history goes too
+    assert not AlertEvent.objects.exists()
     assert Machine.objects.filter(pk=sheller.pk).exists()
 
 
@@ -316,8 +316,6 @@ def test_leading_reactive_power_is_accepted(anon, gateway, machines):
     r = push(anon, gateway, [{"meterId": sheller.meter_id, "kw": 3.6, "kva": 21.4, "kvar": -21.1, "pf": 0.17}])
     assert r.status_code == 202
     assert r.json()["accepted"] == 1
-
-
 
 
 def test_max_demand_kva_is_reported_and_kvar_is_optional(anon, owner_client, gateway, machines):
@@ -329,8 +327,8 @@ def test_max_demand_kva_is_reported_and_kvar_is_optional(anon, owner_client, gat
     assert r.status_code == 202
     m = machine_json(owner_client, "sheller-1")
     assert m["maxDemandKva"] == 31.5
-    assert m["readingCheck"] is None  # kVAr was not measured, so there is nothing to cross-check
-    assert m["kvar"] > 0  # derived from kVA and kW
+    assert m["readingCheck"] is None
+    assert m["kvar"] > 0
 
 
 def test_switch_on_and_off_are_counted_per_hour(anon, owner_client, gateway, machines):

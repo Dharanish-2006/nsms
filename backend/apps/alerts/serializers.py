@@ -6,7 +6,6 @@ from apps.plants.access import accessible_machines
 
 from .models import NotificationSettings, Threshold
 
-# Allowed (min, max) for each alert type's limit, with the wording used in the error.
 LIMIT_RANGES = {
     "powerFactor": (0, 1, "Power factor limit must be above 0 and at most 1."),
     "overVoltage": (1, 1000, "Voltage limit must be between 1 and 1000 V."),

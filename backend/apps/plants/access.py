@@ -1,10 +1,3 @@
-"""Who may see what.
-
-Monitoring data belongs to plant owners. A plant owner sees a gateway (and so its machines,
-alerts and plant) only while their assignment to it is "connected". Admins run the system
-(approvals, assignments, connections); they do not see machine data, so every function here
-returns nothing for them.
-"""
 
 from datetime import timedelta
 
@@ -17,13 +10,10 @@ CONNECTED = GatewayAssignment.Status.CONNECTED
 
 
 def data_owner(user):
-    """The owner whose mills, thresholds and settings this login works on: the owner themself,
-    or for a sub-account the owner it belongs to."""
     return user.parent if user.parent_id else user
 
 
 def is_viewer(user):
-    """District / state owners: read-only, see every mill in their district or state."""
     return (
         user.role in ("district_owner", "state_owner")
         and user.status == "active"
@@ -34,8 +24,6 @@ def is_viewer(user):
 
 
 def _viewer_gateways(user):
-    """Gateways in their area that are connected to an owner. A gateway nobody is connected to
-    (a spare or test unit) is not a working mill, even when it carries the same plant name."""
     live = GatewayAssignment.objects.filter(status=CONNECTED).values("gateway_id")
     return Gateway.objects.select_related("plant").filter(
         plant__in=_viewer_plants(user), pk__in=live
@@ -110,7 +98,6 @@ def window_q(user, *, gateway_field="machine__gateway", time_field="hour", pad=_
     now = timezone.now()
     q = Q(pk__in=[])
     if is_viewer(user):
-        # Same windows as the owner of each mill: data from while an owner was connected.
         periods = ConnectionPeriod.objects.filter(
             assignment__gateway__in=_viewer_gateways(user)
         ).select_related("assignment")

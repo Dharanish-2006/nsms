@@ -17,7 +17,6 @@ import "../redesign/forecast.css";
 const signed = (v, digits = 0) =>
   `${v > 0 ? "+" : v < 0 ? "−" : ""}${fmt(Math.abs(v), digits)}`;
 
-// A forecast is a range: the straight-line figure and the figure that keeps the fixed no-load draw.
 const kwhRange = (lo, hi) => (hi - lo > 0.5 ? `${fmt(lo, 0)}–${fmt(hi, 0)}` : fmt(hi, 0));
 const deltaRange = (lo, hi) =>
   hi - lo > 0.5 ? `${signed(lo)} to ${signed(hi)}` : signed(hi);
@@ -114,9 +113,9 @@ function Bar({ m, load, capped, selected, onPick, onNudge }) {
 export default function ProductionForecast({ plant }) {
   const [range, setRange] = useState("month");
   const [state, setState] = useState({ key: "", data: null, error: "" });
-  const [picked, setPicked] = useState(null); // { key, id, target }
+  const [picked, setPicked] = useState(null);
   const key = `${plant}:${range}`;
-  const pick = picked?.key === key ? picked : null; // a new period has new starting loads
+  const pick = picked?.key === key ? picked : null;
 
   useEffect(() => {
     if (!plant) return undefined;
@@ -140,7 +139,6 @@ export default function ProductionForecast({ plant }) {
   const machines = data?.machines ?? [];
   const loads = scaleLoads(machines, pick?.id ?? null, pick?.target ?? 0);
   const nudge = (id, from, step) => choose(id, clampLoad(Math.round(from) + step));
-  // Name the period the server really used, not just the one selected.
   const usedLast7 = data ? data.period.label === "Last 7 days" : range === "last7";
   const phrase = usedLast7 ? "the last 7 days" : (data?.period.label ?? "last month");
   const sum = machines.length ? totals(machines, loads) : null;

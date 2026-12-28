@@ -16,11 +16,6 @@ const STATE_TEXT = {
   future: "Not reached yet",
 };
 
-/**
- * One row per machine across a 24 hour production day (06:00 to 06:00).
- * Green: ran the whole hour. Yellow: ran part of it. Grey: stopped.
- * For today it follows the live machine state, so a running machine's bar keeps growing.
- */
 export default function MachineTimeline({ plant, range, machines, onData }) {
   const startHour = machines[0]?.dayStartHour ?? 6;
   const [now, setNow] = useState(() => Date.now());
@@ -59,14 +54,12 @@ export default function MachineTimeline({ plant, range, machines, onData }) {
     onData?.(data);
   }, [data, onData]);
 
-  // Keep the clock moving so a machine that is running right now keeps extending its bar.
   useEffect(() => {
     if (!isToday) return undefined;
     const id = setInterval(() => setNow(Date.now()), 30000);
     return () => clearInterval(id);
   }, [isToday]);
 
-  // Live: when any machine switches on or off (the same live feed the dashboard uses), reload.
   const live = machines.map((m) => `${m.id}:${m.on ? 1 : 0}`).join(",");
   const seen = useRef(live);
   useEffect(() => {
@@ -81,7 +74,6 @@ export default function MachineTimeline({ plant, range, machines, onData }) {
   }, [live, isToday]);
 
   const [tip, setTip] = useState(null);
-  // A tap anywhere else closes the tip (phones have no mouse-leave).
   useEffect(() => {
     if (!tip) return undefined;
     const close = (e) => {

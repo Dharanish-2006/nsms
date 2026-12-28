@@ -23,7 +23,7 @@ export function AutoReportPanel() {
   const update = async (patch) => {
     const before = prefs;
     const next = { ...prefs, ...patch };
-    setPrefs(next); // optimistic; rolled back if the server refuses
+    setPrefs(next);
     try {
       setPrefs(await api.notifications.save(next));
       setError("");

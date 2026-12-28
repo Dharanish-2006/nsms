@@ -16,7 +16,6 @@ const EMPTY = {
 
 const roleName = (r) => (r === "state_owner" ? "State owner" : "District owner");
 
-// District and state owners can look at every mill in their area but change nothing.
 export default function AdminAreaOwners() {
   const { data, error, reload } = useLoad(() => api.admin.viewers(), []);
   const [form, setForm] = useState(EMPTY);

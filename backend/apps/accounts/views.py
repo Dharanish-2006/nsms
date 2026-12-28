@@ -27,8 +27,8 @@ from .serializers import (
     user_json,
 )
 
-LOGIN_FAIL_LIMIT = 10  # wrong passwords per account from one address
-LOGIN_FAIL_LIMIT_ALL = 60  # wrong passwords per account from all addresses together
+LOGIN_FAIL_LIMIT = 10
+LOGIN_FAIL_LIMIT_ALL = 60
 LOGIN_FAIL_WINDOW = 15 * 60
 
 
@@ -46,9 +46,7 @@ class LoginView(PublicView):
         s.is_valid(raise_exception=True)
         username, password = s.validated_data["username"], s.validated_data["password"]
 
-        # Lockout per account AND address: someone guessing from one place is locked out there,
-        # but cannot lock the real owner out from theirs. A much higher cap on the account as a
-        # whole still stops guessing spread over many addresses.
+        # Lockout per account AND address, so a guesser cannot lock the real owner out from theirs.
         who = username.lower()
         ip_key = f"login-fail:{who}:{BaseThrottle().get_ident(request)}"
         all_key = f"login-fail:{who}"
@@ -90,8 +88,6 @@ class LoginView(PublicView):
                 if end_id is not None:
                     dropped = bool(AuthToken.objects.filter(user=user, pk=end_id).delete()[0])
                     if dropped:
-                        # Accounts that were already past the limit (sign-ins from before it
-                        # existed) are trimmed to make room, keeping the most recently used.
                         keep = list(
                             AuthToken.objects.filter(user=user)
                             .order_by("-last_used_at")
@@ -161,7 +157,6 @@ class RegisterView(PublicView):
 
         try:
             with transaction.atomic():
-                # Conflicts first, so a taken username does not burn the verification codes.
                 if User.objects.filter(username__iexact=d["username"]).exists():
                     raise ApiError("That username is already taken.", 409, "username_taken")
                 if User.objects.filter(email__iexact=email).exists():
@@ -230,9 +225,6 @@ class ChangePasswordView(APIView):
 
 
 class DeleteAccountView(APIView):
-    """Lets an owner erase their own account. Their settings, alerts, alert history,
-    notification devices and sign-ins go with it. The gateway and its readings stay with the
-    mill's hardware, only no longer linked to anyone. Admin accounts cannot do this."""
 
     throttle_scope = "login"
 
