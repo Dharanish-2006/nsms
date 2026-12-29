@@ -119,11 +119,13 @@ export function DataProvider({ children }) {
 
     run();
     document.addEventListener("visibilitychange", onVisible);
+    window.addEventListener("online", onVisible);
     return () => {
       cancelled = true;
       clearTimeout(timer);
       controller.abort();
       document.removeEventListener("visibilitychange", onVisible);
+      window.removeEventListener("online", onVisible);
     };
   }, [staticReady, plant, viewer, reloadKey, refreshKey]);
 

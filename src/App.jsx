@@ -1,5 +1,5 @@
 import { lazy, Suspense } from "react";
-import { Navigate, Route, Routes } from "react-router-dom";
+import { Navigate, Route, Routes, useLocation } from "react-router-dom";
 import { ErrorBoundary } from "./components/ErrorBoundary";
 import { Layout } from "./components/Layout";
 import { config } from "./config";
@@ -31,8 +31,9 @@ const NotFoundPage = lazy(() => import("./pages/NotFoundPage"));
 const PolicyPage = lazy(() => import("./pages/PolicyPage"));
 
 export default function App() {
+  const { pathname } = useLocation();
   return (
-    <ErrorBoundary>
+    <ErrorBoundary resetKey={pathname}>
       <AuthProvider>
         <Suspense fallback={<PageLoader />}>
           <Routes>
@@ -55,6 +56,7 @@ export default function App() {
               <Route path="orders" element={<AdminOrders />} />
               <Route path="audit" element={<AdminAudit />} />
               <Route path="profile" element={<AdminProfile />} />
+              <Route path="*" element={<Navigate to="/admin" replace />} />
             </Route>
             <Route element={<Layout />}>
               <Route index element={<DashboardPage />} />

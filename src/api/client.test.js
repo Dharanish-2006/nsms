@@ -34,6 +34,24 @@ describe("api client", () => {
     expect(await request("/x", { method: "DELETE" })).toBeNull();
   });
 
+  it("gives a friendly message for a proxy 502 with an HTML body", async () => {
+    vi.stubGlobal(
+      "fetch",
+      vi.fn().mockResolvedValue({
+        ok: false,
+        status: 502,
+        headers: new Headers({ "content-type": "text/html" }),
+        json: async () => {
+          throw new Error("no json");
+        },
+      }),
+    );
+    await expect(request("/machines")).rejects.toMatchObject({
+      status: 502,
+      message: expect.stringContaining("restarting"),
+    });
+  });
+
   it("rejects a GET whose reply is not JSON", async () => {
     vi.stubGlobal(
       "fetch",

@@ -23,3 +23,6 @@ urlpatterns = [
 # Django admin is off unless DJANGO_ADMIN_ENABLED=1 (or DEBUG): nothing throttles it.
 if settings.ADMIN_ENABLED:
     urlpatterns.append(path("django-admin/", admin.site.urls))
+
+handler404 = "apps.common.errors.json_not_found"
+handler500 = "apps.common.errors.json_server_error"

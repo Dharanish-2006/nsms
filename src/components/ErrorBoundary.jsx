@@ -1,5 +1,25 @@
 import { Component } from "react";
 
+const RELOAD_KEY = "nsms-chunk-reload";
+
+export function isChunkError(error) {
+  const text = `${error?.name ?? ""} ${error?.message ?? ""}`;
+  return /dynamically imported module|Importing a module script failed|Loading chunk|ChunkLoadError|error loading dynamically/i.test(
+    text,
+  );
+}
+
+export function reloadOnceForNewVersion() {
+  try {
+    if (sessionStorage.getItem(RELOAD_KEY)) return false;
+    sessionStorage.setItem(RELOAD_KEY, "1");
+  } catch {
+    return false;
+  }
+  window.location.reload();
+  return true;
+}
+
 export class ErrorBoundary extends Component {
   state = { failed: false };
 
@@ -9,6 +29,13 @@ export class ErrorBoundary extends Component {
 
   componentDidCatch(error, info) {
     console.error("Unhandled UI error", error, info.componentStack);
+    if (isChunkError(error)) reloadOnceForNewVersion();
+  }
+
+  componentDidUpdate(prev) {
+    if (this.state.failed && prev.resetKey !== this.props.resetKey) {
+      this.setState({ failed: false });
+    }
   }
 
   render() {

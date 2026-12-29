@@ -36,6 +36,21 @@ def first_message(detail, key=None):
     return f"{_humanise(key)}: {text}" if key else text
 
 
+def json_not_found(request, exception=None):
+    from django.http import JsonResponse
+
+    return JsonResponse({"message": "Not found.", "code": "not_found"}, status=404)
+
+
+def json_server_error(request):
+    from django.http import JsonResponse
+
+    return JsonResponse(
+        {"message": "Something went wrong on the server.", "code": "server_error"},
+        status=500,
+    )
+
+
 def api_exception_handler(exc, context):
     if isinstance(exc, ApiError):
         body = {"message": exc.message, "code": exc.code}

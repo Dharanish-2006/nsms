@@ -8,6 +8,23 @@ import "./app.css";
 import "./mobile.css";
 import { registerServiceWorker } from "./pwa";
 import { initNativePush } from "./lib/push";
+import { reloadOnceForNewVersion } from "./components/ErrorBoundary";
+
+window.addEventListener("vite:preloadError", (event) => {
+  event.preventDefault();
+  reloadOnceForNewVersion();
+});
+window.addEventListener("unhandledrejection", (event) => {
+  console.error("Unhandled promise rejection", event.reason);
+});
+
+setTimeout(() => {
+  try {
+    sessionStorage.removeItem("nsms-chunk-reload");
+  } catch {
+    // ignore
+  }
+}, 15000);
 
 registerServiceWorker();
 initNativePush();

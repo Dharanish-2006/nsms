@@ -26,7 +26,27 @@ function buildUrl(path, query) {
   return url;
 }
 
+const STATUS_MESSAGES = {
+  400: "The request was not accepted. Please check and try again.",
+  403: "You do not have permission to do that.",
+  404: "That could not be found.",
+  408: "The server took too long to respond.",
+  413: "That upload is too large.",
+  429: "Too many requests. Please wait a moment and try again.",
+  502: "The server is restarting. Please try again in a minute.",
+  503: "The server is busy or restarting. Please try again in a minute.",
+  504: "The server took too long to respond. Please try again.",
+};
+
+function statusMessage(status) {
+  return (
+    STATUS_MESSAGES[status] ??
+    (status >= 500 ? "Something went wrong on the server." : "Request failed.")
+  );
+}
+
 function withTimeout(signal) {
+  if (typeof AbortSignal.timeout !== "function") return signal;
   const timeout = AbortSignal.timeout(config.apiTimeoutMs);
   return signal && AbortSignal.any
     ? AbortSignal.any([signal, timeout])
@@ -88,9 +108,9 @@ export async function request(
     tokenStore.clear();
     onUnauthorized();
   }
-  throw new ApiError(
-    data?.message ??
-      (res.status >= 500 ? "Something went wrong on the server." : "Request failed."),
-    { status: res.status, code: data?.code ?? "http_error", details: data?.details },
-  );
+  throw new ApiError(data?.message ?? statusMessage(res.status), {
+    status: res.status,
+    code: data?.code ?? "http_error",
+    details: data?.details,
+  });
 }
