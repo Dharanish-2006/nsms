@@ -12,6 +12,7 @@ import { PushToast } from "./PushToast";
 import { ErrorPanel, PageLoader } from "./PageState";
 const LandingPage = lazy(() => import("../pages/LandingPage"));
 import { useSeo } from "../lib/seo";
+import { useOnline } from "../lib/useOnline";
 
 function titleFor(path) {
   if (path.startsWith("/machines")) return "Process Analysis";
@@ -23,6 +24,7 @@ function titleFor(path) {
 
 function Banners() {
   const { offline, error } = useData();
+  const online = useOnline();
   return (
     <>
       {USE_MOCK && (
@@ -30,7 +32,7 @@ function Banners() {
           Demo mode: readings are simulated and accounts are stored in this browser only.
         </div>
       )}
-      {offline && (
+      {offline && online && (
         <div className="banner offline" role="alert">
           Connection problem: {error || "retrying"}. Showing the last values received.
         </div>

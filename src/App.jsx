@@ -4,6 +4,7 @@ import { ErrorBoundary } from "./components/ErrorBoundary";
 import { Layout } from "./components/Layout";
 import { config } from "./config";
 import { PageLoader } from "./components/PageState";
+import { OnlineBanner } from "./components/OnlineBanner";
 import { AuthProvider } from "./context/AuthContext";
 
 const AuthPage = lazy(() => import("./pages/AuthPage"));
@@ -34,6 +35,7 @@ export default function App() {
   const { pathname } = useLocation();
   return (
     <ErrorBoundary resetKey={pathname}>
+      <OnlineBanner />
       <AuthProvider>
         <Suspense fallback={<PageLoader />}>
           <Routes>

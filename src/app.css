@@ -761,3 +761,21 @@ html {
   flex-shrink: 0;
   white-space: nowrap;
 }
+
+.net-banner {
+  position: sticky;
+  top: 0;
+  z-index: 1000;
+  padding: calc(8px + env(safe-area-inset-top, 0px)) 16px 8px;
+  font-size: 13px;
+  font-weight: 600;
+  text-align: center;
+}
+.net-banner.off {
+  color: #fff;
+  background: #8f1d17;
+}
+.net-banner.back {
+  color: #fff;
+  background: #1e7a46;
+}

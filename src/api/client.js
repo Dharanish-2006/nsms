@@ -73,6 +73,12 @@ export async function request(
   const token = tokenStore.get();
   if (auth && token) headers.Authorization = `Bearer ${token}`;
 
+  if (globalThis.navigator?.onLine === false) {
+    throw new ApiError("No internet connection. Check your Wi-Fi or mobile data.", {
+      code: "offline",
+    });
+  }
+
   let res;
   try {
     res = await fetch(buildUrl(path, query), {
@@ -88,7 +94,9 @@ export async function request(
     throw new ApiError(
       timedOut
         ? "The server took too long to respond."
-        : "Cannot reach the server. Check your connection.",
+        : globalThis.navigator?.onLine === false
+          ? "No internet connection. Check your Wi-Fi or mobile data."
+          : "Cannot reach the server. Check your connection.",
       { code: timedOut ? "timeout" : "network" },
     );
   }
