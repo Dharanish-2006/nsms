@@ -74,7 +74,15 @@ export async function request(
   }
 
   const data = await readBody(res);
-  if (res.ok) return data;
+  if (res.ok) {
+    if (data === null && method === "GET" && res.status !== 204) {
+      throw new ApiError("The server sent an unexpected reply. Please try again.", {
+        status: res.status,
+        code: "bad_response",
+      });
+    }
+    return data;
+  }
 
   if (res.status === 401 && auth) {
     tokenStore.clear();

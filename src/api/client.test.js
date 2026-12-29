@@ -34,6 +34,21 @@ describe("api client", () => {
     expect(await request("/x", { method: "DELETE" })).toBeNull();
   });
 
+  it("rejects a GET whose reply is not JSON", async () => {
+    vi.stubGlobal(
+      "fetch",
+      vi.fn().mockResolvedValue({
+        ok: true,
+        status: 200,
+        headers: new Headers({ "content-type": "text/html" }),
+        json: async () => {
+          throw new Error("no json");
+        },
+      }),
+    );
+    await expect(request("/machines")).rejects.toMatchObject({ code: "bad_response" });
+  });
+
   it("turns server errors into ApiError carrying the server's message", async () => {
     vi.stubGlobal(
       "fetch",
