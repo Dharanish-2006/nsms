@@ -4,18 +4,30 @@
 	header Strict-Transport-Security "max-age=31536000"
 
 	handle /api/* {
-		reverse_proxy web:8000
+		reverse_proxy web:8000 {
+			lb_try_duration 20s
+			lb_try_interval 250ms
+		}
 	}
 
 	handle /django-admin/* {
-		reverse_proxy web:8000
+		reverse_proxy web:8000 {
+			lb_try_duration 20s
+			lb_try_interval 250ms
+		}
 	}
 	handle /static/* {
-		reverse_proxy web:8000
+		reverse_proxy web:8000 {
+			lb_try_duration 20s
+			lb_try_interval 250ms
+		}
 	}
 
 	handle {
-		reverse_proxy frontend:80
+		reverse_proxy frontend:80 {
+			lb_try_duration 20s
+			lb_try_interval 250ms
+		}
 	}
 }
 
