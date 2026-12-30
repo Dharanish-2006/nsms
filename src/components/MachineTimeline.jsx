@@ -1,3 +1,4 @@
+import { userMessage } from "../api/client";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { api } from "../api";
 import {
@@ -41,7 +42,7 @@ export default function MachineTimeline({ plant, range, machines, onData }) {
         if (controller.signal.aborted) return;
         setState((prev) => ({
           ...prev,
-          error: err.message || "Could not load the timeline.",
+          error: userMessage(err) || "Could not load the timeline.",
         }));
       });
     return () => controller.abort();

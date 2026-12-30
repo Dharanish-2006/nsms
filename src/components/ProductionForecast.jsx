@@ -1,3 +1,4 @@
+import { userMessage } from "../api/client";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { api } from "../api";
 import {
@@ -128,7 +129,7 @@ export default function ProductionForecast({ plant }) {
           setState({
             plant,
             data: null,
-            error: err.message || "Could not load the forecast.",
+            error: userMessage(err) || "Could not load the forecast.",
           });
       });
     return () => controller.abort();

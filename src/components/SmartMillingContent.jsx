@@ -1,3 +1,4 @@
+import { userMessage } from "../api/client";
 import { useState } from "react";
 import { api } from "../api";
 import { USE_MOCK } from "../config";
@@ -62,7 +63,7 @@ function ContactForm() {
     } catch (err) {
       setState({
         phase: "error",
-        message: err?.message || "Could not send. Please try again.",
+        message: userMessage(err) || "Could not send. Please try again.",
       });
     }
   }

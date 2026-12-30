@@ -1,3 +1,4 @@
+import { userMessage } from "../api/client";
 import {
   createContext,
   useCallback,
@@ -13,7 +14,7 @@ import { disablePush } from "../lib/push";
 const Ctx = createContext(null);
 
 const mightHaveSession = () => Boolean(tokenStore.get() || config.apiCredentials);
-const messageOf = (err) => err?.message || "Something went wrong. Please try again.";
+const messageOf = (err) => userMessage(err) || "Something went wrong. Please try again.";
 
 export function AuthProvider({ children }) {
   const [user, setUser] = useState(null);
@@ -105,7 +106,7 @@ export function AuthProvider({ children }) {
       try {
         await api.auth.deleteAccount(password);
       } catch (e) {
-        return e?.message || "Could not delete the account. Try again.";
+        return userMessage(e) || "Could not delete the account. Try again.";
       }
       await logout();
       return null;

@@ -33,7 +33,7 @@ export function OnlineBanner() {
     >
       {online
         ? "Back online."
-        : "No internet connection. Check your Wi-Fi or mobile data. Saved screens still open, and live data resumes when you reconnect."}
+        : "You're not connected to the internet. Check your Wi-Fi or mobile data. Saved screens still open, and live data returns when you reconnect."}
     </div>
   );
 }

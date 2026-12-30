@@ -10,8 +10,19 @@ describe("offline", () => {
     vi.stubGlobal("navigator", { onLine: false });
     await expect(request("/machines")).rejects.toMatchObject({
       code: "offline",
-      message: expect.stringContaining("No internet"),
+      message: expect.stringContaining("not connected"),
     });
     expect(fetchMock).not.toHaveBeenCalled();
+  });
+});
+
+describe("user messages", () => {
+  it("never shows technical text from unexpected errors", async () => {
+    const { userMessage } = await import("./client");
+    expect(
+      userMessage(new TypeError("null is not an object (evaluating 'i.machines')")),
+    ).toBe(
+      "Something unexpected happened. Please reload the page and try again. If it keeps happening, contact support.",
+    );
   });
 });

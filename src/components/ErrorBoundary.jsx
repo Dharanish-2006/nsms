@@ -42,8 +42,10 @@ export class ErrorBoundary extends Component {
     if (!this.state.failed) return this.props.children;
     return (
       <div className="fullscreen-message" role="alert">
-        <h1>Something went wrong</h1>
-        <p>The page hit an unexpected problem. Reloading usually fixes it.</p>
+        <h1>This page ran into a problem</h1>
+        <p>
+          Reloading the page usually fixes it. If it keeps happening, contact support.
+        </p>
         <button className="primary-button" onClick={() => window.location.reload()}>
           Reload page
         </button>

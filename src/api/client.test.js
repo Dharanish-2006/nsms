@@ -48,7 +48,7 @@ describe("api client", () => {
     );
     await expect(request("/machines")).rejects.toMatchObject({
       status: 502,
-      message: expect.stringContaining("restarting"),
+      message: expect.stringContaining("updated"),
     });
   });
 
@@ -88,7 +88,8 @@ describe("api client", () => {
     vi.stubGlobal("fetch", vi.fn().mockResolvedValue(reply(500)));
     const err = await request("/x").catch((e) => e);
     expect(err).toBeInstanceOf(ApiError);
-    expect(err.message).toBe("Something went wrong on the server.");
+    expect(err.message).toContain("Something went wrong on our side");
+    expect(err.message).not.toContain("boom");
   });
 
   it("clears the token and signs out on 401, except for login itself", async () => {
@@ -111,7 +112,7 @@ describe("api client", () => {
     vi.stubGlobal("fetch", vi.fn().mockRejectedValue(new TypeError("Failed to fetch")));
     await expect(request("/x")).rejects.toMatchObject({
       code: "network",
-      message: "Cannot reach the server. Check your connection.",
+      message: "We can't reach the server. Check your internet connection and try again.",
     });
   });
 

@@ -1,3 +1,4 @@
+import { userMessage } from "../../api/client";
 import { useCallback, useEffect, useState } from "react";
 
 export function useLoad(fetcher, deps) {
@@ -11,7 +12,7 @@ export function useLoad(fetcher, deps) {
       .catch(
         (e) =>
           !cancelled &&
-          setState({ key, data: null, error: e?.message || "Request failed." }),
+          setState({ key, data: null, error: userMessage(e) || "Request failed." }),
       );
     return () => {
       cancelled = true;
@@ -28,6 +29,6 @@ export async function act(fn, reload) {
     reload?.();
     return "";
   } catch (e) {
-    return e?.message || "That did not work.";
+    return userMessage(e) || "That did not work.";
   }
 }

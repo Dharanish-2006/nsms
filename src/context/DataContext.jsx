@@ -1,3 +1,4 @@
+import { userMessage } from "../api/client";
 import {
   createContext,
   useCallback,
@@ -58,7 +59,7 @@ export function DataProvider({ children }) {
       })
       .catch((err) => {
         if (cancelled) return;
-        setError(err.message);
+        setError(userMessage(err));
         setStatus("error");
       });
     return () => {
@@ -101,7 +102,7 @@ export function DataProvider({ children }) {
         if (cancelled || controller.signal.aborted) return;
         failures += 1;
         setOffline(true);
-        setError(err.message);
+        setError(userMessage(err));
         setStatus((s) => (s === "ready" ? s : "error"));
       } finally {
         running = false;

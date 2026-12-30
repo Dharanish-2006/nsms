@@ -1,3 +1,4 @@
+import { userMessage } from "../api/client";
 import { useState } from "react";
 
 const TYPES = [
@@ -22,7 +23,7 @@ export function MachineName({ machine, onSave, compact = false }) {
     try {
       await onSave(machine.id, { type });
     } catch (err) {
-      setError(err.message);
+      setError(userMessage(err));
     } finally {
       setBusy(false);
     }
@@ -38,7 +39,7 @@ export function MachineName({ machine, onSave, compact = false }) {
       await onSave(machine.id, { name });
       setEditing(false);
     } catch (err) {
-      setError(err.message);
+      setError(userMessage(err));
     } finally {
       setBusy(false);
     }

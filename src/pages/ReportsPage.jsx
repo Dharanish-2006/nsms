@@ -1,3 +1,4 @@
+import { userMessage } from "../api/client";
 import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 import { api } from "../api";
@@ -116,7 +117,7 @@ export default function ReportsPage() {
         if (controller.signal.aborted) return;
         setAnalyticsState((prev) => ({
           ...prev,
-          error: err.message || "Could not load report charts.",
+          error: userMessage(err) || "Could not load report charts.",
         }));
       });
     return () => controller.abort();

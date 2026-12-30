@@ -1,3 +1,4 @@
+import { userMessage } from "../api/client";
 import { useEffect, useRef, useState } from "react";
 import { Link, useSearchParams } from "react-router-dom";
 import { api } from "../api";
@@ -93,7 +94,7 @@ function OrderForm({ pkg, onDone }) {
             resolve("paid");
           } catch (e) {
             setError(
-              (e.message || "We could not confirm the payment.") +
+              (userMessage(e) || "We could not confirm the payment.") +
                 " If money was taken, contact us and quote this order.",
             );
             resolve("failed");
@@ -119,7 +120,7 @@ function OrderForm({ pkg, onDone }) {
       }
     } catch (e) {
       setPending(order);
-      setError(e.message || "Something went wrong. Please try again.");
+      setError(userMessage(e) || "Something went wrong. Please try again.");
     } finally {
       setBusy(false);
     }
@@ -137,7 +138,7 @@ function OrderForm({ pkg, onDone }) {
         await run(order);
       } else onDone("requested");
     } catch (err) {
-      setError(err.message || "Something went wrong. Please try again.");
+      setError(userMessage(err) || "Something went wrong. Please try again.");
     } finally {
       setBusy(false);
     }
@@ -257,7 +258,7 @@ export default function PackagesPage() {
     api.packages
       .list()
       .then(setData)
-      .catch((e) => setFailed(e.message || "Could not load the packages."));
+      .catch((e) => setFailed(userMessage(e) || "Could not load the packages."));
     return () => {
       document.title = before;
     };

@@ -1,3 +1,4 @@
+import { userMessage } from "../api/client";
 import { areaLabel, isViewer } from "../lib/roles";
 import { useCallback, useEffect, useState } from "react";
 import { Link } from "react-router-dom";
@@ -40,7 +41,7 @@ function PlantNamePanel() {
       setName(saved);
       setMsg({ ok: true, text: "Plant name saved." });
     } catch (err) {
-      setMsg({ ok: false, text: err.message });
+      setMsg({ ok: false, text: userMessage(err) });
     } finally {
       setBusy(false);
     }
@@ -179,7 +180,7 @@ function MachineRow({ m }) {
       await fn();
       return true;
     } catch (err) {
-      setError(err.message);
+      setError(userMessage(err));
       return false;
     } finally {
       setBusy(false);
@@ -379,7 +380,7 @@ function PushPanel() {
       await fn();
       setMsg(okText ? { ok: true, text: okText } : null);
     } catch (err) {
-      setMsg({ ok: false, text: err.message || "Something went wrong." });
+      setMsg({ ok: false, text: userMessage(err) || "Something went wrong." });
     }
     setBusy(false);
     refresh();
@@ -507,7 +508,7 @@ function ThresholdPanel() {
       setForm(blank);
       setError("");
     } catch (err) {
-      setError(err.message);
+      setError(userMessage(err));
     } finally {
       setBusy(false);
     }
@@ -518,7 +519,7 @@ function ThresholdPanel() {
       await removeThreshold(id);
       setError("");
     } catch (err) {
-      setError(err.message);
+      setError(userMessage(err));
     }
   };
   const edit = (t) => {

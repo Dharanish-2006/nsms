@@ -1,3 +1,4 @@
+import { userMessage } from "../api/client";
 import { useState } from "react";
 import { hpToKw, kwToHp, parseHp } from "../lib/motor";
 
@@ -44,7 +45,7 @@ export function MotorRating({ machine, canEdit, onSave }) {
       setSaved(true);
       setTimeout(() => setSaved(false), 3000);
     } catch (err) {
-      setError(err.message);
+      setError(userMessage(err));
     } finally {
       setBusy(false);
     }

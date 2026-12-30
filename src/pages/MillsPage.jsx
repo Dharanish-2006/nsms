@@ -1,3 +1,4 @@
+import { userMessage } from "../api/client";
 import { useEffect, useMemo, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { api } from "../api";
@@ -25,7 +26,7 @@ export default function MillsPage() {
     api.plants
       .mills()
       .then((r) => !off && (setRows(r), setError("")))
-      .catch((e) => !off && setError(e?.message || "Could not load the mills."));
+      .catch((e) => !off && setError(userMessage(e) || "Could not load the mills."));
     const id = window.setTimeout(() => setTick((n) => n + 1), REFRESH_MS);
     return () => {
       off = true;

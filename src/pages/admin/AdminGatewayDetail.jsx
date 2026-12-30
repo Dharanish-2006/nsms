@@ -1,3 +1,4 @@
+import { userMessage } from "../../api/client";
 import { useState } from "react";
 import { Link, useParams } from "react-router-dom";
 import { api } from "../../api";
@@ -19,7 +20,7 @@ function PlantEditor({ gateway, onSaved }) {
       setMsg({ ok: true, text: "Plant saved." });
       onSaved();
     } catch (err) {
-      setMsg({ ok: false, text: err.message });
+      setMsg({ ok: false, text: userMessage(err) });
     } finally {
       setBusy(false);
     }

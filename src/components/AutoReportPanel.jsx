@@ -1,3 +1,4 @@
+import { userMessage } from "../api/client";
 import { useEffect, useState } from "react";
 import { api } from "../api";
 
@@ -15,7 +16,7 @@ export function AutoReportPanel() {
     api.notifications
       .get()
       .then((n) => !cancelled && setPrefs(n))
-      .catch((err) => !cancelled && setError(err.message));
+      .catch((err) => !cancelled && setError(userMessage(err)));
     return () => {
       cancelled = true;
     };
@@ -29,7 +30,7 @@ export function AutoReportPanel() {
       setError("");
     } catch (err) {
       setPrefs(before);
-      setError(err.message);
+      setError(userMessage(err));
     }
   };
   return (

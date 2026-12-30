@@ -34,7 +34,7 @@ function Banners() {
       )}
       {offline && online && (
         <div className="banner offline" role="alert">
-          Connection problem: {error || "retrying"}. Showing the last values received.
+          {error || "We are retrying."} Showing the last values received.
         </div>
       )}
     </>

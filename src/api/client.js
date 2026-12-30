@@ -26,23 +26,40 @@ function buildUrl(path, query) {
   return url;
 }
 
+export const MESSAGES = {
+  offline:
+    "You're not connected to the internet. Check your Wi-Fi or mobile data and try again.",
+  network: "We can't reach the server. Check your internet connection and try again.",
+  timeout: "The server is taking too long to reply. Check your connection and try again.",
+  badReply: "The server sent a reply we couldn't read. Please try again in a moment.",
+  server:
+    "Something went wrong on our side. Please try again in a moment. If it keeps happening, contact support.",
+  unexpected:
+    "Something unexpected happened. Please reload the page and try again. If it keeps happening, contact support.",
+};
+
 const STATUS_MESSAGES = {
-  400: "The request was not accepted. Please check and try again.",
-  403: "You do not have permission to do that.",
-  404: "That could not be found.",
-  408: "The server took too long to respond.",
-  413: "That upload is too large.",
-  429: "Too many requests. Please wait a moment and try again.",
-  502: "The server is restarting. Please try again in a minute.",
-  503: "The server is busy or restarting. Please try again in a minute.",
-  504: "The server took too long to respond. Please try again.",
+  400: "We couldn't process that request. Please check what you entered and try again.",
+  401: "Your session has ended. Please sign in again.",
+  403: "You don't have access to this. Ask your administrator if you need it.",
+  404: "We couldn't find what you asked for. It may have been removed. Go back and try again.",
+  408: MESSAGES.timeout,
+  413: "That file is too large. Choose a smaller one and try again.",
+  429: "You've made too many requests in a short time. Please wait a minute and try again.",
+  502: "The server is being updated right now. Please wait a minute and try again.",
+  503: "The server is busy right now. Please wait a minute and try again.",
+  504: "The server is taking too long to reply. Please try again in a moment.",
 };
 
 function statusMessage(status) {
   return (
     STATUS_MESSAGES[status] ??
-    (status >= 500 ? "Something went wrong on the server." : "Request failed.")
+    (status >= 500 ? MESSAGES.server : "That didn't work. Please try again.")
   );
+}
+
+export function userMessage(err) {
+  return err instanceof ApiError ? err.message : MESSAGES.unexpected;
 }
 
 function withTimeout(signal) {
@@ -74,7 +91,7 @@ export async function request(
   if (auth && token) headers.Authorization = `Bearer ${token}`;
 
   if (globalThis.navigator?.onLine === false) {
-    throw new ApiError("No internet connection. Check your Wi-Fi or mobile data.", {
+    throw new ApiError(MESSAGES.offline, {
       code: "offline",
     });
   }
@@ -93,10 +110,10 @@ export async function request(
     const timedOut = err?.name === "TimeoutError";
     throw new ApiError(
       timedOut
-        ? "The server took too long to respond."
+        ? MESSAGES.timeout
         : globalThis.navigator?.onLine === false
-          ? "No internet connection. Check your Wi-Fi or mobile data."
-          : "Cannot reach the server. Check your connection.",
+          ? MESSAGES.offline
+          : MESSAGES.network,
       { code: timedOut ? "timeout" : "network" },
     );
   }
@@ -104,7 +121,7 @@ export async function request(
   const data = await readBody(res);
   if (res.ok) {
     if (data === null && method === "GET" && res.status !== 204) {
-      throw new ApiError("The server sent an unexpected reply. Please try again.", {
+      throw new ApiError(MESSAGES.badReply, {
         status: res.status,
         code: "bad_response",
       });
@@ -116,9 +133,14 @@ export async function request(
     tokenStore.clear();
     onUnauthorized();
   }
-  throw new ApiError(data?.message ?? statusMessage(res.status), {
-    status: res.status,
-    code: data?.code ?? "http_error",
-    details: data?.details,
-  });
+  throw new ApiError(
+    res.status >= 500
+      ? statusMessage(res.status)
+      : (data?.message ?? statusMessage(res.status)),
+    {
+      status: res.status,
+      code: data?.code ?? "http_error",
+      details: data?.details,
+    },
+  );
 }
