@@ -456,3 +456,46 @@
   font-size: 15px;
   overflow-wrap: anywhere;
 }
+
+.adm-raw-head {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 16px;
+  align-items: center;
+  justify-content: space-between;
+}
+.adm-raw-actions {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+}
+.adm-live {
+  font-size: 12px;
+  font-weight: 700;
+  color: var(--adm-muted, #667);
+}
+.adm-live.on {
+  color: #1e7a46;
+}
+.adm-raw-item {
+  margin-top: 10px;
+  padding: 10px 12px;
+  border: 1px solid var(--adm-line, #dde);
+  border-radius: 10px;
+}
+.adm-raw-item summary {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 12px;
+  align-items: center;
+  cursor: pointer;
+}
+.adm-raw-item pre {
+  max-height: 320px;
+  margin: 10px 0 0;
+  overflow: auto;
+  font-size: 12px;
+  line-height: 1.5;
+  white-space: pre-wrap;
+  word-break: break-word;
+}

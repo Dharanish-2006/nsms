@@ -6,6 +6,7 @@ import { MachineName } from "../../components/MachineName";
 import { MotorRating } from "../../components/MotorRating";
 import { ErrorPanel, PageLoader } from "../../components/PageState";
 import { useLoad } from "./useLoad";
+import { RawDataPanel } from "./RawDataPanel";
 import { Pill, Table, when } from "./ui";
 
 function PlantEditor({ gateway, onSaved }) {
@@ -86,7 +87,8 @@ export default function AdminGatewayDetail() {
       <p className="adm-note">
         Each meter on this gateway is identified by its Meter ID (the Modbus address set
         on the meter). You and the plant owner can both rename a meter, set its type and
-        change its motor HP. Readings are never shown here.
+        change its motor HP. The meter readings themselves are in the raw data panel
+        below.
       </p>
       <PlantEditor key={g.plant} gateway={g} onSaved={reload} />
       <section className="adm-card">
@@ -101,6 +103,7 @@ export default function AdminGatewayDetail() {
           empty="No meters have reported yet. They appear here when the gateway first sends data."
         />
       </section>
+      <RawDataPanel key={g.id} gatewayId={g.id} />
     </>
   );
 }

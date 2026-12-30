@@ -288,6 +288,9 @@ fix the data (do not retry), `5xx` / network errors mean retry (duplicates are i
 
 **Gateways and assignment (admin).** Use the Admin Portal endpoints: `GET /admin-portal/gateways?availability=&q=`,
 `GET /admin-portal/gateways/:id/machines` (list of meters, no readings),
+`GET /admin-portal/gateways/:id/raw?after=<id>` (admin only: the raw JSON the gateway sent, newest first, at most 50,
+only items newer than `after`; each item has `id`, `receivedAt`, `source` `http|iot`, `accepted`, `rejected`, `payload`;
+the server keeps the latest 50 per gateway),
 `PUT /admin-portal/machines/:id` (admin sets `name`, `type` and `ratedKw`; 409 `name_in_use`),
 `POST /admin-portal/gateways/:id/rotate-key` (the key is returned once, never again),
 `GET/POST /admin-portal/assignments`, and `POST /admin-portal/assignments/:id/connect|disconnect`.

@@ -145,6 +145,13 @@ due automatic reports. To send reports by hand: `python manage.py send_auto_repo
    _Closed_ after you have called the person. The dashboard counts new ones.
 10. **Audit log** lists every action with admin, time, target and remarks. It cannot be edited.
 
+### Raw data from Node-RED (admin)
+
+Open Admin Portal → Gateways → a gateway. The **Raw data from Node-RED** panel at the bottom shows the exact
+JSON the gateway last sent, newest first, with the time, whether it came by HTTP or AWS IoT, and how many
+readings were accepted or rejected. It updates every few seconds while **Live** is on; **Pause** stops it, and
+**Copy JSON** or **Copy all** copies it. The latest 50 payloads per gateway are kept in the database.
+
 ### Plant owner
 
 1. Register on `/register` (email code, optional phone code). Wait for approval.

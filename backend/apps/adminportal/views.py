@@ -19,6 +19,7 @@ from apps.enquiries.models import Enquiry
 from apps.plants import services
 from apps.plants.locations import LOCATIONS, valid_location
 from apps.plants.models import LIVE_STATUSES, Gateway, GatewayAssignment, Machine, Plant
+from apps.telemetry.models import RawPayload
 from apps.telemetry.publish import publish_machine_change
 from apps.telemetry.views import MachineEditSerializer, apply_machine_edit
 
@@ -341,6 +342,24 @@ class GatewayMachinesView(AdminView):
         gateway = get_object_or_404(Gateway, pk=pk)
         machines = gateway.machines.select_related("state").order_by("configured", "position", "meter_id")
         return Response({"gateway": gateway_row(gateway, _live_by_gateway().get(gateway.pk)), "machines": [machine_row(m) for m in machines]})
+
+
+class GatewayRawView(AdminView):
+    def get(self, request, pk):
+        gateway = get_object_or_404(Gateway, pk=pk)
+        try:
+            after = int(request.query_params.get("after", 0))
+        except ValueError:
+            after = 0
+        rows = RawPayload.objects.filter(gateway=gateway, id__gt=after).order_by("-id")[:50]
+        items = [
+            {
+                "id": r.id, "receivedAt": to_ms(r.received_at), "source": r.source,
+                "accepted": r.accepted, "rejected": r.rejected, "payload": r.payload,
+            }
+            for r in rows
+        ]  # fmt: skip
+        return Response({"items": items, "lastSeenAt": to_ms(gateway.last_seen_at) if gateway.last_seen_at else None})
 
 
 class MachineEditView(AdminView):

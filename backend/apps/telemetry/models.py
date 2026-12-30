@@ -114,3 +114,15 @@ class DailyReport(models.Model):
     class Meta:
         constraints = [models.UniqueConstraint(fields=["machine", "date"], name="unique_daily_report")]
         indexes = [models.Index(fields=["date"])]
+
+
+class RawPayload(models.Model):
+    gateway = models.ForeignKey("plants.Gateway", on_delete=models.CASCADE, related_name="raw_payloads")
+    received_at = models.DateTimeField(auto_now_add=True)
+    source = models.CharField(max_length=8)
+    payload = models.JSONField(default=dict)
+    accepted = models.PositiveIntegerField(default=0)
+    rejected = models.PositiveIntegerField(default=0)
+
+    class Meta:
+        indexes = [models.Index(fields=["gateway", "-id"])]

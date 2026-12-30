@@ -113,6 +113,7 @@ export function createAdminMock({ users, saveUsers, requireAdmin, fail }) {
   });
   const gwRow = (g, l, apiKey) => ({
     ...g,
+    plant: g.plant ?? g.name,
     machineCount: db().machines.filter((m) => m.gatewayId === g.id).length,
     availability: l ? "assigned" : "available",
     online: g.lastSeenAt !== null && Date.now() - g.lastSeenAt < 120_000,
@@ -385,6 +386,29 @@ export function createAdminMock({ users, saveUsers, requireAdmin, fail }) {
       log(d, me, "gateway_disconnected", "assignment", a.id, remarks);
       commit(d);
       return asRow(d, a);
+    },
+    async gatewayRaw(id, after = 0) {
+      await requireAdmin();
+      const n = Math.floor(Date.now() / 3000);
+      if (n <= after) return { items: [], lastSeenAt: null };
+      return {
+        items: [
+          {
+            id: n,
+            receivedAt: Date.now(),
+            source: "http",
+            accepted: 2,
+            rejected: 0,
+            payload: {
+              readings: [
+                { meterId: "1", kw: 12.4, pf: 0.91, kva: 13.6, kwh: 1204.5 },
+                { meterId: "2", kw: 7.8, pf: 0.88, kva: 8.9, kwh: 903.2 },
+              ],
+            },
+          },
+        ],
+        lastSeenAt: Date.now(),
+      };
     },
     async gatewayMachines(id) {
       await requireAdmin();

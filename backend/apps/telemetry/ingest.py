@@ -1,4 +1,6 @@
 
+import json
+import logging
 import math
 from collections import defaultdict
 from dataclasses import dataclass, field
@@ -16,7 +18,9 @@ from apps.common.timeutil import from_ms, local_hour_start, parse_timestamp, shi
 from apps.plants.models import Gateway, Machine
 
 from . import metrics
-from .models import HourlyReport, MachineState, Reading
+from .models import HourlyReport, MachineState, RawPayload, Reading
+
+logger = logging.getLogger(__name__)
 
 
 class FiniteFloat(serializers.FloatField):
@@ -282,6 +286,24 @@ class IngestResult:
     events: list = field(default_factory=list)
 
 
+RAW_KEEP = 50
+RAW_MAX_BYTES = 200_000
+
+
+def _record_raw(gateway, data, result, ip):
+    try:
+        if len(json.dumps(data, default=str)) > RAW_MAX_BYTES:
+            data = {"truncated": True, "note": "Payload too large to store."}
+        RawPayload.objects.create(
+            gateway=gateway, source="http" if ip else "iot", payload=data,
+            accepted=result.accepted, rejected=len(result.rejected),
+        )  # fmt: skip
+        keep = list(RawPayload.objects.filter(gateway=gateway).order_by("-id").values_list("id", flat=True)[:RAW_KEEP])
+        RawPayload.objects.filter(gateway=gateway).exclude(id__in=keep).delete()
+    except Exception:
+        logger.exception("Could not store the raw payload")
+
+
 def ingest(gateway, data, now=None, ip=None):
     now = now or timezone.now()
     good, rejected = parse_payload(data, now)
@@ -330,4 +352,5 @@ def ingest(gateway, data, now=None, ip=None):
                     report.save()
                 result.machine_ids.append(machine.pk)
                 result.events.extend(evaluate_machine(machine, state, now))
+    _record_raw(gateway, data, result, ip)
     return result

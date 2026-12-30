@@ -127,6 +127,8 @@ export const httpApi = {
         body: { remarks },
       }),
     gatewayMachines: (id) => request(`/admin-portal/gateways/${enc(id)}/machines`),
+    gatewayRaw: (id, after = 0) =>
+      request(`/admin-portal/gateways/${enc(id)}/raw`, { query: { after } }),
     updateMachine: (id, patch) =>
       request(`/admin-portal/machines/${enc(id)}`, { method: "PUT", body: patch }),
     auditLog: (query) => request("/admin-portal/audit-log", { query }),
