@@ -43,6 +43,7 @@ if not SECRET_KEY:
 ADMIN_ENABLED = env_bool("DJANGO_ADMIN_ENABLED", DEBUG)
 
 ALLOWED_HOSTS = env_list("DJANGO_ALLOWED_HOSTS", "localhost,127.0.0.1" if DEBUG else "")
+ALLOWED_HOSTS += [h for h in ("127.0.0.1",) if h not in ALLOWED_HOSTS]
 
 INSTALLED_APPS = [
     "daphne",
