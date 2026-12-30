@@ -101,15 +101,15 @@ Then run the login-free checks from any computer: `bash deploy/smoke-test.sh htt
 
 ## 8. Operating it
 
-| Task                       | Command                                                                  |
-| -------------------------- | ------------------------------------------------------------------------ |
-| Logs                       | `nsms logs -f web` (also `worker`, `caddy`, `bridge`)                    |
-| Update to the latest code  | `cd ~/nsms && git pull && nsms up -d --build`                            |
-| Restart one service        | `nsms restart web`                                                       |
-| Django shell               | `nsms exec web python manage.py shell`                                   |
-| Send automatic reports now | `nsms exec web python manage.py send_auto_reports --now`                 |
-| Back up the database       | `nsms exec -T db pg_dump -U nsms nsms \| gzip > nsms-$(date +%F).sql.gz` |
-| Restore                    | `gunzip -c nsms-DATE.sql.gz \| nsms exec -T db psql -U nsms nsms`        |
+| Task                       | Command                                                                    |
+| -------------------------- | -------------------------------------------------------------------------- |
+| Logs                       | `nsms logs -f web` (also `worker`, `caddy`, `bridge`)                      |
+| Update to the latest code  | `bash ~/nsms/deploy/deploy.sh` (build first, swap, health check, rollback) |
+| Restart one service        | `nsms restart web`                                                         |
+| Django shell               | `nsms exec web python manage.py shell`                                     |
+| Send automatic reports now | `nsms exec web python manage.py send_auto_reports --now`                   |
+| Back up the database       | `nsms exec -T db pg_dump -U nsms nsms \| gzip > nsms-$(date +%F).sql.gz`   |
+| Restore                    | `gunzip -c nsms-DATE.sql.gz \| nsms exec -T db psql -U nsms nsms`          |
 
 Back up daily (a cron job running the backup line, copied off the server to S3) and test a restore once.
 Also turn on automatic snapshots of the server disk.
@@ -141,13 +141,38 @@ Also turn on automatic snapshots of the server disk.
 | Site loads but login says network error                   | `DJANGO_ALLOWED_HOSTS` or `CORS_ALLOWED_ORIGINS` does not match the hostname; fix and `nsms up -d`.                                                                                           |
 | `web` restarts in a loop                                  | `nsms logs web`: usually a missing `DJANGO_SECRET_KEY` or a wrong `POSTGRES_PASSWORD`. If you change the Postgres password after first start, the old password is still stored in the volume. |
 | Live values do not update                                 | WebSocket blocked by something in front of Caddy (a CDN or proxy that does not pass `Upgrade`).                                                                                               |
+| GitHub `deploy` job is red                                | The new version failed its health check and was rolled back. Open the job log (it prints the web log), fix the cause, push again. The site is still on the previous version.                  |
 | `/admin` shows the React portal, not Django's admin       | By design. Django's admin is `/django-admin/`.                                                                                                                                                |
 
 ## Automatic deploys (GitHub Actions)
 
 Every push to `main` runs the tests (`check`, `backend`). If both pass, the `deploy` job logs in to
-the server over SSH and runs `deploy/deploy.sh`, which pulls, rebuilds the site and the IoT bridge.
-A failing test means nothing is deployed.
+the server over SSH and runs `deploy/deploy.sh`. A failing test means nothing is deployed.
+
+`deploy.sh` is built so users do not notice an update:
+
+1. **Pull** the latest code and tag the images that are running now as `previous`.
+2. **Build first.** `nsms build` builds the new images while the old containers keep serving. If a build
+   fails, nothing running is touched.
+3. **Swap.** `nsms up -d` recreates only the containers whose image changed, then Caddy reloads its config
+   gracefully (no restart).
+4. **Wait for health.** The `web` service has a health check (`/api/healthz` on the container itself) and
+   the `frontend` has one too. The script waits up to about 90 seconds for both.
+5. **Roll back automatically.** If the new version is not healthy in time, the script prints the web log,
+   switches back to the `previous` images, waits for them to be healthy and exits with an error, so the
+   `deploy` job turns red. The site stays on the old version until you push a fix.
+
+While containers restart, Caddy retries each request for up to 20 seconds (`lb_try_duration` in the
+`Caddyfile`), so most users see a short pause instead of an error. A request that still fails shows the
+plain message "The server is being updated right now. Please wait a minute and try again."
+
+Rules that keep updates safe:
+
+- Rollback restores old code but cannot undo database migrations. Write migrations so the old code still
+  works with them (add columns before removing old ones).
+- Keep API changes backward compatible: installed Android apps update slowly.
+- A change to `deploy/prod.env` on the server is not in GitHub. After editing it, run `nsms up -d` once.
+- Run the deploy by hand with `bash ~/nsms/deploy/deploy.sh`; it does the same steps.
 
 One-time setup:
 

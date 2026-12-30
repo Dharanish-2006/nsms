@@ -15,7 +15,8 @@ with fake data is in `scripts/dev-api.mjs` (`pnpm dev:api`).
 - **401** on any authenticated call signs the user out in the app.
 - Errors: any non-2xx response should be `{ "message": "…", "code": "snake_case" }`.
   `message` is shown to the user as-is for 4xx, so keep it plain and safe.
-  For 5xx the UI shows a generic message and ignores the body.
+  For 5xx the UI shows its own plain message and ignores the body. Unknown URLs and unhandled server
+  crashes also answer in JSON: `404 {"code": "not_found"}` and `500 {"code": "server_error"}`.
 - **Enforce permissions on the server.** The UI hides admin controls from regular
   users, but that is only a convenience. Admin-only endpoints must return 403 to
   non-admins.
@@ -320,7 +321,8 @@ empty, so only `hourRunSec` is available.
 `snapshot`, `machines`, `alert` and `alerts` messages (details in
 `backend/apps/telemetry/consumers.py`). The REST endpoints keep working, so polling is a fallback.
 
-**Health.** `GET /api/healthz` (no auth) for load balancer checks.
+**Health.** `GET /api/healthz` (no auth, checks the database) for load balancer checks. The `web`
+container health check calls it on `127.0.0.1`, which is why that host is always in `ALLOWED_HOSTS`.
 
 2 cmp
 

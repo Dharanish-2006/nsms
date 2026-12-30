@@ -207,15 +207,25 @@ Test without hardware: `python manage.py simulate_gateway --key gw_...`.
 
 ## 8. Troubleshooting
 
-| Symptom                                                | Cause and fix                                                                                            |
-| ------------------------------------------------------ | -------------------------------------------------------------------------------------------------------- |
-| Login page shows mock data / no `/api` calls           | `VITE_USE_MOCK` is still true. Use `.env.development.local` and restart.                                 |
-| "Wrong username or password" on the real backend       | Demo accounts only exist in demo mode. Use the `seed_demo` or `createsuperuser` account.                 |
-| Create account does nothing                            | Check the message under the form; both the email (and phone, if given) must be verified first.           |
-| OTP request returns 429                                | Rate limit on OTP sending: wait a few minutes.                                                           |
-| OTP request returns 503 or `Name or service not known` | `EMAIL_HOST` is empty or wrong.                                                                          |
-| Owner sees no machines                                 | A gateway must be assigned **and connected** to them, and have sent data.                                |
-| Gateway data rejected                                  | The gateway is disabled, or the key is old (issue a new key).                                            |
-| Automatic report never arrives                         | The worker is not running, SMTP is not configured, or the owner has no connected machine.                |
-| Admin opens `/` and is sent to `/admin`                | By design: admins have no machine data.                                                                  |
-| Contact-form enquiries are saved but no email arrives  | `ENQUIRY_NOTIFY_EMAIL` is empty or SMTP is not set up. The enquiry is still in Admin Portal → Enquiries. |
+| Symptom                                                | Cause and fix                                                                                                                    |
+| ------------------------------------------------------ | -------------------------------------------------------------------------------------------------------------------------------- |
+| Login page shows mock data / no `/api` calls           | `VITE_USE_MOCK` is still true. Use `.env.development.local` and restart.                                                         |
+| "Wrong username or password" on the real backend       | Demo accounts only exist in demo mode. Use the `seed_demo` or `createsuperuser` account.                                         |
+| Create account does nothing                            | Check the message under the form; both the email (and phone, if given) must be verified first.                                   |
+| OTP request returns 429                                | Rate limit on OTP sending: wait a few minutes.                                                                                   |
+| OTP request returns 503 or `Name or service not known` | `EMAIL_HOST` is empty or wrong.                                                                                                  |
+| Owner sees no machines                                 | A gateway must be assigned **and connected** to them, and have sent data.                                                        |
+| Gateway data rejected                                  | The gateway is disabled, or the key is old (issue a new key).                                                                    |
+| Automatic report never arrives                         | The worker is not running, SMTP is not configured, or the owner has no connected machine.                                        |
+| Admin opens `/` and is sent to `/admin`                | By design: admins have no machine data.                                                                                          |
+| App shows "The server is being updated right now"      | A deploy is swapping containers (502/503). Wait a minute; the app retries by itself. If it lasts, `nsms ps` and `nsms logs web`. |
+| App shows "You're not connected to the internet"       | The device is offline. Saved screens still open and live data returns when the connection does.                                  |
+| Contact-form enquiries are saved but no email arrives  | `ENQUIRY_NOTIFY_EMAIL` is empty or SMTP is not set up. The enquiry is still in Admin Portal → Enquiries.                         |
+
+### Error messages users see
+
+Every error is shown as a cause and a next step, never as technical text. The wording lives in
+`src/api/client.js` (`MESSAGES`, `STATUS_MESSAGES`, `userMessage`). Pages call `userMessage(err)` instead of
+reading `err.message`, so an unexpected code error can never reach the screen. A crashed page shows the
+"This page ran into a problem" screen with a **Reload page** button and clears when the user navigates.
+A red bar appears on every page when the device is offline, and a green "Back online." bar when it returns.
